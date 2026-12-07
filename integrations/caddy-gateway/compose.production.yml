@@ -1,0 +1,4 @@
+services:
+  caddy:
+    environment:
+      CADDY_TLS_MODE: public_acme

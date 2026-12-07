@@ -1,0 +1,10 @@
+services:
+  harness-fixture:
+    image: ai-gateway-harness:compat-rc5-full
+  harness-web:
+    image: ai-gateway-harness:compat-rc5-plugins-test
+    read_only: false
+  gateway-fixture:
+    image: ai-gateway-ready:20261029-krea-one-x-r1
+  ui-runner:
+    entrypoint: ['node', '/fixture/rc5-mobile-check.cjs']

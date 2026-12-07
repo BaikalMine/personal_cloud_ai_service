@@ -1,0 +1,31 @@
+- insert:
+    - id: gateway-harness-ui
+      name: '@ai-gateway/harness-ui'
+- id: skills-manager
+  config:
+    updater: false
+- id: fs-observation-policy
+  disabled: false
+- id: mnemon
+  config:
+    storageScope: global
+    runtimeUserScope: storage
+    remoteAccess: trusted-host
+    embedding:
+      enabled: false
+    idleReview:
+      enabled: false
+    syncEnabled: false
+    skills:
+      evolution: false
+    recallMode: guided
+    writebackMode: guided
+- id: mnemon-source-memory-spaces
+  disabled: true
+- id: mnemon-source-documents
+  config:
+    limitBytes: 52428800
+- id: mnemon-source-skills
+  disabled: true
+- id: mnemon-strategy-auto-capture
+  disabled: true

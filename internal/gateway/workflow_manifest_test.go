@@ -20,7 +20,7 @@ func TestWorkflowManifestCatalogIsValid(t *testing.T) {
 	if !ok {
 		t.Fatal("MiniMax H3 manifest is missing")
 	}
-	if manifest.Version != "5" || manifest.maximumInput("image") != 4 || manifest.requiresInput("image") {
+	if manifest.Version != "7" || manifest.maximumInput("image") != 4 || manifest.requiresInput("image") {
 		t.Fatalf("unexpected MiniMax manifest summary: %#v", manifest)
 	}
 	body, err := json.Marshal(workflowManifestCatalogValue())
@@ -41,7 +41,7 @@ func TestWorkflowManifestCatalogIsValid(t *testing.T) {
 func generationControlTemplates(t *testing.T) []byte {
 	t.Helper()
 	var body []byte
-	for _, name := range []string{"_generation_sections.html", "_generation_options.html"} {
+	for _, name := range []string{"_generation_sections.html", "_generation_options.html", "_generation_moss.html"} {
 		part, err := embeddedFS.ReadFile("templates/" + name)
 		if err != nil {
 			t.Fatal(err)
@@ -226,6 +226,31 @@ func TestWorkflowManifestResolverDoesNotGuessBetweenEditFamilies(t *testing.T) {
 
 func TestWorkflowManifestRequiredClassesExistInCompatibilityFixture(t *testing.T) {
 	info := compatibilityFixtureObjectInfo(t)
+	for classType, node := range loadObjectInfoFixture(t, "krea2-pro.json").Nodes {
+		if _, exists := info[classType]; !exists {
+			info[classType] = node
+		}
+	}
+	for classType, node := range aiHubTestSchema(t) {
+		if _, exists := info[classType]; !exists {
+			info[classType] = node
+		}
+	}
+	for classType, node := range loadObjectInfoFixture(t, "minimax-long.json").Nodes {
+		info[classType] = node
+	}
+	for classType, node := range loadObjectInfoFixture(t, "minimax-photo-motion.json").Nodes {
+		info[classType] = node
+	}
+	for classType, node := range loadObjectInfoFixture(t, "minimax-rtx-interpolation.json").Nodes {
+		info[classType] = node
+	}
+	for classType, node := range loadObjectInfoFixture(t, "minimax-h3-image.json").Nodes {
+		info[classType] = node
+	}
+	for classType, node := range loadObjectInfoFixture(t, "krea2-realix.json").Nodes {
+		info[classType] = node
+	}
 	for _, manifest := range workflowManifests() {
 		classes := append([]string(nil), manifest.RequiredClasses...)
 		for _, mode := range manifest.Modes {
@@ -248,12 +273,12 @@ func TestWorkflowManifestsAreFilteredByGenerationAccess(t *testing.T) {
 		t.Fatalf("anonymous manifests = %d, want 0", len(got))
 	}
 	imageOnly := &User{CanUseQuickGeneration: true, CanGenerateImageToImage: true}
-	if got := workflowManifestsForUser(manifests, imageOnly); len(got) != 2 {
-		t.Fatalf("image-only manifests = %d, want 2", len(got))
+	if got := workflowManifestsForUser(manifests, imageOnly); len(got) != 4 {
+		t.Fatalf("image-only manifests = %d, want 4", len(got))
 	}
 	video := &User{CanUseQuickGeneration: true, CanGenerateVideo: true}
-	if got := workflowManifestsForUser(manifests, video); len(got) != 1 || got[0].ID != "minimax-h3-video" {
-		t.Fatalf("video manifests = %#v", got)
+	if got := workflowManifestsForUser(manifests, video); len(got) != 3 || got[0].ID != "minimax-h3-video" || got[1].ID != aiHubWorkflowID || got[2].ID != aiHubMotionWorkflowID {
+		t.Fatalf("unexpected video manifests: count=%d", len(got))
 	}
 }
 
@@ -276,11 +301,11 @@ func TestGenerationCapabilitiesHandlerReturnsOnlyAccessibleManifests(t *testing.
 	if err := json.Unmarshal(response.Body.Bytes(), &catalog); err != nil {
 		t.Fatal(err)
 	}
-	if catalog.SchemaVersion != workflowManifestSchemaVersion || len(catalog.Workflows) != 2 {
+	if catalog.SchemaVersion != workflowManifestSchemaVersion || len(catalog.Workflows) != 3 {
 		t.Fatalf("capability catalog = %#v", catalog)
 	}
 	for _, manifest := range catalog.Workflows {
-		if manifest.TemplateID != "image-to-image" {
+		if manifest.TemplateID != "image-to-image" || manifest.Family == modelFamilyFlux2 {
 			t.Fatalf("unexpected manifest %q for image-only user", manifest.ID)
 		}
 	}

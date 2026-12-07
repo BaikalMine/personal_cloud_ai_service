@@ -1,0 +1,62 @@
+{{define "admin_host_gpu_owner"}}
+<section class="host-gpu-owner" aria-labelledby="host-gpu-owner-title" data-gpu-owner data-owner-state="{{if .}}{{.State}}{{else}}unknown{{end}}">
+  <h2 id="host-gpu-owner-title"><i data-lucide="microchip" aria-hidden="true"></i>Владелец GPU</h2>
+  {{if .}}
+  <div class="host-gpu-owner-data"><strong>{{if .Kind}}{{gpuOwnerLabel .Kind}}{{else}}{{gpuOwnerStateLabel .State}}{{end}}</strong>{{if .Kind}}<span class="host-gpu-owner-status">{{gpuOwnerStateLabel .State}}</span>{{end}}</div>
+  {{with .ObservedAt}}<small class="muted">Проверено в <time datetime="{{.Format "2006-01-02T15:04:05Z07:00"}}">{{.Local.Format "15:04:05"}}</time></small>{{end}}
+  {{if and (not .Kind) .Claims}}<ul class="host-gpu-owner-claims" aria-label="Сигналы от исполнителей">{{range .Claims}}<li>{{gpuOwnerLabel .Kind}} · {{gpuOwnerStateLabel .State}}</li>{{end}}</ul>{{else if not .Kind}}<p class="muted">Это не подтверждение свободной GPU.</p>{{end}}
+  {{else}}
+  <div class="host-gpu-owner-data"><strong>Не подтверждён</strong></div>
+  <p class="muted">Это не подтверждение свободной GPU.</p>
+  {{end}}
+</section>
+{{end}}
+
+{{define "admin_host_resource_details"}}
+<section class="host-details" id="host-resources" aria-labelledby="host-resources-title">
+  {{$windows := .System.WindowsResources}}
+  <header class="host-details-header"><h2 id="host-resources-title">Диски и память</h2>{{with $windows}}<p class="{{if .Stale}}host-details-stale{{else}}muted{{end}}" data-windows-resource-age>{{if .Stale}}Windows: устаревший замер{{else}}Замер Windows{{end}} · <time datetime="{{.RecordedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{formatTime .RecordedAt}}</time></p>{{end}}</header>
+  <div class="host-detail-grid">
+    <section class="host-detail-group" aria-labelledby="host-volumes-title">
+      <h3 id="host-volumes-title"><i data-lucide="hard-drive" aria-hidden="true"></i>Место на томах Windows</h3>
+      {{if and $windows $windows.Volumes}}
+      <dl class="host-detail-list" data-host-volumes>
+        {{range $windows.Volumes}}<div><dt><strong>{{.Drive}}</strong>{{with .Label}}<small>{{.}}</small>{{end}}</dt><dd><strong>{{formatResourceBytes .FreeBytes}} свободно</strong><small>из {{formatResourceBytes .TotalBytes}}</small></dd></div>{{end}}
+      </dl>
+      {{else}}<p class="muted">Данные о свободном месте не получены.</p>{{end}}
+    </section>
+    <section class="host-detail-group" aria-labelledby="host-disk-reads-title">
+      <h3 id="host-disk-reads-title"><i data-lucide="activity" aria-hidden="true"></i>Чтение с физических дисков</h3>
+      {{if and $windows $windows.PhysicalDisks}}
+      <dl class="host-detail-list" data-host-disk-reads>
+        {{range $windows.PhysicalDisks}}<div><dt><strong>Диск {{.DiskNumber}}{{with .Bus}} · {{.}}{{end}}</strong><small>Счётчик: {{formatResourceBytes .ReadBytesTotal}}</small></dt><dd>{{if and .ReadBytesPerSecond .ReadBytesDelta .ReadIntervalSeconds}}<strong>{{formatResourceBytes .ReadBytesPerSecond}}/с</strong><small>{{formatResourceBytes .ReadBytesDelta}} за {{printf "%.0f" (diskReadSeconds .ReadIntervalSeconds)}} с</small>{{else}}<small>Ожидаем два замера</small>{{end}}</dd></div>{{end}}
+      </dl>
+      <p class="host-detail-note">Чтение всего устройства, не отдельного тома. Счётчик может сбрасываться. Чтение из файлового кэша сюда не входит.</p>
+      {{else}}<p class="muted">Данные счётчиков чтения не получены.</p>{{end}}
+    </section>
+    <section class="host-detail-group" aria-labelledby="host-wsl-title">
+      <h3 id="host-wsl-title"><i data-lucide="layers" aria-hidden="true"></i>Память гостя WSL</h3>
+      {{with .System.WSLMemory}}
+      <dl class="host-detail-list" data-host-wsl>
+        <div><dt>Файловый кэш</dt><dd><strong>{{formatResourceBytes .FileCacheBytes}}</strong></dd></div>
+        <div><dt>Анонимная память процессов</dt><dd><strong>{{formatResourceBytes .AnonymousBytes}}</strong></dd></div>
+        <div><dt>Общая память и tmpfs</dt><dd>{{formatResourceBytes .SharedBytes}}</dd></div>
+        {{with .ReclaimableSlab}}<div><dt>Освобождаемый кэш ядра</dt><dd>{{formatResourceBytes .}}</dd></div>{{end}}
+        <div><dt>Доступно</dt><dd>{{formatResourceBytes .AvailableBytes}} из {{formatResourceBytes .TotalBytes}}</dd></div>
+        {{if .SwapUsedBytes}}<div><dt>Подкачка</dt><dd>{{formatResourceBytes .SwapUsedBytes}} из {{formatResourceBytes .SwapTotalBytes}}</dd></div>{{end}}
+      </dl>
+      <p class="host-detail-note">Данные гостя, в котором работает Gateway. Не прибавляются к ОЗУ Windows.</p>
+      {{else}}<p class="muted">Данные WSL доступны, когда Gateway видит работающего гостя WSL.</p>{{end}}
+    </section>
+    <section class="host-detail-group" aria-labelledby="host-processes-title">
+      <h3 id="host-processes-title"><i data-lucide="memory-stick" aria-hidden="true"></i>Процессы Windows</h3>
+      {{if and $windows $windows.Workloads}}
+      <dl class="host-detail-list" data-host-processes>
+        {{range $windows.Workloads}}<div><dt><strong>{{windowsWorkloadLabel .Group}}</strong><small>Процессов: {{.ProcessCount}}</small></dt><dd>{{with .WorkingSetBytes}}<strong>{{formatResourceBytes .}} в ОЗУ</strong>{{else}}<small>Нет замера ОЗУ</small>{{end}}{{with .PrivateBytes}}<small>{{formatResourceBytes .}} частный commit</small>{{end}}</dd></div>{{end}}
+      </dl>
+      <p class="host-detail-note">Только известные группы. Рабочий набор может включать общие страницы и файловые отображения; его нельзя суммировать между группами.</p>
+      {{else}}<p class="muted">Нет замеров выбранных процессов.</p>{{end}}
+    </section>
+  </div>
+</section>
+{{end}}

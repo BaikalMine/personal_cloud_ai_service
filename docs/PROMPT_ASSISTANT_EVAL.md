@@ -58,3 +58,48 @@ docker run --rm -v "${PWD}:/src" -w /src `
 Add `-fail-on-regression` in CI to return a non-zero exit code when the candidate loses passed cases or mean score. `-think`, token budgets, timeouts and `keep-alive` are explicit flags, so a policy change can be measured separately from a model change.
 
 Reports under `artifacts/` are local test output and are not committed by default.
+
+## Real-photo pilot (F06)
+
+The independent `prompt-assistant-visual-pilot-v1` corpus adds four real JPEGs and
+12 cases spanning Krea2 generation/edit, Flux2 edit, MiniMax text/first/first-last/
+free references, and one-image LoRA captions. See the
+[provenance and review guide](../internal/promptassistant/testdata/visual-v1/README.md).
+Its annotations are provisional agent observations, not approved human ground
+truth. It does not replace the synthetic suite or provide a quality baseline yet.
+
+Offline validation requires no model, GPU, database, or running Gateway:
+
+```powershell
+go run ./cmd/prompt-assistant-eval `
+  -visual-corpus internal/promptassistant/testdata/visual-v1 -validate-only
+```
+
+Use the repository's pinned Go container if Go is not installed. The validator
+checks bounded local paths (including symlink confinement), file hashes, complete
+JPEG decoding, dimensions, attribution, reference roles and each surface's
+production request contract. Tests never contact a real Ollama endpoint.
+
+After operator approval of a dedicated model endpoint and GPU window, collect a
+report with `-visual-corpus`, `-allow-direct-model-requests`, `-ollama-url`, `-model`,
+`-label` and a new `-output` path. This CLI still calls Ollama directly and does not
+participate in Gateway GPU admission. Do not point it at a busy production model
+or run it alongside GPU work. The explicit flag is an acknowledgement, not an
+automatic scheduling or isolation guarantee. No model endpoint is started by it.
+
+The report records exact request hashes, per-case policy/usage/latency, execution
+outcome, outputs and reference summaries. Audio/video inputs are explicitly
+reported as presence metadata only, never analyzed sound or video frames. Captions
+retain the production non-thinking policy even when enhancement uses `-think`.
+Quality is always `needs_review`; a parsed response is not a correct visual answer.
+Review observations using the guide, without passing expected facts to the model.
+
+Visual reports cannot overwrite existing files. Cancellation leaves remaining
+cases `not_run`; an unconfirmed execution stops further dispatch and produces a
+nonzero CLI exit after recording evidence. Resolve the execution before another
+run; the evaluator cannot prove remote GPU release. Synthetic `-baseline` and
+`-fail-on-regression` flags are rejected in visual mode because their term score
+does not measure photo accuracy. Use the separate, entirely offline
+[review and comparison command](VISUAL_EVALUATION_REVIEW.md) to create pending
+review templates, validate completed evidence and compare reviewed runs. It never
+supplies the missing human judgments or substitutes a synthetic baseline.

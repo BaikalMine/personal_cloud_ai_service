@@ -25,7 +25,7 @@ import (
 const maxCapturedContent = 8 << 20
 const maxCapturedMedia = 64 << 20
 const maxConcurrentMediaCaptures = 2
-const maxMediaBytesPerUser = 512 << 20
+const maxMediaBytesPerUser = 1 << 30
 const contentPersistTimeout = 15 * time.Second
 
 type contentCaptureKey struct{}

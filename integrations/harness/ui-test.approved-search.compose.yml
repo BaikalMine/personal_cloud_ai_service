@@ -1,0 +1,9 @@
+services:
+  harness-web:
+    image: ai-gateway-harness-approved-search:preview
+  harness-fixture:
+    entrypoint: ['node', '/fixture/search/model-fixture.mjs']
+  gateway-search:
+    image: ai-gateway-harness-admin:20261106-memory-ultra-r1
+    entrypoint: ['node', '/fixture/search/provider-fixture.mjs']
+    volumes: ['./:/fixture:ro']

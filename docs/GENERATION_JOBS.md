@@ -66,3 +66,21 @@ current owner id, so a deleted account cannot recover a retained job.
 The rollout is additive: migration and backfill first, then launch/recovery,
 status/cancellation, and finally the Job Center UI. Compatibility fields are
 kept in sync until every existing consumer has moved to the canonical record.
+
+## Current stage progress
+
+An optional observer in ComfyUI tracks only the current prompt
+and node, using ComfyUI progress events even when no browser is connected. It
+keeps six recent positive step samples and resets on node changes, counter
+resets and prompt completion. The authenticated, owner-scoped status and
+submission recovery responses include an optional `stage_progress` snapshot.
+Stage timing is advisory and never drives lifecycle changes or GPU admission.
+If steps do not advance as expected, the estimate is omitted. Finishing one
+stage does not estimate time for later stages.
+
+There is no database migration. Install the standalone
+`integrations/comfyui_generation_progress` plugin when ComfyUI is idle and
+give the plugin's private `progress.key` and Gateway's
+`COMFYUI_GENERATION_PROGRESS_TOKEN` the same dedicated secret. It does not
+modify GPU admission or require its guard. Without the observer or a key,
+Gateway keeps its existing status and live-progress fallback.

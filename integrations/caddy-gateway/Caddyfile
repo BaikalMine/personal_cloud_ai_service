@@ -1,0 +1,37 @@
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+	servers {
+		strict_sni_host
+	}
+}
+
+(public_acme) {
+	issuer acme {
+		dir https://acme-v02.api.letsencrypt.org/directory
+		disable_http_challenge
+	}
+}
+
+(internal_ca) {
+	issuer internal
+}
+
+ai.neurodock.ru {
+	tls {
+		import {$CADDY_TLS_MODE:internal_ca}
+	}
+
+	@private path /internal /internal/* /metrics /metrics/* /debug /debug/*
+	respond @private 404
+
+	reverse_proxy host.docker.internal:8090 {
+		header_up -Forwarded
+		header_up -X-Real-IP
+		header_up -X-Forwarded-Port
+		header_up -X-Original-URL
+		header_up -X-Rewrite-URL
+	}
+}
+

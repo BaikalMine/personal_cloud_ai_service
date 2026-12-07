@@ -156,14 +156,35 @@ type workflowOutputManifest struct {
 }
 
 func workflowManifestCatalogValue() workflowManifestCatalog {
-	return workflowManifestCatalog{SchemaVersion: workflowManifestSchemaVersion, Workflows: workflowManifests()}
+	return workflowManifestCatalog{SchemaVersion: workflowManifestSchemaVersion, Workflows: activeWorkflowManifests()}
+}
+
+func activeWorkflowManifests() []workflowManifest {
+	manifests := workflowManifests()
+	active := manifests[:0]
+	for _, manifest := range manifests {
+		if manifest.Family != modelFamilyFlux2 {
+			active = append(active, manifest)
+		}
+	}
+	return active
 }
 
 func workflowManifests() []workflowManifest {
 	return []workflowManifest{
 		miniMaxH3WorkflowManifest(),
+		aiHubWorkflowManifest(),
+		aiHubMotionWorkflowManifest(),
 		krea2TextWorkflowManifest(),
+		kreaRealixWorkflowManifest(),
+		kreaUltraWorkflowManifest(),
+		quickKreaProWorkflowManifest(),
 		krea2EditWorkflowManifest(),
+		qwen21TextWorkflowManifest(),
+		mossWorkflowManifest(),
+		miniMaxImageWorkflowManifest(),
+		miniMaxImageEditWorkflowManifest(),
+		qwen21EditWorkflowManifest(),
 		flux2EditWorkflowManifest(),
 	}
 }
@@ -181,6 +202,9 @@ func workflowManifestForInput(input generationForm) (workflowManifest, bool) {
 	if manifest, ok := workflowManifestByID(input.PresetID); ok {
 		return manifest, true
 	}
+	if input.PresetID == "" && input.TemplateID == "minimax-h3-video" {
+		return miniMaxH3WorkflowManifest(), true
+	}
 	candidates := make([]workflowManifest, 0, 1)
 	for _, manifest := range workflowManifests() {
 		if manifest.TemplateID == input.TemplateID {
@@ -196,14 +220,14 @@ func workflowManifestForInput(input generationForm) (workflowManifest, bool) {
 func miniMaxH3WorkflowManifest() workflowManifest {
 	return workflowManifest{
 		ID:                "minimax-h3-video",
-		Version:           "5",
+		Version:           "7",
 		DefinitionID:      "minimax-h3-video",
 		TemplateID:        "minimax-h3-video",
 		Family:            modelFamilyMiniMaxH3,
 		Name:              "MiniMax H3: видео",
 		Description:       "Видео из текста, по ключевым кадрам или по фото-, видео- и аудиореференсам.",
 		ModelFamilies:     []string{modelFamilyMiniMaxH3},
-		ModelCapabilities: []string{"video_integrated_turbo", "video_reference_only"},
+		ModelCapabilities: []string{"video_integrated_turbo", "video_reference_only", "video_beta5", "video_beta6"},
 		ModeParameter:     "video_mode",
 		RequiredClasses: []string{
 			"UNETLoader", "CLIPLoader", "VAELoader", "MiniMaxH3SigmaShift", "RandomNoise",
@@ -237,7 +261,8 @@ func miniMaxH3WorkflowManifest() workflowManifest {
 		},
 		Parameters: miniMaxH3WorkflowParameters(),
 		Branches: []workflowBranchManifest{
-			{ID: "external_turbo", Name: "Turbo LoRA", Description: "Опциональная внешняя Turbo LoRA для базовой FL2VA.", ToggleParameter: "video_turbo", Conditions: []workflowCondition{{Field: "video_integrated_turbo", Operator: "equals", Value: false}}, RequiredClasses: []string{"MiniMaxH3TurboLoRA", "MiniMaxH3TurboSampler"}, Order: 10},
+			{ID: "external_turbo", Name: "Turbo LoRA", Description: "Внешняя Turbo LoRA для FL2VA или Ref2VA в зависимости от режима.", ToggleParameter: "video_turbo", Conditions: []workflowCondition{{Field: "video_integrated_turbo", Operator: "equals", Value: false}}, RequiredClasses: []string{"MiniMaxH3TurboLoRA", "MiniMaxH3TurboSampler"}, Order: 10},
+			{ID: "long_video", Name: "Длинное видео · части по 15 секунд", ToggleParameter: "video_long_enabled", RequiredClasses: []string{"MiniMaxH3LongReferenceSampler"}, Order: 5},
 			{ID: "low_vram_attention", Name: "Low VRAM Attention", Description: "Экспериментальное разбиение attention по группам голов.", ToggleParameter: "video_low_vram_attention", RequiredClasses: []string{"MiniMaxLowVRAMAttention"}, Order: 20},
 			{ID: "chunk_feed_forward", Name: "Chunk FeedForward", Description: "Экспериментальное разбиение feed-forward по токенам.", ToggleParameter: "video_chunk_feed_forward", RequiredClasses: []string{"MiniMaxChunkFeedForward"}, Order: 30},
 			{ID: "sage_attention", Name: "SageAttention", Description: "Патч внимания MiniMax H3.", ToggleParameter: "video_sage_attention", RequiredClasses: []string{"MiniMaxH3MemoryEfficientSageAttentionPatch"}, Order: 40},
@@ -247,15 +272,21 @@ func miniMaxH3WorkflowManifest() workflowManifest {
 			{ID: "clear_vram", Name: "Поэтапная очистка VRAM", Description: "Освобождение кэша между тяжёлыми стадиями.", ToggleParameter: "video_clear_vram", RequiredClasses: []string{"LCVRAMCacheClear"}, Order: 80},
 			{ID: "audio_reference", Name: "Аудиореференс", Description: "Обрезка отдельного аудиореференса.", Conditions: []workflowCondition{{Field: "input_audio", Operator: "not_empty", Value: true}}, RequiredClasses: []string{"LoadAudio", "TrimAudioDuration"}, Order: 90},
 			{ID: "video_reference", Name: "Видеореференс", Description: "Загрузка фрагмента видео и при необходимости его звука.", Conditions: []workflowCondition{{Field: "input_video", Operator: "not_empty", Value: true}}, RequiredClasses: []string{"VHS_LoadVideo"}, Order: 100},
+			{ID: "reference_duration", Name: "Длительность как у видеореференса", ToggleParameter: "video_match_reference_duration", RequiredClasses: []string{"GatewayAIHubReferenceFrames", "ImageFromBatch", "TrimAudioDuration"}, Order: 105},
+			{ID: "photo_motion", Name: "Сцена и персонаж с фото", ToggleParameter: "video_photo_motion", RequiredClasses: miniMaxPhotoMotionClasses(), Order: 106},
+			{ID: "photo_motion_parts", Name: "Генерировать фрагментами", ToggleParameter: "video_photo_motion_parts", Conditions: []workflowCondition{{Field: "video_photo_motion", Operator: "equals", Value: true}}, RequiredClasses: []string{miniMaxPhotoMotionLoopClass, "MiniMaxH3DanceMotionSourceEXPT8"}, Order: 107},
 			{ID: "color_match", Name: "ColorMatch", Description: "Приведение палитры к первому фото.", ToggleParameter: "video_color_match", RequiredClasses: []string{"LCColorMatch"}, Order: 110},
-			{ID: "rife", Name: "RIFE", Description: "Интерполяция кадров для повышения FPS.", ToggleParameter: "video_rife_enabled", RequiredClasses: []string{"RIFE VFI"}, Order: 120},
+			{ID: "rife", Name: "RIFE", Description: "Интерполяция кадров для повышения FPS.", ToggleParameter: "video_rife_enabled", Conditions: []workflowCondition{{Field: "video_interpolation_engine", Operator: "equals", Value: "rife"}}, RequiredClasses: []string{"RIFE VFI"}, Order: 120},
+			{ID: "rtx_interpolation", Name: "RTX Frame Generation", ToggleParameter: "video_rife_enabled", Conditions: []workflowCondition{{Field: "video_interpolation_engine", Operator: "equals", Value: "rtx"}}, RequiredClasses: []string{"RTXVideoFrameGeneration", "ImageFromBatch", "TrimAudioDuration"}, Order: 121},
 			{ID: "rtx", Name: "RTX Super Resolution", Description: "Финальный NVIDIA-апскейл ролика.", ToggleParameter: "video_rtx_enabled", RequiredClasses: []string{"RTXVideoSuperResolution"}, Order: 130},
 			{ID: "sharpen", Name: "Image Sharpen", Description: "Финальная резкость после остальных стадий.", ToggleParameter: "video_sharpen_enabled", RequiredClasses: []string{"ImageSharpenKJ"}, Order: 140},
 		},
 		QualityProfiles: []workflowQualityProfileManifest{
-			{ID: "regular", Name: "Обычная модель", Description: "Полный проход FL2VA без внешнего Turbo.", Default: true, Conditions: []workflowCondition{{Field: "video_integrated_turbo", Operator: "equals", Value: false}, {Field: "video_turbo", Operator: "equals", Value: false}}, Parameters: map[string]workflowProfileParameterManifest{"video_steps": profileParameter(25, 20, 25, false), "video_sampler": profileValue("euler"), "video_scheduler": profileValue("simple"), "video_shift_video": profileValue(11), "video_shift_audio": profileValue(3)}},
-			{ID: "turbo", Name: "Внешний Turbo", Description: "Быстрый проход FL2VA с официальной Turbo LoRA.", Conditions: []workflowCondition{{Field: "video_integrated_turbo", Operator: "equals", Value: false}, {Field: "video_turbo", Operator: "equals", Value: true}}, Parameters: map[string]workflowProfileParameterManifest{"video_steps": profileParameter(6, 4, 8, false), "video_sampler": profileLockedValue("euler"), "video_scheduler": profileValue("simple"), "video_shift_video": profileValue(11), "video_shift_audio": profileValue(3)}},
-			{ID: "integrated_turbo", Name: "Eros Max", Description: "REF2VA-модель со встроенным Turbo.", Conditions: []workflowCondition{{Field: "video_integrated_turbo", Operator: "equals", Value: true}}, Parameters: map[string]workflowProfileParameterManifest{"video_mode": profileLockedValue("references"), "video_steps": profileParameter(8, 6, 8, false), "video_sampler": profileLockedValue("euler"), "video_scheduler": profileValue("simple"), "video_shift_video": profileValue(12), "video_shift_audio": profileValue(7)}},
+			{ID: "regular", Name: "Обычная модель", Description: "Полный проход MiniMax H3 без внешнего Turbo.", Default: true, Conditions: []workflowCondition{{Field: "video_integrated_turbo", Operator: "equals", Value: false}, {Field: "video_turbo", Operator: "equals", Value: false}}, Parameters: map[string]workflowProfileParameterManifest{"video_steps": profileParameter(25, 20, 25, false), "video_sampler": profileValue("euler"), "video_scheduler": profileValue("simple"), "video_shift_video": profileValue(11), "video_shift_audio": profileValue(3)}},
+			{ID: "turbo", Name: "Внешний Turbo", Description: "Быстрый проход MiniMax H3 с внешней Turbo LoRA.", Conditions: []workflowCondition{{Field: "video_integrated_turbo", Operator: "equals", Value: false}, {Field: "video_turbo", Operator: "equals", Value: true}}, Parameters: map[string]workflowProfileParameterManifest{"video_steps": profileParameter(6, 4, 8, false), "video_sampler": profileLockedValue("euler"), "video_scheduler": profileValue("simple"), "video_shift_video": profileValue(11), "video_shift_audio": profileValue(3)}},
+			{ID: "integrated_turbo", Name: "Eros Max beta4", Description: "REF2VA-модель со встроенным Turbo.", Conditions: []workflowCondition{{Field: "video_integrated_turbo", Operator: "equals", Value: true}, {Field: "video_beta5", Operator: "equals", Value: false}, {Field: "video_beta6", Operator: "equals", Value: false}}, Parameters: map[string]workflowProfileParameterManifest{"video_mode": profileLockedValue("references"), "video_steps": profileParameter(8, 6, 8, false), "video_sampler": profileLockedValue("euler"), "video_scheduler": profileValue("simple"), "video_shift_video": profileValue(12), "video_shift_audio": profileValue(7)}},
+			{ID: "integrated_turbo_beta6", Name: "H3 Eros Max beta6", Description: "Встроенный Turbo beta6: 8–12 шагов, shift 10/3.", Conditions: []workflowCondition{{Field: "video_integrated_turbo", Operator: "equals", Value: true}, {Field: "video_beta6", Operator: "equals", Value: true}}, Parameters: map[string]workflowProfileParameterManifest{"video_mode": profileLockedValue("references"), "video_steps": profileParameter(10, 8, 12, false), "video_sampler": profileValue("euler"), "video_scheduler": profileValue("simple"), "video_shift_video": profileValue(10), "video_shift_audio": profileValue(3)}},
+			{ID: "integrated_turbo_beta5", Name: "10Eros Turbo beta5", Description: "REF2VA со встроенным Turbo beta5.", Conditions: []workflowCondition{{Field: "video_integrated_turbo", Operator: "equals", Value: true}, {Field: "video_beta5", Operator: "equals", Value: true}}, Parameters: map[string]workflowProfileParameterManifest{"video_mode": profileLockedValue("references"), "video_steps": profileParameter(6, 6, 8, false), "video_sampler": profileLockedValue("er_sde"), "video_scheduler": profileLockedValue("beta57")}},
 		},
 		PromptAssistant: workflowAssistantManifest{
 			Profile: "minimax-h3-fl2va", ModeProfiles: map[string]string{"frames": "minimax-h3-fl2va", "references": "minimax-h3-ref2va"}, Allowed: true, VisionReferences: true,
@@ -278,28 +309,42 @@ func miniMaxH3WorkflowManifest() workflowManifest {
 				},
 			},
 		},
-		Output: workflowOutputManifest{Kinds: []string{"video", "audio"}, Container: "mp4", VideoCodec: "h264", PixelFormat: "yuv420p", FrameRate: miniMaxH3VideoFPS, GeneratedAudio: true, Postprocessing: []string{"color_match", "rife", "rtx", "sharpen"}},
+		Output: workflowOutputManifest{Kinds: []string{"video", "audio"}, Container: "mp4", VideoCodec: "h264", PixelFormat: "yuv420p", FrameRate: miniMaxH3VideoFPS, GeneratedAudio: true, Postprocessing: []string{"color_match", "rife", "rtx_interpolation", "rtx", "sharpen"}},
 	}
 }
 
 func miniMaxH3WorkflowParameters() []workflowParameterManifest {
 	return []workflowParameterManifest{
 		enumWorkflowParameter("video_mode", "VideoMode", "Режим", "source", "frames", option("frames", "T2VA / I2VA / FL2VA · текст и точные кадры"), option("references", "REF2VA · промт и свободные референсы")),
-		enumWorkflowParameter("video_quality", "VideoQuality", "Качество", "source", 720, option(480, "480p"), option(720, "720p"), option(1080, "1080p"), option(1440, "1440p")),
+		enumWorkflowParameter("video_quality", "VideoQuality", "Качество", "source", 720, option(360, "360p"), option(480, "480p"), option(720, "720p"), option(1080, "1080p"), option(1440, "1440p")),
 		integerWorkflowParameter("video_duration_seconds", "VideoDurationSeconds", "Длительность", "source", 5, 5, 60, 1),
+		booleanWorkflowParameter("video_long_enabled", "VideoLongEnabled", "Длинное видео", "source", false),
+		integerWorkflowParameter("video_long_parts", "VideoLongParts", "Части по 15 секунд", "source", 2, 2, miniMaxLongMaximumParts, 1),
+		enumWorkflowParameter("video_long_context", "VideoLongContext", "Контекст продолжения", "source", 39, option(39, "39 кадров · 1,625 с"), option(22, "22 кадра · 0,917 с")),
+		enumWorkflowParameter("video_long_transition", "VideoLongTransition", "Стыки частей", "source", "continuous", option("continuous", "Плавное продолжение"), option("cinematic", "Киномонтаж · смена ракурса")),
 		stringWorkflowParameter("video_filename", "VideoFilename", "Имя файла", "source", "AI-Gateway-MiniMaxH3", 80),
 		booleanWorkflowParameter("video_turbo", "VideoTurbo", "Turbo LoRA", "generation", false),
 		enumWorkflowParameter("video_reference_size", "VideoReferenceSize", "Размер референсов", "source", "match", option("match", "По размеру кадра"), option("max", "Максимальная детализация")),
-		enumWorkflowParameter("video_aspect", "VideoAspect", "Формат без первого фото", "source", "9:16",
+		enumWorkflowParameter("video_aspect", "VideoAspect", "Формат видео", "source", "9:16",
 			option("1:1", "1:1"), option("4:5", "4:5"), option("16:9", "16:9"), option("9:16", "9:16"), option("4:1", "4:1"), option("2:3", "2:3"), option("3:2", "3:2"), option("3:4", "3:4"), option("4:3", "4:3"), option("21:9", "21:9")),
-		booleanWorkflowParameter("video_use_source_aspect", "VideoUseSourceAspect", "Использовать пропорции первого фото", "source", true),
+		booleanWorkflowParameter("video_use_source_aspect", "VideoUseSourceAspect", "Сохранить пропорции исходника", "source", true),
+		enumWorkflowParameter("video_aspect_source", "VideoAspectSource", "Источник пропорций", "source", "photo", option("photo", "Первое фото"), option("video", "Видеореференс")),
 		booleanWorkflowParameter("video_swap_dimensions", "VideoSwapDimensions", "Поменять ширину и высоту", "source", false),
 		numberWorkflowParameter("video_reference_start", "VideoReferenceStart", "Начало видеореференса", "source", 0, 0, 600, 0.1),
 		integerWorkflowParameter("video_reference_duration", "VideoReferenceDuration", "Длительность видеореференса", "source", 5, 1, 15, 1),
+		booleanWorkflowParameter("video_match_reference_duration", "VideoMatchReferenceDuration", "Длительность как у видеореференса", "source", false),
+		booleanWorkflowParameter("video_photo_motion", "VideoPhotoMotion", "Сцена и персонаж с фото", "source", false),
+		booleanWorkflowParameter("video_photo_motion_parts", "VideoPhotoMotionParts", "Генерировать фрагментами", "source", false),
+		enumWorkflowParameter("video_bfs_mode", "VideoBFSMode", "Сценарий BFS", "source", "off",
+			option("off", "По промпту"), option(miniMaxBFSCharacter, "Заменить только персонажа"), option(miniMaxBFSMotion, "Перенести движения в сцену с фото")),
+		booleanWorkflowParameter("video_bfs_turbo", "VideoBFSTurbo", "BFS Turbo", "generation", false),
+		enumWorkflowParameter("video_bfs_canvas", "VideoBFSCanvas", "Расчёт разрешения BFS", "source", miniMaxCanvasCurrent,
+			option(miniMaxCanvasCurrent, "Текущий"), option(miniMaxCanvasClassic, "Ранние пресеты"), option(miniMaxCanvasLongSide, "Лимит по длинной стороне"),
+			option(miniMaxBFSCanvasNative, "BFS 1.1 Native · рамка 576"), option(miniMaxBFSCanvasPlanner, "BFS 1.1 Planner · 0,3 Мп")),
 		booleanWorkflowParameter("video_reference_audio", "VideoReferenceAudio", "Использовать звук видеореференса", "source", false),
 		integerWorkflowParameter("video_steps", "VideoSteps", "Шаги", "generation", 25, 4, 25, 1),
-		enumWorkflowParameter("video_sampler", "VideoSampler", "Сэмплер", "generation", "euler", option("euler", "Euler"), option("res_multistep", "Res Multistep")),
-		enumWorkflowParameter("video_scheduler", "VideoScheduler", "Планировщик", "generation", "simple", option("simple", "Simple"), option("sgm_uniform", "SGM Uniform"), option("karras", "Karras"), option("exponential", "Exponential"), option("beta", "Beta"), option("normal", "Normal")),
+		enumWorkflowParameter("video_sampler", "VideoSampler", "Сэмплер", "generation", "euler", option("euler", "Euler"), option("res_multistep", "Res Multistep"), option("er_sde", "ER SDE (10Eros beta5)")),
+		enumWorkflowParameter("video_scheduler", "VideoScheduler", "Планировщик", "generation", "simple", option("simple", "Simple"), option("sgm_uniform", "SGM Uniform"), option("karras", "Karras"), option("exponential", "Exponential"), option("beta", "Beta"), option("normal", "Normal"), option("beta57", "Beta57 (10Eros beta5)")),
 		integerWorkflowParameter("video_shift_video", "VideoShiftVideo", "Video Sigma", "generation", 11, 1, 32, 1),
 		integerWorkflowParameter("video_shift_audio", "VideoShiftAudio", "Audio Sigma", "generation", 3, 1, 32, 1),
 		booleanWorkflowParameter("video_sage_attention", "VideoSageAttention", "SageAttention", "optimization", true),
@@ -330,6 +375,7 @@ func miniMaxH3WorkflowParameters() []workflowParameterManifest {
 		integerWorkflowParameter("video_sparse_late_steps", "VideoSparseLateStep", "Финальные шаги", "optimization", 2, 0, 1000, 1),
 		numberWorkflowParameter("video_sparse_late_kv", "VideoSparseLateKV", "Финальный KV", "optimization", 0.5, 0.01, 1, 0.01),
 		booleanWorkflowParameter("video_rife_enabled", "VideoRIFEEnabled", "Плавность движения", "postprocessing", false),
+		enumWorkflowParameter("video_interpolation_engine", "VideoInterpolationEngine", "Метод интерполяции", "postprocessing", "rife", option("rife", "RIFE"), option("rtx", "RTX Frame Generation")),
 		enumWorkflowParameter("video_rife_checkpoint", "VideoRIFECheckpoint", "Модель RIFE", "postprocessing", "rife49.pth", option("rife49.pth", "rife49"), option("rife47.pth", "rife47"), option("rife417.pth", "rife417"), option("rife426.pth", "rife426"), option("sudo_rife4_269.662_testV1_scale1.pth", "sudo_rife4_269")),
 		enumWorkflowParameter("video_rife_multiplier", "VideoRIFEMultiplier", "Частота кадров", "postprocessing", 2, option(2, "2x"), option(3, "3x"), option(4, "4x")),
 		enumWorkflowParameter("video_rife_dtype", "VideoRIFEDtype", "Точность RIFE", "postprocessing", "float32", option("float32", "float32"), option("float16", "float16"), option("bfloat16", "bfloat16")),
@@ -898,6 +944,10 @@ func workflowConditionValue(manifest workflowManifest, input generationForm, fie
 		}
 	}
 	switch fieldName {
+	case "video_beta6":
+		return miniMaxErosBeta6(input.ModelName) && input.VideoIntegratedTurbo, true
+	case "video_beta5":
+		return miniMaxErosBeta5Turbo(input.ModelName) && input.VideoIntegratedTurbo, true
 	case "video_integrated_turbo":
 		return input.VideoIntegratedTurbo, true
 	case "video_reference_only":

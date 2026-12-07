@@ -1,0 +1,6 @@
+ARG BASE=ai-gateway-harness-admin:20261111-precise-edits-r4
+FROM ${BASE}
+USER root
+COPY --chown=node:node ui/chat-memory-tools.mjs ui/chat-memory-tools.test.mjs ui/chat-memory-store.mjs ui/chat-memory-store.test.mjs ui/chat-memory-http.mjs ui/chat-memory-http.test.mjs /opt/harness/node_modules/@ai-gateway/harness-ui/
+COPY --chown=node:node ui/chat-memory-tools.mjs ui/chat-memory-tools.test.mjs ui/chat-memory-store.mjs ui/chat-memory-store.test.mjs ui/chat-memory-http.mjs ui/chat-memory-http.test.mjs /opt/harness/integration/ui/
+USER node

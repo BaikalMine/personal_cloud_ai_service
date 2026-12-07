@@ -35,6 +35,7 @@ func (state LoraTrainingState) Cancellable() bool {
 }
 
 type LoraTrainingJob struct {
+	Provenance               *LoraTrainingProvenance
 	ID                       int64
 	PublicID                 string
 	UserID                   *int64
@@ -65,6 +66,7 @@ type LoraTrainingJob struct {
 	Message                  string
 	ErrorMessage             string
 	AgentJobID               string
+	DispatchToken            string
 	AgentSubmissionStartedAt *time.Time
 	ArtifactName             string
 	ArtifactBytes            int64
@@ -76,6 +78,7 @@ type LoraTrainingJob struct {
 }
 
 type CreateLoraTrainingJobParams struct {
+	AutoVerification    *LoraAutoVerificationPlan
 	PublicID            string
 	UserID              int64
 	UsernameSnapshot    string
@@ -99,4 +102,10 @@ type CreateLoraTrainingJobParams struct {
 	DatasetPath         string
 	DatasetSnapshotID   string
 	DatasetSnapshotHash string
+}
+
+type LoraAutoVerificationPlan struct {
+	ImageLimit int
+	PlanCipher []byte
+	PlanSHA256 string
 }

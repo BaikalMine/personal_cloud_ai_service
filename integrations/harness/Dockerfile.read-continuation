@@ -1,0 +1,6 @@
+ARG BASE=ai-gateway-harness-admin:20261108-skill-references-r1
+FROM ${BASE}
+USER root
+COPY ui/read-continuation.mjs ui/patch-read-continuation.mjs /opt/harness/node_modules/@ai-gateway/harness-ui/
+RUN node /opt/harness/node_modules/@ai-gateway/harness-ui/patch-read-continuation.mjs /opt/harness/node_modules
+USER node

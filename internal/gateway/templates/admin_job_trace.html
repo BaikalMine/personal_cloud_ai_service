@@ -1,33 +1,32 @@
 {{define "admin_job_trace"}}
 {{template "head" .}}
 {{template "admin_nav" .}}
+<link rel="stylesheet" href="/static/admin-metrics.css?v={{.AssetVersion}}">
 <main class="page trace-page" id="main-content">
   <header class="page-heading trace-heading">
-    <div><a class="back-link" href="/admin/metrics">← Наблюдаемость</a><p class="eyebrow">Полный путь запроса</p><h1>Трасса генерации</h1><p>{{if .Trace.Job.UsernameSnapshot}}{{.Trace.Job.UsernameSnapshot}}{{else}}Пользователь удалён{{end}} · {{formatTime .Trace.Job.CreatedAt}}</p></div>
+    <div><a class="back-link" href="/admin/metrics"><i data-lucide="arrow-left" aria-hidden="true"></i>Метрики</a><h1>Трасса генерации</h1><p>{{if .Trace.Job.UsernameSnapshot}}{{.Trace.Job.UsernameSnapshot}}{{else}}Пользователь удалён{{end}} · {{formatTime .Trace.Job.CreatedAt}}</p></div>
     <span class="trace-state is-{{.Trace.Job.State}}">{{generationStateLabel .Trace.Job.State}}</span>
   </header>
 
-  <section class="metric-grid metrics-four trace-summary" aria-label="Сводка задания">
-    <article class="metric-card tone-blue"><span>Workflow</span><strong class="metric-card-text">{{if .Trace.Job.WorkflowID}}{{.Trace.Job.WorkflowID}}{{else}}Не указан{{end}}</strong><small>{{if .Trace.Job.TemplateID}}{{.Trace.Job.TemplateID}}{{else}}Без шаблона{{end}}</small></article>
-    <article class="metric-card tone-cyan"><span>Модель</span><strong class="metric-card-text">{{if .Trace.Job.ModelName}}{{.Trace.Job.ModelName}}{{else}}Не указана{{end}}</strong><small>seed {{.Trace.Job.Seed}}</small></article>
-    <article class="metric-card tone-amber"><span>Входные файлы</span><strong>{{formatNumber .Trace.Job.InputCount}}</strong><small>попытка {{.Trace.Job.Attempt}}</small></article>
-    <article class="metric-card {{if eq .Trace.Job.State "failed"}}tone-red{{else}}tone-green{{end}}"><span>Текущее состояние</span><strong class="metric-card-text">{{generationStateLabel .Trace.Job.State}}</strong><small>{{.Trace.Job.StatusMessage}}</small></article>
-  </section>
+  {{if .Trace.Job.ErrorCode}}<section class="trace-error" role="alert"><div><strong>{{if .Trace.Job.ErrorMessage}}{{.Trace.Job.ErrorMessage}}{{else if .Trace.Job.StatusMessage}}{{.Trace.Job.StatusMessage}}{{else}}Задание завершилось с ошибкой{{end}}</strong><p><code>{{.Trace.Job.ErrorCode}}</code></p></div><span>{{formatTime .Trace.Job.FinishedAt}}</span></section>{{else if .Trace.Job.StatusMessage}}<p>{{.Trace.Job.StatusMessage}}</p>{{end}}
+  <dl class="trace-facts" aria-label="Сводка задания">
+    <div><dt>Workflow</dt><dd>{{if .Trace.Job.WorkflowID}}{{.Trace.Job.WorkflowID}}{{else}}Не указан{{end}}<small>{{if .Trace.Job.TemplateID}}{{.Trace.Job.TemplateID}}{{else}}Без шаблона{{end}}</small></dd></div>
+    <div><dt>Модель</dt><dd>{{if .Trace.Job.ModelName}}{{.Trace.Job.ModelName}}{{else}}Не указана{{end}}<small>Seed: {{.Trace.Job.Seed}}</small></dd></div>
+    <div><dt>Входные файлы</dt><dd>{{formatNumber .Trace.Job.InputCount}}<small>Попытка: {{.Trace.Job.Attempt}}</small></dd></div>
+  </dl>
 
-  <section class="panel trace-identifiers">
-    <div class="panel-heading"><div><p class="section-kicker">Связи</p><h2>Идентификаторы</h2><p class="panel-intro">Эти значения проходят через HTTP, Job Center, ComfyUI, аудит и контент.</p></div></div>
+  <details class="trace-identifiers metrics-details">
+    <summary>Идентификаторы задания</summary>
     <dl class="trace-id-grid">
       <div><dt>Job ID</dt><dd><code>{{.Trace.Job.PublicID}}</code></dd></div>
       <div><dt>Correlation ID</dt><dd><code>{{.Trace.Job.CorrelationID}}</code></dd></div>
       <div><dt>Request ID</dt><dd><code>{{.Trace.Job.RequestID}}</code></dd></div>
       <div><dt>ComfyUI prompt</dt><dd><code>{{if .Trace.Job.PromptID}}{{.Trace.Job.PromptID}}{{else}}Не назначен{{end}}</code></dd></div>
     </dl>
-  </section>
-
-  {{if .Trace.Job.ErrorCode}}<section class="trace-error" role="alert"><div><strong>{{.Trace.Job.ErrorCode}}</strong><p>{{if .Trace.Job.ErrorMessage}}{{.Trace.Job.ErrorMessage}}{{else}}{{.Trace.Job.StatusMessage}}{{end}}</p></div><span>{{formatTime .Trace.Job.FinishedAt}}</span></section>{{end}}
+  </details>
 
   <section class="panel trace-timeline-panel">
-    <div class="panel-heading"><div><p class="section-kicker">Durable state machine</p><h2>Этапы задания</h2></div><span class="muted">{{len .Trace.Transitions}} событий</span></div>
+    <div class="panel-heading"><h2>Этапы задания</h2><span class="muted">Событий: {{len .Trace.Transitions}}</span></div>
     <ol class="trace-timeline">
       {{range .Trace.Transitions}}<li class="is-{{.ToState}}"><span class="trace-timeline-marker"></span><div class="trace-timeline-main"><span><strong>{{generationStateLabel .ToState}}</strong><time>{{formatTime .CreatedAt}}</time></span><p>{{.Message}}</p>{{if .ErrorCode}}<small>{{.ErrorCode}}{{if .ErrorMessage}} · {{.ErrorMessage}}{{end}}</small>{{end}}</div><b>{{if .FromState}}{{formatDuration .DurationMS}}{{else}}Старт{{end}}</b></li>{{end}}
     </ol>
@@ -57,7 +56,7 @@
   </section>
 
   <section class="panel trace-resource-panel">
-    <div class="panel-heading"><div><p class="section-kicker">Ресурсы</p><h2>Lease майнинга</h2></div>{{if .Trace.MiningLease}}<span class="dependency-state stale">Активен</span>{{else}}<span class="dependency-state online">Освобождён</span>{{end}}</div>
+    <div class="panel-heading"><h2>Резервирование ресурсов майнинга</h2>{{if .Trace.MiningLease}}<span class="dependency-state stale">Активно</span>{{else}}<span class="badge neutral">Нет активного</span>{{end}}</div>
     {{with .Trace.MiningLease}}<dl class="trace-id-grid"><div><dt>Lease ID</dt><dd><code>{{.ID}}</code></dd></div><div><dt>Miner ID</dt><dd>{{.MinerID}}</dd></div><div><dt>Создан</dt><dd>{{formatTime .CreatedAt}}</dd></div><div><dt>Возобновить майнинг</dt><dd>{{if .ResumeMining}}Да{{else}}Нет{{end}}</dd></div></dl>{{else}}<p class="empty-state">Активной аренды ресурсов у задания нет.</p>{{end}}
   </section>
 </main>

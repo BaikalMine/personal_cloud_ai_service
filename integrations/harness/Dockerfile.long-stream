@@ -1,0 +1,8 @@
+ARG BASE=ai-gateway-harness-admin:20261109-gpu-queue-r2
+FROM ${BASE}
+USER root
+COPY --chown=node:node model-policy.mjs /opt/harness/model-policy.mjs
+COPY --chown=node:node ui/private-diagnostics.mjs /opt/harness/node_modules/@ai-gateway/harness-ui/private-diagnostics.mjs
+COPY --chown=node:node tools/private-diagnostics-report.mjs /opt/harness/private-diagnostics-report.mjs
+ENV HARNESS_PRIVATE_DIAGNOSTICS=true
+USER node

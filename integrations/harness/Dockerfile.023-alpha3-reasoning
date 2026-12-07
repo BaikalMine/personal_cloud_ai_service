@@ -1,0 +1,10 @@
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+USER root
+COPY --chmod=0644 model-policy.mjs /opt/harness/model-policy.mjs
+COPY --chmod=0644 ui/compaction-calls.mjs /opt/harness/node_modules/@ai-gateway/harness-ui/compaction-calls.mjs
+RUN --network=none --mount=type=bind,source=patch-ollama-reasoning.mjs,target=/opt/harness/patch-ollama-reasoning.mjs,ro \
+    node /opt/harness/patch-ollama-reasoning.mjs \
+    && node --check /opt/harness/node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js
+ARG RUN_USER=1000:1000
+USER ${RUN_USER}

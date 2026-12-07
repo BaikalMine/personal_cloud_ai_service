@@ -1,0 +1,7 @@
+ARG BASE=ai-gateway-harness-ultra:20261110-krea-v29-r3
+FROM ${BASE} AS service
+COPY --chown=1000:1000 builder.py moss.py history.py output_names.py /app/
+COPY --chown=1000:1000 test_workflow.py test_moss.py test_history.py test_retention.py retention.py IMAGE-FILES.md /app/
+
+FROM ai-gateway-harness-retention:20261104-empty-dirs-r1 AS retention
+COPY --chown=1000:1000 retention.py test_retention.py /app/

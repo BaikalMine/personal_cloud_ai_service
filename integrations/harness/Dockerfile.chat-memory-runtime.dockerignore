@@ -1,0 +1,10 @@
+**
+!mnemon-manual/
+!mnemon-manual/patch.mjs
+!ui/
+!ui/chat-memory-runtime.mjs
+!ui/chat-memory-projection.mjs
+!ui/chat-memory-awareness.mjs
+!ui/chat-memory-tools.mjs
+!ui/chat-memory-store.mjs
+!ui/patch-chat-memory-runtime.mjs

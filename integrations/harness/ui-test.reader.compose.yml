@@ -1,0 +1,3 @@
+services:
+  harness-web:
+    image: ai-gateway-harness-reader:preview

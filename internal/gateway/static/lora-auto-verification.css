@@ -1,0 +1,33 @@
+.lora-auto-verification { margin-top: 24px; border-top: 1px solid var(--border, #d5d8dc); padding-top: 20px; }
+.lora-auto-verification > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.lora-auto-verification h3 { margin: 0; font-size: 1.1rem; }
+.lora-auto-verification [data-auto-status] { margin: 6px 0 14px; overflow-wrap: anywhere; }
+.lora-auto-candidates { display: grid; gap: 8px; }
+.lora-auto-candidate { border: 1px solid var(--border, #d5d8dc); border-radius: 6px; min-width: 0; padding: 12px; }
+.lora-auto-model-heading { display: flex; justify-content: space-between; gap: 12px; }
+.lora-auto-model-heading strong, .lora-auto-model-heading span, .lora-auto-reason { min-width: 0; overflow-wrap: anywhere; }
+.lora-auto-reason { margin: 8px 0 0; }
+@media (max-width: 480px) { .lora-auto-verification > header, .lora-auto-model-heading { flex-wrap: wrap; } }
+.lora-checkpoint-inventory { margin: 0; padding: 0; list-style: none; }
+.lora-checkpoint-inventory li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.lora-checkpoint-inventory li span { color: var(--muted); }
+.lora-checkpoint-cases { margin: 12px 0; }
+.lora-checkpoint-cases summary, .lora-checkpoint-case summary { cursor: pointer; padding: 10px 0; }
+.lora-checkpoint-cases .ui-field-grid { margin-top: 8px; }
+.lora-checkpoint-cases [data-checkpoint-assistant] { margin-top: 8px; }
+[data-checkpoint-assistant-status]:empty { display: none; }
+[data-checkpoint-reference-controls][hidden], [data-checkpoint-pick-reference][hidden] { display: none; }
+.lora-training-page [data-dataset-reference] { width: auto; padding-inline: 8px; gap: 5px; }
+[data-checkpoint-pick-reference]:not([hidden]) { justify-self: start; }
+[data-checkpoint-assessments]:not(:empty) { margin-top: 20px; }
+.lora-checkpoint-case, .lora-checkpoint-assessment { border-top: 1px solid var(--line); }
+.lora-checkpoint-case { margin-top: 8px; }
+.lora-checkpoint-assessment { padding: 12px 0; }
+.lora-checkpoint-assessment h4 { margin: 0 0 8px; font-size: 1rem; }
+.lora-checkpoint-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
+.lora-checkpoint-frame { display: block; margin-bottom: 8px; }
+.lora-checkpoint-frame img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 6px; }
+.lora-checkpoint-axes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; margin: 0; }
+.lora-checkpoint-axes dt { font-weight: 600; }
+.lora-checkpoint-axes dd { margin: 4px 0 0; color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 620px) { .lora-checkpoint-axes { grid-template-columns: minmax(0, 1fr); } }

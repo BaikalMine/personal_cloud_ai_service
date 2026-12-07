@@ -89,8 +89,8 @@ test("shared fields align wrapped labels and messages in both themes", async ({ 
 
 const workflows = [
   { id: "krea-text", scenario: /^Изображение$/ },
-  { id: "krea-edit", scenario: /^Редактировать фото$/, preset: /Krea 2: редактирование/, image: true },
-  { id: "flux-edit", scenario: /^Редактировать фото$/, preset: /Flux2 Редактирование/, image: true },
+  { id: "krea-edit", scenario: /^Правка фото$/, preset: /Krea 2: редактирование/, image: true },
+  { id: "flux-edit", scenario: /^Правка фото$/, preset: /Flux2 Редактирование/, image: true },
   { id: "minimax-frames", scenario: /^Видео$/ },
   { id: "minimax-references", scenario: /^Видео$/, references: true },
 ];
@@ -101,7 +101,10 @@ for (const workflow of workflows) {
     for (const theme of ["dark", "light"]) {
       await open(page, "/preview/generate", theme);
       await page.getByRole("button", { name: workflow.scenario }).click();
-      if (workflow.preset) await page.getByRole("button", { name: workflow.preset }).click();
+      if (workflow.preset) {
+        await page.locator("#studio-workflow-open").click();
+        await page.getByRole("button", { name: workflow.preset }).click();
+      }
       if (workflow.references) {
         await page.locator("#minimax-video-mode label").filter({ hasText: "По референсам" }).click();
       }
@@ -109,7 +112,13 @@ for (const workflow of workflows) {
         await page.locator('[data-image-slot="1"] [data-gallery-image-picker-open]').click();
         await page.getByRole("button", { name: "Выбрать AI-Gateway-Krea2-portrait.png" }).click();
       }
-      await openStudioOptions(page);
+      for (const tab of ["size", "sampling", "lora", "series", "saving"]) {
+        if (!await page.locator(`[data-studio-settings-tab="${tab}"]:not([hidden])`).count()) continue;
+        await openStudioOptions(page, tab);
+        await alignedFields(page, `${theme} ${workflow.id} ${tab}`);
+        await assertNoViewportOverflow(page, `${theme} ${workflow.id} ${tab}`);
+      }
+      await openStudioOptions(page, "processing");
       if (workflow.image) {
         const lut = page.locator('[data-lut-enabled]:visible');
         await expect(lut).not.toBeChecked();
@@ -119,7 +128,6 @@ for (const workflow of workflows) {
       await settlePage(page);
       await alignedFields(page, `${theme} ${workflow.id}`);
       await assertNoViewportOverflow(page, `${theme} ${workflow.id}`);
-      await page.locator('[data-studio-option-group="processing"]').evaluate(group => group.scrollIntoView({ block: "start" }));
       await page.locator("#studio-settings").screenshot({ path: testInfo.outputPath(`${workflow.id}-${theme}.png`), style: screenshotStyle });
     }
   });

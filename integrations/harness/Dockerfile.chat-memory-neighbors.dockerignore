@@ -1,0 +1,5 @@
+**
+!ui/
+!ui/chat-memory-awareness.mjs
+!ui/chat-memory-projection.mjs
+!ui/chat-memory-store.mjs

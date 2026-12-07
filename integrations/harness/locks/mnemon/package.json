@@ -1,0 +1,8 @@
+{
+  "name": "gateway-harness-mnemon",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "dsh-mnemon": "0.5.40"
+  }
+}

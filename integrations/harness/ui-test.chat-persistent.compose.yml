@@ -1,0 +1,5 @@
+services:
+  harness-web:
+    image: ai-gateway-harness-admin:20261106-memory-ultra-r1
+  harness-fixture:
+    entrypoint: ['node', '/fixture/persistent-memory-fixture.mjs']

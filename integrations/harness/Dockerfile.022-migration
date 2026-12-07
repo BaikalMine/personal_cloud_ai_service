@@ -1,0 +1,21 @@
+ARG BASE=ai-gateway-harness-admin:20261109-long-stream-r1
+FROM ai-gateway-harness:0.2.2-rc.1-deps AS runtime
+FROM ${BASE}
+USER root
+WORKDIR /opt/harness
+# Replace the dependency tree, retaining the established REA and plugin runtimes.
+RUN rm -rf /opt/harness/node_modules
+COPY --from=runtime --chown=node:node /opt/harness/node_modules/ ./node_modules/
+COPY --from=runtime --chown=node:node /opt/harness/package.json /opt/harness/package-lock.json ./
+COPY --chown=node:node . ./integration/
+COPY --chown=node:node ui/ ./node_modules/@ai-gateway/harness-ui/
+COPY --chown=node:node entry.mjs model-policy.mjs python-env.mjs rea-call.mjs rea-mcp.mjs local-model-fetch.mjs large-bash-transport.mjs managed-plugins.mjs managed-plugins-entry.mjs mnemon-entry.mjs mnemon-policy.mjs ./
+COPY --chown=node:node mnemon.patch.yml ./gateway-ui.patch.yml
+RUN if [ -f /opt/harness/users-base-entry.mjs ]; then cp /opt/harness/entry.mjs /opt/harness/users-base-entry.mjs; fi
+ARG HARNESS_MANAGED_SETTINGS_ORIGINS=https://ai.neurodock.ru
+RUN node integration/tools/apply-runtime-022.mjs \
+    && node integration/tools/apply-ui-022.mjs \
+    && HARNESS_SETTINGS_CLIENT_PATH=/opt/harness/node_modules/@deepseek-ai/dsh-client-ui-settings/lib/client.js node ./node_modules/@ai-gateway/harness-ui/build.mjs \
+    && node -e "require('/opt/harness/node_modules/koffi')"
+WORKDIR /workspace
+USER node

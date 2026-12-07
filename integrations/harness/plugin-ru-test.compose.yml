@@ -1,0 +1,9 @@
+services:
+  harness-fixture:
+    image: ai-gateway-harness:rc5-plugin-ru-r1
+  harness-web:
+    image: ai-gateway-harness:rc5-plugin-ru-r1
+  gateway-fixture:
+    image: ai-gateway-ready:20261029-krea-one-x-r1
+  ui-runner:
+    entrypoint: ['node', '/fixture/plugin-ru-check.cjs']

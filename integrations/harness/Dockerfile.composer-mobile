@@ -1,0 +1,9 @@
+ARG BASE=ai-gateway-harness-admin:20261111-narration-recovery-r3
+FROM ${BASE}
+USER root
+COPY --chown=node:node ui/build.mjs ui/client.template.js ui/mobile.css ui/composer-layout.mjs ui/composer-layout.test.mjs ui/patch-message-queue.mjs ui/message-queue.test.mjs /opt/harness/node_modules/@ai-gateway/harness-ui/
+COPY --chown=node:node ui/build.mjs ui/client.template.js ui/mobile.css ui/composer-layout.mjs ui/composer-layout.test.mjs ui/patch-message-queue.mjs ui/message-queue.test.mjs /opt/harness/integration/ui/
+RUN node /opt/harness/integration/ui/patch-message-queue.mjs \
+    && node /opt/harness/integration/tools/merge-native-ru-022.cjs /opt/harness/node_modules /opt/harness/node_modules/@ai-gateway/harness-ui \
+    && node /opt/harness/node_modules/@ai-gateway/harness-ui/build.mjs
+USER node

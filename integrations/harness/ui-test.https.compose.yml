@@ -1,0 +1,14 @@
+services:
+  harness-web:
+    environment:
+      HARNESS_PUBLIC_URL: https://ai.neurodock.ru/harness/
+      HARNESS_TRUSTED_HOSTS: ai.neurodock.ru
+  gateway-fixture:
+    environment:
+      HARNESS_UI_HTTPS: '1'
+    networks:
+      default:
+        aliases: [ai.neurodock.ru]
+  ui-runner:
+    environment:
+      HARNESS_UI_TEST_URL: https://ai.neurodock.ru/harness/

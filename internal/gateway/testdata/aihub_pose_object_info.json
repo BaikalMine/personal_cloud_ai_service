@@ -1,0 +1,26 @@
+{
+  "RTDETR_detect": {
+    "input": {"required": {"model": ["MODEL"], "image": ["IMAGE"], "threshold": ["FLOAT"], "class_name": [["all", "person"]], "max_detections": ["INT"]}},
+    "output": ["BOUNDING_BOX"], "output_node": false
+  },
+  "SDPoseKeypointExtractor": {
+    "input": {"required": {"model": ["MODEL"], "vae": ["VAE"], "image": ["IMAGE"], "batch_size": ["INT"]}, "optional": {"bboxes": ["BOUNDING_BOX"]}},
+    "output": ["POSE_KEYPOINT"], "output_node": false
+  },
+  "SDPoseDrawKeypoints": {
+    "input": {"required": {"keypoints": ["POSE_KEYPOINT"], "draw_body": ["BOOLEAN"], "draw_hands": ["BOOLEAN"], "draw_face": ["BOOLEAN"], "draw_feet": ["BOOLEAN"], "draw_head": ["BOOLEAN"], "stick_width": ["INT"], "face_point_size": ["INT"], "score_threshold": ["FLOAT"]}},
+    "output": ["IMAGE"], "output_node": false
+  },
+  "ModelPatchLoader": {
+    "input": {"required": {"name": [["model_patches/minimax_h3_fun_controlnet_union_pruned_int8_convrot.safetensors"]]}},
+    "output": ["MODEL_PATCH"], "output_node": false
+  },
+  "MiniMaxH3FunControlNetApply": {
+    "input": {"required": {"model": ["MODEL"], "model_patch": ["MODEL_PATCH"], "vae": ["VAE"], "strength": ["FLOAT"], "start_percent": ["FLOAT"], "end_percent": ["FLOAT"]}, "optional": {"control_video": ["IMAGE"], "mask": ["MASK"], "source_video": ["IMAGE"]}},
+    "output": ["MODEL"], "output_node": false
+  },
+  "MiniMaxH3SigmaShift": {
+    "input": {"required": {"model": ["MODEL"], "shift_video": ["FLOAT"], "shift_audio": ["FLOAT"]}},
+    "output": ["MODEL"], "output_node": false
+  }
+}

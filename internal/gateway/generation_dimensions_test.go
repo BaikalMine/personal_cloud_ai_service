@@ -12,7 +12,7 @@ func TestLaunchSummaryDimensionsMatchWorkflow(t *testing.T) {
 		t.Fatal(err)
 	}
 	var fixtures []struct {
-		Name, Kind, Aspect                   string
+		Name, Kind, Aspect, Sizing           string
 		Megapixels, BaseMP                   float64
 		Multiple, MaxLongest                 int
 		SourceWidth, SourceHeight, Quality   int
@@ -26,7 +26,7 @@ func TestLaunchSummaryDimensionsMatchWorkflow(t *testing.T) {
 			var width, height int
 			var err error
 			if fixture.Kind == "video" {
-				width, height, err = miniMaxH3VideoDimensions(fixture.SourceWidth, fixture.SourceHeight, fixture.Quality)
+				width, height, err = miniMaxH3CanvasDimensions(fixture.SourceWidth, fixture.SourceHeight, fixture.Quality, fixture.Sizing)
 			} else {
 				width, height, err = generationDimensions(fixture.Aspect, fixture.Megapixels, fixture.Multiple, fixture.MaxLongest)
 			}

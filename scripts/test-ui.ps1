@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
-$goImage = 'golang:1.26.5-alpine@sha256:0178a641fbb4858c5f1b48e34bdaabe0350a330a1b1149aabd498d0699ff5fb2'
+$goImage = 'ai-access-gateway-thumbnail-tests:local'
 $testImage = 'ai-access-gateway-playwright-tests:1.62.1'
 $runID = "ai-gateway-ui-$PID"
 $networkName = "$runID-network"
@@ -18,6 +18,10 @@ New-Item -ItemType Directory -Force -Path $artifactDir | Out-Null
 
 Push-Location $projectRoot
 try {
+    docker build --pull=false -f scripts/thumbnail.Dockerfile -t $goImage .
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Cannot build the Go/FFmpeg preview test image.'
+    }
     docker build --pull=false -f scripts/playwright.Dockerfile -t $testImage .
     if ($LASTEXITCODE -ne 0) {
         throw 'Cannot build the pinned Playwright test image.'

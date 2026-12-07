@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"ai-access-gateway/internal/domain"
+	"ai-access-gateway/internal/loratraining"
 	"ai-access-gateway/internal/store"
 )
 
@@ -22,10 +23,11 @@ const loraDatasetManifestBytes = 512 << 10
 var loraDatasetIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,96}$`)
 
 type loraDatasetRequest struct {
-	ClientID string                     `json:"client_id"`
-	Revision int64                      `json:"revision"`
-	Manifest domain.LoraDatasetManifest `json:"manifest"`
-	MediaID  int64                      `json:"media_id"`
+	AutoVerification *loraAutoVerificationRequest `json:"auto_verification"`
+	ClientID         string                       `json:"client_id"`
+	Revision         int64                        `json:"revision"`
+	Manifest         domain.LoraDatasetManifest   `json:"manifest"`
+	MediaID          int64                        `json:"media_id"`
 }
 
 type loraDatasetWarning struct {
@@ -49,6 +51,14 @@ func validateLoraDatasetManifest(manifest domain.LoraDatasetManifest) error {
 		return store.ErrLoraDatasetQuota
 	}
 	settings := manifest.Settings
+	if !settings.ValidDuration() {
+		return datasetInputError("Проверьте режим обучения и число шагов или эпох.")
+	}
+	if len(settings.CheckpointCases) != 0 {
+		if _, err := loratraining.CheckpointComparisonPlan(settings.CheckpointCases); !settings.SaveCheckpoints || err != nil {
+			return datasetInputError("Для сравнения нужны сохранение версий и от одного до четырёх корректных промптов и сидов.")
+		}
+	}
 	for _, field := range []struct {
 		value string
 		limit int
@@ -61,11 +71,18 @@ func validateLoraDatasetManifest(manifest domain.LoraDatasetManifest) error {
 		}
 	}
 	seen := make(map[string]bool)
+	references := 0
 	for _, item := range manifest.Images {
 		if !loraDatasetIDPattern.MatchString(item.ID) || !loraDatasetIDPattern.MatchString(item.AssetID) || seen[item.ID] {
 			return datasetInputError("Некорректный или повторяющийся идентификатор изображения.")
 		}
 		seen[item.ID] = true
+		if item.ReferenceOnly {
+			references++
+			if references > domain.LoraDatasetMaxReferences {
+				return datasetInputError("В наборе может быть не больше 4 эталонов.")
+			}
+		}
 		if (item.CaptionRevision != "" && !loraDatasetIDPattern.MatchString(item.CaptionRevision)) || (item.CaptionJobID != "" && !loraDatasetIDPattern.MatchString(item.CaptionJobID)) {
 			return datasetInputError("Некорректная версия подписи изображения.")
 		}
@@ -120,13 +137,14 @@ func (a *App) loraDatasetView(ctx context.Context, row domain.LoraDatasetRow) (l
 			if err != nil {
 				return view, err
 			}
+			a.restoreLoraDatasetQuality(&asset)
 			view.Assets[item.AssetID] = asset
 		}
 		if seen[asset.Hash] {
 			view.Warnings = append(view.Warnings, loraDatasetWarning{item.ID, "duplicate", "В наборе уже есть точно такое же изображение."})
 		}
 		seen[asset.Hash] = true
-		if !item.Excluded && strings.TrimSpace(item.Caption) == "" && strings.TrimSpace(manifest.Settings.GlobalCaption) == "" {
+		if item.InTraining() && strings.TrimSpace(item.Caption) == "" && strings.TrimSpace(manifest.Settings.GlobalCaption) == "" {
 			view.Warnings = append(view.Warnings, loraDatasetWarning{item.ID, "empty_caption", "Перед обучением добавьте описание."})
 		}
 		if asset.Width < manifest.Settings.Resolution || asset.Height < manifest.Settings.Resolution {
@@ -150,6 +168,8 @@ func writeLoraDatasetError(w http.ResponseWriter, err error) {
 		status, message = http.StatusRequestEntityTooLarge, "Достигнут лимит: 20 датасетов, 100 версий, 100 изображений и 512 МБ на набор, 2 ГБ на пользователя."
 	case errors.Is(err, store.ErrLoraCaptionQuota):
 		status, message = http.StatusTooManyRequests, "В очереди уже 100 описаний или достигнут лимит 500 сохранённых заданий. Дождитесь завершения и очистки старых записей."
+	case errors.Is(err, store.ErrLoraCaptionInferencePending):
+		status, message = http.StatusConflict, "Предыдущее описание ещё не завершено. Повторный запуск пока недоступен."
 	case errors.Is(err, store.ErrLoraDatasetInUse):
 		status, message = http.StatusConflict, "Эта версия используется активным обучением."
 	case errors.Is(err, store.ErrLoraTrainingAlreadyActive):
@@ -186,6 +206,10 @@ func (a *App) handleLoraDatasets(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	parts = parts[1:]
+	if len(parts) == 1 && parts[0] == "gallery-import" || len(parts) == 2 && parts[0] == "gallery-import" && parts[1] == "discard" {
+		a.handleGalleryDatasetImport(w, r, len(parts) == 2)
+		return
+	}
 	userID := a.currentUser(r).ID
 	if len(parts) > 0 && parts[0] == "gallery" && r.Method == http.MethodGet {
 		if len(parts) == 1 {
@@ -254,6 +278,10 @@ func (a *App) handleLoraDatasets(w http.ResponseWriter, r *http.Request) {
 		a.writeLoraDatasetView(w, r, row, http.StatusCreated)
 		return
 	}
+	if parts[0] == "assets" && len(parts) == 3 && parts[2] == "quality" && r.Method == http.MethodPost {
+		a.handleLoraDatasetQuality(w, r, parts[1])
+		return
+	}
 	if parts[0] == "assets" && len(parts) == 2 && r.Method == http.MethodGet {
 		asset, err := a.store.LoraDatasetAsset(r.Context(), userID, parts[1])
 		if err != nil {
@@ -314,7 +342,7 @@ func (a *App) handleLoraDatasets(w http.ResponseWriter, r *http.Request) {
 	}
 	switch parts[1] {
 	case "train":
-		a.handleLoraDatasetTraining(w, r, row, request.Revision)
+		a.handleLoraDatasetTraining(w, r, row, request.Revision, request.AutoVerification)
 	case "save":
 		cipher, _, err := a.encryptLoraDatasetManifest(request.Manifest)
 		if err != nil {

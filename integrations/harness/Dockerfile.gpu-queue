@@ -1,0 +1,6 @@
+ARG BASE=ai-gateway-harness-admin:20261108-chat-history-r2
+FROM ${BASE}
+USER root
+COPY ui/gpu-handoff.mjs ui/compaction-calls.mjs ui/patch-gpu-queue.mjs /opt/harness/node_modules/@ai-gateway/harness-ui/
+RUN node /opt/harness/node_modules/@ai-gateway/harness-ui/patch-gpu-queue.mjs /opt/harness/node_modules
+USER node

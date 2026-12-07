@@ -1,0 +1,21 @@
+ARG BASE_IMAGE
+ARG DEPS_IMAGE=ai-gateway-harness:0.2.3-alpha.3-deps
+FROM ${DEPS_IMAGE} AS deps
+FROM ${BASE_IMAGE} AS baseline
+
+FROM baseline
+USER root
+COPY --from=deps /usr/local/bin/node /usr/local/bin/node
+RUN --mount=from=deps,source=/opt/harness,target=/fresh,ro \
+    --mount=from=baseline,source=/opt/harness/node_modules/@ai-gateway,target=/gateway,ro \
+    set -eu; cd /opt/harness; \
+    test "$(node -p 'require("./node_modules/@deepseek-ai/dsh/package.json").version')" = 0.2.2-rc.4; \
+    test "$(node -p process.versions.node)" = 24.22.3; \
+    rm -rf ./node_modules; cp -a /fresh/node_modules /fresh/package.json /fresh/package-lock.json ./; \
+    mkdir -p ./node_modules/@ai-gateway; cp -a /gateway/. ./node_modules/@ai-gateway/
+
+RUN --mount=from=integration,source=/,target=/alpha,ro \
+    --mount=from=verified,source=/,target=/verified,ro \
+    NODE_PATH=/opt/harness/node_modules node /alpha/tools/apply-023-alpha3.mjs /verified
+ARG RUN_USER=1000:1000
+USER ${RUN_USER}

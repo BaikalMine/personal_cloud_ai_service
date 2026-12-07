@@ -1,0 +1,14 @@
+ARG BASE=local/harness-chat-memory-resume:qa
+FROM ${BASE}
+USER root
+COPY --chown=node:node ui/chat-memory-awareness.mjs ui/chat-memory-projection.mjs ui/chat-memory-store.mjs /opt/harness/node_modules/@ai-gateway/harness-ui/
+RUN --network=none set -eu; \
+    ui=/opt/harness/node_modules/@ai-gateway/harness-ui; \
+    mirror=/opt/harness/integration/ui; \
+    for file in chat-memory-awareness.mjs chat-memory-projection.mjs chat-memory-store.mjs; do \
+      node --check "$ui/$file"; \
+      if [ -d "$mirror" ] && [ "$(realpath "$mirror")" != "$(realpath "$ui")" ]; then \
+        install -o node -g node -m 0644 "$ui/$file" "$mirror/"; \
+      fi; \
+    done
+USER node

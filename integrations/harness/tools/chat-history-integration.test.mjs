@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Context} from '/opt/harness/node_modules/@deepseek-ai/cordis/lib/index.js';
+import {SessionStore} from '/opt/harness/node_modules/@deepseek-ai/dsh-session/lib/index.js';
+import {SessionQueryEngine} from '/opt/harness/node_modules/@deepseek-ai/dsh-session-query/lib/index.js';
+import {createUserMessage,createAssistantMessage} from '/opt/harness/node_modules/@deepseek-ai/dsh-llm/lib/index.js';
+import {queryChatHistory,registerChatHistory} from '/opt/harness/node_modules/@ai-gateway/harness-ui/chat-history.mjs';
+
+test('real Harness archive preserves exact messages behind a replacement surface',async()=>{
+  const ctx=new Context();
+  new SessionStore(ctx);
+  new SessionQueryEngine(ctx);
+  const session=ctx.sessions.create('synthetic-history-test',{meta:{cwd:'/synthetic'}});
+  const source='A synthetic chapter. '.repeat(1000)+'ORIGINAL_END';
+  const user=session.append('user/message',createUserMessage({source:{kind:'user'},content:[{type:'text',text:'Please draft the chapter.'}]}),{surfaceOp:'append'});
+  const answer=session.append('assistant/message',{turn:0,step:0,message:createAssistantMessage({source:{provider:'fixture',model:'fixture'},content:[{type:'text',text:source}]}),stream:[]},{surfaceOp:'append'});
+  session.append('user/message',createUserMessage({source:{kind:'compaction'},content:[{type:'text',text:'Short synthetic summary.'}]}),{surfaceOp:{op:'replace',startSeq:user.seq,endSeq:answer.seq},sourceEventSeqs:[user.seq,answer.seq]});
+  const boundary=session.seq;
+  session.append('step/start',{turn:1,step:1});
+  const host={sessionQuery:ctx.sessionQuery,sessionProjections:{stateOf(){return {lastStepStartSeq:boundary};}}};
+  const exec={agent:{session},signal:new AbortController().signal};
+    const results=await queryChatHistory(host,{action:'search',query:'ORIGINAL_END'},exec);
+    assert.equal(results.items.length,1);assert.equal(results.items[0].seq,answer.seq);
+    let args={action:'read',seq:answer.seq},received='';
+    do {const page=await queryChatHistory(host,args,exec);received+=page.text;args=page.next;}while(args);
+    assert.equal(received,source);
+    let tool;
+    await registerChatHistory({...host,tools:{register(value){tool=value;}},systemPrompt:{context(){}}});
+    assert.equal(tool.name,'chat_history');
+    const result=await tool.execute({action:'list'},exec);
+    assert.equal(result.items.length,2);
+    assert.ok(tool.output.render({},result)[0].text.includes('original_chat_message'));
+});

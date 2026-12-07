@@ -1,0 +1,8 @@
+ARG BASE
+FROM ${BASE}
+USER root
+COPY ui/patch-session-list-disposal.mjs /tmp/patch-session-list-disposal.mjs
+RUN --network=none node /tmp/patch-session-list-disposal.mjs \
+    && node --check /opt/harness/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js \
+    && rm /tmp/patch-session-list-disposal.mjs
+USER node

@@ -1,0 +1,5 @@
+services:
+  harness-fixture:
+    image: ai-gateway-harness:20261104-local-stream-r3
+  harness-web:
+    image: ai-gateway-harness:20261104-local-stream-r3

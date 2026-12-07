@@ -42,11 +42,24 @@ func TestGenerateTemplateRenders(t *testing.T) {
 		!strings.Contains(output.String(), "/static/generation-summary.js") || !strings.Contains(output.String(), "Krea 2: фото и промт") ||
 		!strings.Contains(output.String(), "studio-workspace") || !strings.Contains(output.String(), "studio-settings") ||
 		!strings.Contains(output.String(), "generation-editor-profile") || !strings.Contains(output.String(), "prompt-assistant-template") ||
-		!strings.Contains(output.String(), "Перенос внешности и редактирование") || !strings.Contains(output.String(), "prompt-assistant-think") ||
+		!strings.Contains(output.String(), "Krea2 · редактирование") || !strings.Contains(output.String(), "prompt-assistant-think") ||
 		!strings.Contains(output.String(), "Максимум деталей · 4,7 Мп") || !strings.Contains(output.String(), "data-gallery-image-picker-open") ||
 		!strings.Contains(output.String(), "Из результатов") || !strings.Contains(output.String(), "generation-image-picker-refresh") ||
 		!strings.Contains(output.String(), "generation-image-picker-grid") || !strings.Contains(output.String(), `data-requires-advanced-settings="true"`) {
 		t.Fatal("generation template did not render the studio")
+	}
+	if strings.Contains(output.String(), `value="flux-edit"`) || strings.Contains(output.String(), `value="flux"`) ||
+		!strings.Contains(output.String(), `<option value="qwen21">Qwen Image 2.1</option>`) {
+		t.Fatal("retired Flux.2 options leaked into the generation template or displaced Qwen")
+	}
+	for _, module := range []string{"generation-payload.js", "generation-draft.js"} {
+		position := strings.Index(output.String(), "/static/"+module)
+		if position < 0 || position > strings.Index(output.String(), "/static/generate.js") {
+			t.Fatalf("%s must load before the generation page controller", module)
+		}
+	}
+	if !strings.Contains(output.String(), `id="generation-form" autocomplete="off"`) {
+		t.Fatal("the versioned draft must own generation form restoration")
 	}
 }
 
@@ -141,27 +154,112 @@ func TestGenerationImageSourcesAreAvailableToEveryImageInputScenario(t *testing.
 	}
 }
 
-func TestGenerationClientStopsRecoveryAfterConfirmedRunFailure(t *testing.T) {
+func TestGenerationClientUsesSubmissionLifecycleOwner(t *testing.T) {
 	script, err := embeddedFS.ReadFile("static/generate.js")
 	if err != nil {
 		t.Fatal(err)
 	}
-	start := strings.Index(string(script), `const response = await fetch("/generate/run"`)
-	if start < 0 {
-		t.Fatal("generation submit response block was not found")
-	}
-	end := strings.Index(string(script[start:]), "updateGenerationQuota(payload.quota)")
-	if end < 0 {
-		t.Fatal("generation submit response block was not found")
-	}
-	block := string(script[start : start+end])
-	for _, marker := range []string{"if (!response.ok)", "clearActiveGeneration()", "setGenerationActions({ retry: true })", "runProgress.hidden = true", "return;"} {
-		if !strings.Contains(block, marker) {
-			t.Fatalf("confirmed failure block is missing %q", marker)
+	for _, marker := range []string{"generationModules.submission.createController", "submissionController.start(", "submissionController.resume()", "submissionController.suspend()", "submissionController.setVisible(", "submissionController.cancel()", "submissionController.refresh()"} {
+		if !strings.Contains(string(script), marker) {
+			t.Fatalf("generation page is missing lifecycle binding %q", marker)
 		}
 	}
-	if strings.Contains(block, `throw new Error(payload.error`) {
-		t.Fatal("confirmed HTTP failure still enters ambiguous request recovery")
+	for _, legacy := range []string{"const recoverGeneration =", "const monitorGeneration =", "const poll = async (promptID)", "clearActiveGeneration(", "persistActiveGeneration(", "connectProgressSocket(", "ai-gateway.active-generation", `fetch("/generate/run"`} {
+		if strings.Contains(string(script), legacy) {
+			t.Fatalf("generation page still owns legacy submission behavior %q", legacy)
+		}
+	}
+	page, err := embeddedFS.ReadFile("templates/generate.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	moduleAt, pageAt := strings.Index(string(page), "/static/generation-submission.js"), strings.Index(string(page), "/static/generate.js")
+	if moduleAt < 0 || moduleAt > pageAt || !strings.Contains(string(page), `data-generation-owner="{{.CurrentUser.ID}}"`) {
+		t.Fatal("submission module must load before the page and receive its account scope")
+	}
+}
+
+func TestGenerationClientUsesAssistantSessionOwner(t *testing.T) {
+	script, err := embeddedFS.ReadFile("static/generate.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, marker := range []string{"generationModules.assistant.createSession", "generationModules.assistant.createTransport", "generationModules.assistant.createPersistence", "assistantSession.beforeLaunch()", "assistantSession.restore(values)", "assistantSession.improve()", "assistantSession.apply()", "assistantSession.keep()", "assistantSession.suspend()", "assistantSession.resume()"} {
+		if !strings.Contains(string(script), marker) {
+			t.Fatalf("generation page is missing assistant session binding %q", marker)
+		}
+	}
+	for _, legacy := range []string{"assistantRequestSerial", "assistantCorrections =", "assistantDecisionPromise", "ai_gateway_assistant_job_v1_", "assistantJobs.createController", `fetch("/generate/prompt-assistant`} {
+		if strings.Contains(string(script), legacy) {
+			t.Fatalf("generation page still owns assistant orchestration %q", legacy)
+		}
+	}
+	page, err := embeddedFS.ReadFile("templates/generate.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, module := range []string{"generation-assistant.js", "generation-assistant-jobs.js"} {
+		position := strings.Index(string(page), "/static/"+module)
+		if position < 0 || position > strings.Index(string(page), "/static/generate.js") {
+			t.Fatalf("%s must load before the generation page", module)
+		}
+	}
+}
+
+func TestGenerationClientUsesResultsHistoryOwners(t *testing.T) {
+	script, err := embeddedFS.ReadFile("static/generate.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, marker := range []string{"generationModules.results.createView", "generationModules.history.createController", "generationModules.history.createTransport", "resultsView.bind(historyController)", "historyController.start(", "historyController.suspend()", "historyController.resume()", "historyController.setVisible(", "resultsView.suspend()", "historyController.acceptBatch("} {
+		if !strings.Contains(string(script), marker) {
+			t.Fatalf("generation page is missing results/history binding %q", marker)
+		}
+	}
+	for _, legacy := range []string{"const renderJobCard =", "const renderGenerationBatch =", "const refreshJobs = async", "const loadJobDetails =", "const cancelGenerationBatch =", "const selectGenerationBatchWinner =", "ai-gateway.generation-history-collapsed", "const renderLibrary =", "const wireVideoPreview =", `fetch("/generate/jobs"`, `fetch("/generate/batches"`, `fetch("/generate/variants"`} {
+		if strings.Contains(string(script), legacy) {
+			t.Fatalf("generation page still owns results orchestration %q", legacy)
+		}
+	}
+	page, err := embeddedFS.ReadFile("templates/generate.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, module := range []string{"generation-results.js", "generation-history.js", "generation-lightbox.js"} {
+		position := strings.Index(string(page), "/static/"+module)
+		if position < 0 || position > strings.Index(string(page), "/static/generate.js") {
+			t.Fatalf("%s must load before the generation page", module)
+		}
+	}
+}
+
+func TestGenerationClientUsesSharedFeedback(t *testing.T) {
+	script, err := embeddedFS.ReadFile("static/generate.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, marker := range []string{"feedback.createResource", "feedback.requestJSON", "generationModules.recipes.createController", "recipeController.pause()", "recipeController.resume()", "resource.pause()", "preflightResource.resume({ read: false })"} {
+		if !strings.Contains(string(script), marker) {
+			t.Fatalf("generation page is missing feedback binding %q", marker)
+		}
+	}
+	for _, endpoint := range []string{"/generate/queue", "/generate/preflight", "/generate/recipes", "/generate/library/images"} {
+		if strings.Contains(string(script), `fetch("`+endpoint+`"`) {
+			t.Fatalf("page bypasses the shared request boundary for %q", endpoint)
+		}
+	}
+	page, err := embeddedFS.ReadFile("templates/generate.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, module := range []string{"generation-feedback.js", "generation-recipes.js"} {
+		position := strings.Index(string(page), "/static/"+module)
+		if position < 0 || position > strings.Index(string(page), "/static/generate.js") {
+			t.Fatalf("%s must load before the generation page", module)
+		}
+		if _, err := embeddedFS.ReadFile("static/" + module); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -805,6 +903,47 @@ func TestFlux2ImageWorkflowUsesReferenceLatent(t *testing.T) {
 	}
 }
 
+func TestFlux2ImageWorkflowUsesConcreteSamplerChoices(t *testing.T) {
+	definitions, err := loadWorkflowDefinitions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	definition, ok := findWorkflow(definitions, "image-to-image-flux2")
+	if !ok {
+		t.Fatal("Flux 2 image workflow is missing")
+	}
+	for _, mode := range []string{"none", "ultimate"} {
+		t.Run(mode, func(t *testing.T) {
+			prompt, err := definition.buildPrompt(generationForm{
+				ModelName: "Flux2/model.safetensors", TextEncoder: "encoder.safetensors", VAE: "vae.safetensors",
+				InputImage: "gateway/input.png", Positive: "edit", Width: 1024, Height: 1024,
+				Steps: 25, CFG: 1, Denoise: 0.9, Sampler: "euler_ancestral", Scheduler: "karras", Seed: 42,
+				FluxUpscaleMode: mode,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, tc := range []struct{ node, field, want string }{
+				{"1328", "sampler_name", "euler_ancestral"},
+				{"1328", "scheduler", "karras"},
+				{"1350", "scheduler", "karras"},
+				{"1363", "sampler_name", "euler_ancestral"},
+			} {
+				got := prompt[tc.node].(map[string]any)["inputs"].(map[string]any)[tc.field]
+				if got != tc.want {
+					t.Errorf("node %s %s = %v, want literal %s", tc.node, tc.field, got, tc.want)
+				}
+			}
+			if mode == "ultimate" {
+				inputs := prompt["gateway_flux_ultimate"].(map[string]any)["inputs"].(map[string]any)
+				if inputs["sampler_name"] != "euler_ancestral" || inputs["scheduler"] != "karras" {
+					t.Fatalf("upscale sampler choices are not concrete: %#v", inputs)
+				}
+			}
+		})
+	}
+}
+
 func TestFlux2ImageWorkflowPreservesOriginalResolution(t *testing.T) {
 	definitions, err := loadWorkflowDefinitions()
 	if err != nil {
@@ -1315,14 +1454,14 @@ func TestGenerationModelCatalogGroupsDiffusionModels(t *testing.T) {
 	if got, want := catalog.AvailableCount, 2; got != want {
 		t.Fatalf("available models = %d, want %d", got, want)
 	}
-	var krea, flux generationModel
+	var krea generationModel
 	for _, group := range catalog.Groups {
 		for _, model := range group.Models {
 			switch model.Family {
 			case modelFamilyKrea2:
 				krea = model
 			case modelFamilyFlux2:
-				flux = model
+				t.Fatalf("retired Flux.2 leaked into the model catalog: %#v", model)
 			}
 		}
 	}
@@ -1331,12 +1470,6 @@ func TestGenerationModelCatalogGroupsDiffusionModels(t *testing.T) {
 	}
 	if krea.SupportsImage {
 		t.Fatalf("Krea 2 must not be offered for image editing: %#v", krea)
-	}
-	if flux.Available || !strings.Contains(flux.Reason, "Qwen3 8B") || !strings.Contains(flux.Reason, "Flux 2 VAE") {
-		t.Fatalf("unexpected Flux 2 dependency state: %#v", flux)
-	}
-	if !flux.SupportsImage {
-		t.Fatalf("Flux 2 must be offered for image editing when dependencies are installed: %#v", flux)
 	}
 }
 
@@ -1359,8 +1492,8 @@ func TestGenerationModelCatalogEnablesInstalledEditWorkflows(t *testing.T) {
 	if preset, ok := findGenerationPreset(presets, "photoflow-krea2-edit", "image-to-image"); !ok || preset.ModelName != "Krea2/krea2TurboOfficialComfy_krea2TurboBf16" || preset.DefaultSteps != 8 || preset.DefaultCFG != 1 || preset.MaxInputImages != 2 {
 		t.Fatalf("unexpected Krea 2 edit preset: %#v", preset)
 	}
-	if preset, ok := findGenerationPreset(presets, "photoflow-flux2-edit", "image-to-image"); !ok || !preset.Available || !preset.AllowsImages || preset.MaxInputImages != 4 {
-		t.Fatalf("Flux 2 edit preset is unavailable: %#v", preset)
+	if preset, ok := findGenerationPreset(presets, "photoflow-flux2-edit", "image-to-image"); ok {
+		t.Fatalf("retired Flux.2 edit preset is still offered: %#v", preset)
 	}
 }
 
@@ -1382,7 +1515,7 @@ func TestGenerationModelCatalogDiscoversMiniMaxH3V5AndErosMax(t *testing.T) {
 	var base, eros generationModel
 	for _, group := range catalog.Groups {
 		for _, model := range group.Models {
-			if model.Family != modelFamilyMiniMaxH3 {
+			if model.Family != modelFamilyMiniMaxH3 || model.AIHubOnly {
 				continue
 			}
 			if model.VideoIntegratedTurbo {
@@ -1441,6 +1574,7 @@ func TestMiniMaxH3LoraGroupsUseDedicatedDirectory(t *testing.T) {
 		"MiniMaxH3/HMNSFW-AIO-V2.5.safetensors",
 		"MiniMaxH3/SexGod-NaughtyTimes-v2-rank256.safetensors",
 		miniMaxH3TurboLoraName,
+		miniMaxH3ReferenceTurboLoraName,
 		"Krea2/SynthPussy_H3_closeups_v1-step00008300.safetensors",
 	})
 	if len(groups) != 1 || groups[0].Name != "MiniMax H3" || len(groups[0].Loras) != 3 {
@@ -1449,7 +1583,7 @@ func TestMiniMaxH3LoraGroupsUseDedicatedDirectory(t *testing.T) {
 	foundBetterMotion := false
 	for _, lora := range groups[0].Loras {
 		name := strings.ReplaceAll(lora.Name, "/", "\\")
-		if !strings.HasPrefix(name, miniMaxH3LoraDirectory) || name == miniMaxH3TurboLoraName {
+		if !strings.HasPrefix(name, miniMaxH3LoraDirectory) || name == miniMaxH3TurboLoraName || name == miniMaxH3ReferenceTurboLoraName {
 			t.Fatalf("MiniMax H3 group leaked an invalid LoRA: %#v", lora)
 		}
 		if name == "MiniMaxH3\\h3_Better_NSFW_Motion_V1.safetensors" {
@@ -1506,13 +1640,8 @@ func TestQuickGenerationPresetLimitsPhotoFlowToKreaFamily(t *testing.T) {
 		t.Fatalf("unexpected PhotoFlow preset: %#v", preset)
 	}
 	quickModels := quickGenerationModels(catalog)
-	if len(quickModels) != 2 {
-		t.Fatalf("quick model count = %d, want only Krea2 and Flux2", len(quickModels))
-	}
-	for _, model := range quickModels {
-		if model.Family == modelFamilyCheckpoint {
-			t.Fatalf("checkpoint leaked into the quick generation allowlist: %#v", model)
-		}
+	if len(quickModels) != 1 || quickModels[0].ID != krea.ID {
+		t.Fatalf("quick models = %#v, want only Krea2", quickModels)
 	}
 }
 
@@ -2319,7 +2448,7 @@ func TestMiniMaxH3V5RejectsUnsupportedMemoryAndRTXRanges(t *testing.T) {
 }
 
 func TestMiniMaxH3VideoQualityPreservesReferenceAspect(t *testing.T) {
-	for _, quality := range []int{480, 720, 1080, 1440} {
+	for _, quality := range []int{360, 480, 720, 1080, 1440} {
 		width, height, err := miniMaxH3VideoDimensions(1200, 1600, quality)
 		if err != nil {
 			t.Fatalf("dimensions for %dp: %v", quality, err)
@@ -2340,7 +2469,7 @@ func TestMiniMaxH3VideoQualityPreservesReferenceAspect(t *testing.T) {
 	}
 }
 
-func TestMiniMaxH3AlwaysUsesFirstPictureAspect(t *testing.T) {
+func TestMiniMaxH3SelectsFirstPictureOrManualAspect(t *testing.T) {
 	var body bytes.Buffer
 	if err := png.Encode(&body, image.NewGray(image.Rect(0, 0, 352, 480))); err != nil {
 		t.Fatal(err)
@@ -2358,12 +2487,19 @@ func TestMiniMaxH3AlwaysUsesFirstPictureAspect(t *testing.T) {
 		t.Fatal(err)
 	}
 	app := &App{cfg: Config{ComfyUIUpstream: upstream}}
-	input := generationForm{InputImage: "gateway/first.png", VideoAspect: "16:9", VideoQuality: 480}
+	input := generationForm{InputImage: "gateway/first.png", VideoAspect: "16:9", VideoQuality: 480, VideoUseSourceAspect: true}
 	if err := app.resolveMiniMaxH3ReferenceDimensions(context.Background(), &input); err != nil {
 		t.Fatal(err)
 	}
-	if input.Width != 352 || input.Height != 480 {
+	if input.Width != 480 || input.Height != 640 {
 		t.Fatalf("first picture aspect was replaced by the manual preset: %dx%d", input.Width, input.Height)
+	}
+	input.VideoUseSourceAspect = false
+	if err := app.resolveMiniMaxH3ReferenceDimensions(context.Background(), &input); err != nil {
+		t.Fatal(err)
+	}
+	if input.Width != 864 || input.Height != 480 {
+		t.Fatalf("manual preset was overridden by photo: %dx%d", input.Width, input.Height)
 	}
 }
 
@@ -2380,20 +2516,20 @@ func TestMiniMaxH3VideoDimensionsBoundExtremeReferences(t *testing.T) {
 	}
 }
 
-func TestMiniMaxH3VideoQualityClampsLongSide(t *testing.T) {
+func TestMiniMaxH3VideoQualitySetsNominalShortSide(t *testing.T) {
 	width, height, err := miniMaxH3VideoDimensions(1408, 1872, 480)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if width != 352 || height != 480 {
-		t.Fatalf("480 max-resolution dimensions = %dx%d, want 352x480", width, height)
+	if width != 480 || height != 640 {
+		t.Fatalf("480p dimensions = %dx%d, want 480x640", width, height)
 	}
 	width, height, err = miniMaxH3VideoDimensions(352, 480, 1440)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if width != 352 || height != 480 {
-		t.Fatalf("small source was unexpectedly enlarged to %dx%d", width, height)
+	if width != 1440 || height != 1952 {
+		t.Fatalf("small source must provide only the aspect: %dx%d, want 1440x1952", width, height)
 	}
 }
 

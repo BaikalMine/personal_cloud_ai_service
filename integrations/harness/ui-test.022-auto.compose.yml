@@ -1,0 +1,12 @@
+services:
+  harness-fixture:
+    entrypoint: ['node', '/fixture/auto-continue-fixture.mjs']
+  ui-runner:
+    entrypoint: ['node', '/fixture/auto-continue-check.cjs']
+    environment:
+      AUTO_CONTINUE_LIMIT: '2'
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.253.231.0/24

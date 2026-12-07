@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,6 +28,7 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 
+	"ai-access-gateway/internal/componentinspection"
 	"ai-access-gateway/internal/domain"
 	"ai-access-gateway/internal/store"
 )
@@ -68,18 +70,23 @@ type generationMediaView struct {
 }
 
 type generationStatus struct {
-	PromptID             string             `json:"prompt_id"`
-	JobID                string             `json:"job_id,omitempty"`
-	RequestID            string             `json:"request_id,omitempty"`
-	CorrelationID        string             `json:"correlation_id,omitempty"`
-	JobState             string             `json:"job_state,omitempty"`
-	State                string             `json:"state"`
-	Message              string             `json:"message"`
-	QueuePosition        int                `json:"queue_position,omitempty"`
-	QueueTotal           int                `json:"queue_total,omitempty"`
-	EstimatedWaitSeconds int                `json:"estimated_wait_seconds,omitempty"`
-	Outputs              []generationOutput `json:"outputs,omitempty"`
-	Known                bool               `json:"-"`
+	PromptID             string                   `json:"prompt_id"`
+	JobID                string                   `json:"job_id,omitempty"`
+	RequestID            string                   `json:"request_id,omitempty"`
+	CorrelationID        string                   `json:"correlation_id,omitempty"`
+	JobState             string                   `json:"job_state,omitempty"`
+	WorkflowID           string                   `json:"workflow_id,omitempty"`
+	State                string                   `json:"state"`
+	Message              string                   `json:"message"`
+	ErrorCode            string                   `json:"error_code,omitempty"`
+	QueuePosition        int                      `json:"queue_position,omitempty"`
+	QueueTotal           int                      `json:"queue_total,omitempty"`
+	EstimatedWaitSeconds int                      `json:"estimated_wait_seconds,omitempty"`
+	Outputs              []generationOutput       `json:"outputs,omitempty"`
+	LongVideoProgress    *miniMaxLongProgress     `json:"long_video_progress,omitempty"`
+	StageProgress        *generationStageProgress `json:"stage_progress,omitempty"`
+	Elapsed              *generationElapsed       `json:"elapsed,omitempty"`
+	Known                bool                     `json:"-"`
 }
 
 type generationQueueOverview struct {
@@ -142,7 +149,9 @@ func (a *App) registerGenerationRoutes(mux *http.ServeMux) {
 	uploadVideo := quick(a.requireQuickGenerationTypes([]string{"minimax-h3-video"}, a.quickGenerationVideoUploadHandler()))
 	mux.Handle("/generate", page)
 	mux.Handle("/generate/", page)
+	mux.Handle("/character-dataset", quick(http.HandlerFunc(a.handleGeneratePage)))
 	mux.Handle("/generate/capabilities", capabilities)
+	mux.Handle("/generate/ws", a.requireAuth(a.requireServiceAccess("comfyui", a.quickGenerationSocketHandler())))
 	mux.Handle("/gallery", gallery)
 	mux.Handle("/gallery/", gallery)
 	mux.Handle("/generate/upload/image", upload)
@@ -150,8 +159,17 @@ func (a *App) registerGenerationRoutes(mux *http.ServeMux) {
 	mux.Handle("/generate/upload/video", uploadVideo)
 	mux.Handle("/generate/run", run)
 	mux.Handle("/generate/recover", recover)
+	mux.Handle("/generate/submission", quick(http.HandlerFunc(a.handleGenerationSubmission)))
+	mux.Handle("/generate/submission/close", quick(http.HandlerFunc(a.handleGenerationSubmission)))
 	mux.Handle("/generate/jobs", quick(http.HandlerFunc(a.handleGenerationJobs)))
 	mux.Handle("/generate/jobs/detail", quick(http.HandlerFunc(a.handleGenerationJobDetail)))
+	mux.Handle("/generate/jobs/passport", quick(http.HandlerFunc(a.handleGenerationPassport)))
+	mux.Handle("/generate/jobs/comparison", quick(http.HandlerFunc(a.handleGenerationComparison)))
+	mux.Handle("/generate/jobs/output-measurement", quick(http.HandlerFunc(a.handleGenerationOutputMeasurement)))
+	mux.Handle("/generate/jobs/repeat/check", quick(http.HandlerFunc(a.handleGenerationRepeat)))
+	mux.Handle("/generate/jobs/repeat/submit", quick(http.HandlerFunc(a.handleGenerationRepeat)))
+	mux.Handle("/generate/jobs/repeat/discard", quick(http.HandlerFunc(a.handleGenerationRepeat)))
+	mux.Handle("/generate/jobs/repeat/status", quick(http.HandlerFunc(a.handleGenerationRepeatStatus)))
 	mux.Handle("/generate/jobs/events", quick(http.HandlerFunc(a.handleGenerationJobEvents)))
 	mux.Handle("/generate/jobs/cancel", quick(http.HandlerFunc(a.handleGenerationJobCancel)))
 	mux.Handle("/generate/jobs/retry", quick(http.HandlerFunc(a.handleGenerationJobRetry)))
@@ -160,6 +178,8 @@ func (a *App) registerGenerationRoutes(mux *http.ServeMux) {
 	mux.Handle("/generate/batches/winner", quick(http.HandlerFunc(a.handleGenerationBatchWinner)))
 	mux.Handle("/generate/prompt-assistant", promptAssistant)
 	mux.Handle("/generate/prompt-assistant/decision", promptAssistantDecision)
+	mux.Handle("/generate/prompt-assistant/jobs", quick(http.HandlerFunc(a.handlePromptAssistantJobs)))
+	mux.Handle("/generate/prompt-assistant/jobs/cancel", quick(http.HandlerFunc(a.handleCancelPromptAssistantJob)))
 	mux.Handle("/generate/status", status)
 	mux.Handle("/generate/cancel", cancel)
 	mux.Handle("/generate/queue", queue)
@@ -174,6 +194,7 @@ func (a *App) registerGenerationRoutes(mux *http.ServeMux) {
 	mux.Handle("/generate/library/export", exportLibrary)
 	mux.Handle("/generate/library/reuse-image", reuseLibraryImage)
 	mux.Handle("/generate/library/images", libraryImages)
+	mux.Handle("/generate/library/destinations", quick(http.HandlerFunc(a.handleGalleryDestinations)))
 	mux.Handle("/generate/library/recent", recentLibrary)
 	mux.Handle("/generate/library/", library)
 	a.registerGenerationCompanionRoutes(mux, quick)
@@ -197,9 +218,26 @@ func (a *App) requireQuickGenerationTypes(templateIDs []string, next http.Handle
 }
 
 func (a *App) handleGeneratePage(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/generate" && r.URL.Path != "/generate/" {
+	datasetPage := r.URL.Path == "/character-dataset"
+	if r.URL.Path != "/generate" && r.URL.Path != "/generate/" && !datasetPage {
 		http.NotFound(w, r)
 		return
+	}
+	user := a.currentUser(r)
+	if datasetPage {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, "метод не поддерживается", http.StatusMethodNotAllowed)
+			return
+		}
+		if err := a.requireCharacterDatasetAccess(r.Context(), user); err != nil {
+			if errors.Is(err, store.ErrCharacterDatasetAccess) {
+				http.Error(w, "Доступ к датасету персонажа не выдан.", http.StatusForbidden)
+			} else {
+				http.Error(w, "Не удалось проверить доступ к датасету персонажа.", http.StatusServiceUnavailable)
+			}
+			return
+		}
 	}
 	definitions, err := loadWorkflowDefinitions()
 	if err != nil {
@@ -208,7 +246,6 @@ func (a *App) handleGeneratePage(w http.ResponseWriter, r *http.Request) {
 	}
 	catalog := a.comfyGenerationModels(r.Context())
 	presets := buildGenerationPresets(catalog)
-	user := a.currentUser(r)
 	policy, policyErr := a.generationAccessPolicy(r.Context(), user)
 	if policyErr != nil {
 		http.Error(w, "не удалось загрузить права быстрой генерации", http.StatusInternalServerError)
@@ -226,8 +263,14 @@ func (a *App) handleGeneratePage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	presets = filterGenerationPresets(presets, policy)
+	if datasetPage {
+		presets = slices.DeleteFunc(presets, func(preset generationPreset) bool { return preset.ID != characterDatasetPresetID })
+	}
 	views := make([]workflowView, 0, len(definitions))
 	for _, definition := range definitions {
+		if datasetPage && definition.ID != "image-to-image" {
+			continue
+		}
 		if definition.ID != "text-to-image" && definition.ID != "image-to-image" && definition.ID != "minimax-h3-video" {
 			continue
 		}
@@ -253,18 +296,36 @@ func (a *App) handleGeneratePage(w http.ResponseWriter, r *http.Request) {
 	a.classifyPendingSensitiveContent(r.Context())
 	a.queueSensitiveMediaClassification()
 	recentMedia := a.recentGenerationMedia(r.Context(), user.ID)
+	title, selectedWorkflow := "Быстрая генерация", r.URL.Query().Get("workflow")
+	if datasetPage {
+		title, selectedWorkflow = "Датасет персонажа", "image-to-image"
+	}
+	assistantModels, assistantModelsErr := a.assistantModelChoices(r.Context(), user.ID)
 	a.render(w, r, "generate", map[string]any{
-		"Title":                            "Быстрая генерация",
+		"CharacterDatasetPage":             datasetPage,
+		"Title":                            title,
+		"PromptAssistantDurableJobs":       a.cfg.PromptAssistantDurableJobs,
+		"PromptAssistantModels":            assistantModels,
+		"PromptAssistantModelsUnavailable": assistantModelsErr != nil,
 		"Workflows":                        views,
 		"ModelGroups":                      catalog.Groups,
 		"GenerationPresets":                presets,
+		"KreaProRelayScales":               harnessUltraRelayCapability(catalog).ReadyScales,
 		"QuickModels":                      filterGenerationModels(quickGenerationModels(catalog), policy),
 		"LoraGroups":                       filterGenerationLoraGroups(catalog.LoraGroups, policy.KreaLoraGroups),
-		"FluxLoraGroups":                   filterGenerationLoraGroups(catalog.FluxLoraGroups, policy.FluxLoraGroups),
 		"MiniMaxLoraGroups":                catalog.MiniMaxLoraGroups,
+		"MiniMaxTurboFrames":               miniMaxH3ExternalTurboInstalled(catalog.ObjectInfo.Info, miniMaxH3FrameMode),
+		"MiniMaxTurboReferences":           miniMaxH3ExternalTurboInstalled(catalog.ObjectInfo.Info, miniMaxH3ReferenceMode),
+		"MiniMaxBFSCharacter":              miniMaxBFSAvailable(catalog.ObjectInfo.Info, miniMaxBFSCharacter, false),
+		"MiniMaxBFSMotion":                 miniMaxBFSAvailable(catalog.ObjectInfo.Info, miniMaxBFSMotion, false),
+		"MiniMaxBFSTurbo":                  miniMaxBFSAvailable(catalog.ObjectInfo.Info, miniMaxBFSCharacter, true) || miniMaxBFSAvailable(catalog.ObjectInfo.Info, miniMaxBFSMotion, true),
+		"MossLoraGroups":                   catalog.MossLoraGroups,
+		"QwenLoraGroups":                   catalog.QwenLoraGroups,
+		"QwenLoraSlots":                    []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10},
+		"MossLoraSlots":                    []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10},
 		"ComfyOnline":                      catalog.Online,
 		"ModelsAvailable":                  catalog.AvailableCount > 0,
-		"SelectedWorkflow":                 r.URL.Query().Get("workflow"),
+		"SelectedWorkflow":                 selectedWorkflow,
 		"RecentGenerationMedia":            recentMedia,
 		"GenerationQuota":                  quota,
 		"CanUseAdvancedGenerationSettings": user.Role == "admin" || user.CanUseAdvancedGenerationSettings,
@@ -327,6 +388,9 @@ func validateVideoGenerationQuality(user *User, input generationForm) error {
 		quality = miniMaxH3DefaultQuality
 	}
 	qualityLimit := maxVideoGenerationQuality(user)
+	if width, _ := input.aiHubNativeMotionSize(); width != 0 && qualityLimit < 1440 {
+		return errors.New("для этой учётной записи нативный кадр 720p выходит за ограничение стороны видео")
+	}
 	if quality > qualityLimit {
 		return fmt.Errorf("для этой учётной записи базовое качество видео доступно до %dp; RTX-апскейл в лимит не входит", qualityLimit)
 	}
@@ -409,10 +473,22 @@ func (a *App) handleGenerateRun(w http.ResponseWriter, r *http.Request) {
 		}
 		parentJobID = &parent.ID
 	}
+	collectionID, err := generationCollectionID(r.PostForm)
+	if err != nil {
+		writeGenerationCollectionError(w, err)
+		return
+	}
 	job, shouldSubmit, err := a.store.ClaimGenerationJob(r.Context(), domain.CreateGenerationJobParams{
-		PublicID: newRequestID(), CorrelationID: correlation, UserID: user.ID, UsernameSnapshot: user.Username, RequestID: requestID, ParentJobID: parentJobID,
+		PublicID: newRequestID(), CorrelationID: correlation, UserID: user.ID, UsernameSnapshot: user.Username, RequestID: requestID, ParentJobID: parentJobID, CollectionID: collectionID,
 	})
 	if err != nil {
+		if errors.Is(err, store.ErrGenerationCollectionMissing) {
+			writeGenerationCollectionError(w, err)
+			return
+		}
+		if writeGenerationSubmissionError(w, err, "single", requestID) {
+			return
+		}
 		writeGenerationError(w, http.StatusInternalServerError, "не удалось создать задание генерации")
 		return
 	}
@@ -464,15 +540,22 @@ func (a *App) handleGenerateRun(w http.ResponseWriter, r *http.Request) {
 		writeGenerationJobError(w, http.StatusInternalServerError, job, "не удалось сохранить параметры запуска")
 		return
 	}
-	job, err = a.store.PrepareGenerationJob(jobCtx, job.ID, domain.PreparedGenerationJob{
+	preparedJob, err := a.store.PrepareGenerationJob(jobCtx, job.ID, domain.PreparedGenerationJob{
+		InputNames: generationJobInputNames(input),
 		TemplateID: input.TemplateID, WorkflowID: input.PresetID, ModelName: input.ModelName, Seed: input.Seed,
 		PayloadCipher: payloadCipher, Dependencies: generationJobDependencies(input, user), InputCount: inputCount,
 	})
 	if err != nil {
+		if errors.Is(err, store.ErrGenerationInputUnavailable) {
+			job = a.failGenerationJob(jobCtx, job, "generation_input_unavailable", generationInputUnavailableMessage, err)
+			writeGenerationJobError(w, http.StatusConflict, job, generationInputUnavailableMessage)
+			return
+		}
 		job = a.failGenerationJob(jobCtx, job, "generation_payload_store_failed", "Не удалось сохранить параметры запуска", err)
 		writeGenerationJobError(w, http.StatusInternalServerError, job, "не удалось сохранить параметры запуска")
 		return
 	}
+	job = preparedJob
 	job, _, err = a.store.TransitionGenerationJob(jobCtx, job.ID, domain.GenerationJobTransitionParams{
 		State: domain.GenerationJobWaitingForResources, Message: "Ожидаем ресурсы",
 	})
@@ -538,17 +621,29 @@ func validGenerationRequestID(value string) bool {
 }
 
 type generationPreparation struct {
-	Input      generationForm
-	Definition workflowDefinition
-	Model      generationModel
-	Prompt     map[string]any
-	ObjectInfo comfyObjectInfoSnapshot
+	Postprocess      *postprocessDispatchPreparation
+	Input            generationForm
+	Definition       workflowDefinition
+	Model            generationModel
+	Prompt           map[string]any
+	ObjectInfo       comfyObjectInfoSnapshot
+	FileObservations *componentinspection.Response
+	Repeat           *generationRepeatConstraint
 }
 
 // prepareGeneration is deliberately shared by the preflight endpoint and the
 // real submission path so an item reported as ready is checked by the same
 // model, LoRA, workflow and image rules at submission time.
 func (a *App) prepareGeneration(ctx context.Context, user *User, input generationForm, resolveSeed bool) (generationPreparation, error) {
+	if isRetiredFlux2Selection(input.TemplateID) || isRetiredFlux2Selection(input.PresetID) ||
+		isRetiredFlux2Selection(input.ModelID) || isRetiredFlux2Selection(input.ModelFamily) || isFlux2ModelReference(input.ModelName) {
+		return generationPreparation{}, errFlux2Retired
+	}
+	if input.KreaDatasetIdentity {
+		if err := a.requireCharacterDatasetAccess(ctx, user); err != nil {
+			return generationPreparation{}, err
+		}
+	}
 	if err := validateGenerationPrompt(input.Positive, input.AssistantOriginal, input.AssistantSuggestion); err != nil {
 		return generationPreparation{}, err
 	}
@@ -575,6 +670,13 @@ func (a *App) prepareGeneration(ctx context.Context, user *User, input generatio
 	if !ok {
 		return generationPreparation{}, errors.New("выбранный workflow больше не доступен")
 	}
+	if input.isAIHub() {
+		definition, ok = findWorkflow(definitions, input.PresetID)
+		if !ok {
+			return generationPreparation{}, errors.New("workflow AIHUB не найден")
+		}
+		input.VideoMode = miniMaxH3ReferenceMode
+	}
 	model, ok := catalog.byID[preset.ModelID]
 	if input.ModelID != "" {
 		model, ok = catalog.byID[input.ModelID]
@@ -584,6 +686,12 @@ func (a *App) prepareGeneration(ctx context.Context, user *User, input generatio
 	}
 	if model.Family != preset.Family {
 		return generationPreparation{}, errors.New("эта модель не разрешена для выбранного workflow")
+	}
+	if input.isAIHub() && !model.AIHubOnly {
+		return generationPreparation{}, errors.New("для AIHUB выберите совместимую модель Turbo или Ref2VA")
+	}
+	if model.AIHubOnly && !input.isAIHub() {
+		return generationPreparation{}, errors.New("эта модель доступна только для workflow AIHUB")
 	}
 	if input.TemplateID == "image-to-image" && model.Family == modelFamilyKrea2 && model.ID != preset.ModelID {
 		return generationPreparation{}, errors.New("для Krea2: редактирование доступна только совместимая оригинальная Turbo-модель")
@@ -602,13 +710,39 @@ func (a *App) prepareGeneration(ctx context.Context, user *User, input generatio
 	input.ReferenceModel = model.ReferenceModel
 	input.Lora = model.Lora
 	input.IdentityLora = model.IdentityLora
+	if input.KreaDatasetIdentity && model.IdentityLoraV2 != "" {
+		input.IdentityLora = model.IdentityLoraV2
+	}
 	input.VideoIntegratedTurbo = model.VideoIntegratedTurbo
 	input.VideoReferenceOnly = model.VideoReferenceOnly
+	if input.usesMiniMaxBFS() {
+		if err := normalizeMiniMaxBFS(&input); err != nil {
+			return generationPreparation{}, err
+		}
+		if !miniMaxBFSAvailable(catalog.ObjectInfo.Info, input.VideoBFSMode, input.VideoBFSTurbo) {
+			return generationPreparation{}, errors.New("BFS: необходимые ноды или веса выбранного режима не установлены")
+		}
+	}
+	if input.PresetID == kreaUltraPresetID {
+		input.TextEncoder = exactModel(comfyChoiceStrings(catalog.ObjectInfo.Info, "CLIPLoader", "clip_name"), "qwen3vl_4b_bf16.safetensors")
+		input.VAE = exactModel(comfyChoiceStrings(catalog.ObjectInfo.Info, "VAELoader", "vae_name"), "qwen_image_vae.safetensors")
+		if input.TextEncoder == "" || input.VAE == "" || !hasGenerationNodes(catalog.ObjectInfo.Info, "GatewayKreaUltraSampler") {
+			return generationPreparation{}, errors.New("Ультра качество: необходимые ноды, энкодер или VAE недоступны")
+		}
+	}
+	if input.PresetID == kreaProPresetID && input.KreaProMode != "text" && !user.CanUseQuickGenerationType("image-to-image") {
+		return generationPreparation{}, errors.New("редактирование фото недоступно для этой учётной записи")
+	}
+	if input.PresetID == kreaProPresetID {
+		if err := validateQuickKreaProUpscaler(input, catalog); err != nil {
+			return generationPreparation{}, err
+		}
+	}
 	if model.Family == modelFamilyMiniMaxH3 {
 		if err := validateVideoGenerationQuality(user, input); err != nil {
 			return generationPreparation{}, err
 		}
-		if input.VideoSteps == 0 {
+		if input.VideoSteps == 0 && (!input.VideoTurbo || input.VideoIntegratedTurbo) {
 			input.VideoSteps = model.DefaultSteps
 		}
 		if input.VideoSampler == "" {
@@ -629,7 +763,7 @@ func (a *App) prepareGeneration(ctx context.Context, user *User, input generatio
 			input.LoraNames = [maxGenerationLoraSlots]string{}
 			input.LoraModel = [maxGenerationLoraSlots]float64{}
 			input.LoraClip = [maxGenerationLoraSlots]float64{}
-		} else if !input.LorasConfigured {
+		} else if !input.LorasConfigured && input.PresetID != kreaUltraPresetID && input.PresetID != kreaProPresetID {
 			input.LoraNames[0] = model.Lora
 			input.LoraModel[0] = model.LoraStrength
 			input.LoraClip[0] = 1
@@ -644,6 +778,18 @@ func (a *App) prepareGeneration(ctx context.Context, user *User, input generatio
 		for _, name := range input.LoraNames {
 			if name != "" && !generationLoraAllowed(catalog.FluxLoraGroups, name) {
 				return generationPreparation{}, errors.New("выбранная LoRA недоступна для Flux2")
+			}
+		}
+	} else if model.Family == modelFamilyQwen21 {
+		for _, name := range input.LoraNames {
+			if name != "" && !generationLoraAllowed(catalog.QwenLoraGroups, name) {
+				return generationPreparation{}, errors.New("выбранная LoRA недоступна для Qwen Image 2.1")
+			}
+		}
+	} else if model.Family == modelFamilyMoss {
+		for _, name := range input.LoraNames {
+			if name != "" && !generationLoraAllowed(catalog.MossLoraGroups, name) {
+				return generationPreparation{}, errors.New("выбранная LoRA недоступна для MOSS Image")
 			}
 		}
 	} else if model.Family == modelFamilyMiniMaxH3 {
@@ -661,7 +807,17 @@ func (a *App) prepareGeneration(ctx context.Context, user *User, input generatio
 		return generationPreparation{}, err
 	}
 	if model.Family != modelFamilyCheckpoint && definition.Builder == "" {
-		definition, ok = findWorkflow(definitions, input.TemplateID+"-"+model.Family)
+		definitionID := input.TemplateID + "-" + model.Family
+		if input.PresetID == kreaUltraPresetID {
+			definitionID = kreaUltraDefinitionID
+		}
+		if input.PresetID == kreaProPresetID {
+			definitionID = kreaProDefinitionID
+		}
+		if input.PresetID == kreaRealixPresetID {
+			definitionID = kreaRealixDefinitionID
+		}
+		definition, ok = findWorkflow(definitions, definitionID)
 		if !ok {
 			return generationPreparation{}, errors.New("workflow для выбранного семейства моделей не найден")
 		}
@@ -673,7 +829,7 @@ func (a *App) prepareGeneration(ctx context.Context, user *User, input generatio
 		}
 	}
 	if definition.RequiresImage || (definition.AllowsImages && input.imageCount() > 0) {
-		maxImages := maxGenerationInputImages(model.Family)
+		maxImages := generationInputImageLimit(input, model.Family)
 		if input.imageCount() > maxImages {
 			return generationPreparation{}, fmt.Errorf("для этого workflow доступно не более %d изображений", maxImages)
 		}
@@ -681,11 +837,6 @@ func (a *App) prepareGeneration(ctx context.Context, user *User, input generatio
 			if err := a.validateGenerationImage(image, user.ID); err != nil {
 				return generationPreparation{}, err
 			}
-		}
-	}
-	if model.Family == modelFamilyMiniMaxH3 {
-		if err := a.resolveMiniMaxH3ReferenceDimensions(ctx, &input); err != nil {
-			return generationPreparation{}, err
 		}
 	}
 	if strings.TrimSpace(input.InputAudio) != "" {
@@ -704,10 +855,45 @@ func (a *App) prepareGeneration(ctx context.Context, user *User, input generatio
 			return generationPreparation{}, err
 		}
 	}
+	if input.isAIHub() {
+		if err := normalizeAIHubWithCanvas(&input, func() error {
+			if err := a.resolveAIHubDuration(ctx, user.ID, &input); err != nil {
+				return err
+			}
+			return a.resolveMiniMaxH3ReferenceDimensions(ctx, &input)
+		}); err != nil {
+			return generationPreparation{}, err
+		}
+		if err := resolveAIHubModels(&input, catalog.ObjectInfo.Info); err != nil {
+			return generationPreparation{}, err
+		}
+	} else if model.Family == modelFamilyMiniMaxH3 {
+		if err := normalizeMiniMaxPhotoMotion(&input); err != nil {
+			return generationPreparation{}, err
+		}
+		if definition.Builder == "minimax_h3" && input.VideoMatchReferenceDuration {
+			if err := a.resolveMiniMaxReferenceDuration(ctx, user.ID, &input); err != nil {
+				return generationPreparation{}, err
+			}
+			if err := normalizeMiniMaxBFS(&input); err != nil {
+				return generationPreparation{}, err
+			}
+		}
+		if err := a.resolveMiniMaxH3ReferenceDimensions(ctx, &input); err != nil {
+			return generationPreparation{}, err
+		}
+	}
 	prompt, err := definition.buildPrompt(input)
 	if err != nil {
 		return generationPreparation{}, err
 	}
+	if definition.ID == "image-to-image-krea2" {
+		applyKrea2EditDenoiseCompatibility(catalog.ObjectInfo.Schema, prompt)
+		if input.KreaDatasetIdentity {
+			applyCharacterDatasetIdentityGraph(catalog.ObjectInfo.Schema, prompt)
+		}
+	}
+	applyRTXVideoDefaults(catalog.ObjectInfo.Schema, prompt)
 	if issues := validateComfyPrompt(catalog.ObjectInfo.Schema, prompt); len(issues) > 0 {
 		return generationPreparation{}, &workflowCompatibilityError{Issues: issues}
 	}
@@ -717,7 +903,7 @@ func (a *App) prepareGeneration(ctx context.Context, user *User, input generatio
 // requiresImageEditingSupport distinguishes an image-edit pipeline from a
 // workflow that merely consumes a reference frame, such as MiniMax H3.
 func requiresImageEditingSupport(definition workflowDefinition) bool {
-	return definition.RequiresImage && definition.Builder != "minimax_h3"
+	return definition.RequiresImage && definition.Builder != "minimax_h3" && definition.Builder != "aihub_minimax"
 }
 
 func (a *App) generationRunResponse(ctx context.Context, promptID string) map[string]any {
@@ -756,31 +942,8 @@ func (a *App) handleRecoverGeneration(w http.ResponseWriter, r *http.Request) {
 		writeGenerationError(w, http.StatusInternalServerError, "не удалось восстановить запуск")
 		return
 	}
+	job = a.reconcileGenerationClientJob(r.Context(), job, user.ID)
 	jobCtx := generationJobTraceContext(r.Context(), job)
-	if job.PromptID == "" && !job.State.Terminal() && (job.DispatchQueuedAt == nil || job.SubmissionStartedAt != nil) {
-		recovered, found, recoverErr := a.recoverGenerationJobPrompt(jobCtx, job)
-		if recoverErr != nil {
-			logGateway(jobCtx, slog.LevelError, "generation_job_recovery_failed", "Failed to recover generation job prompt",
-				"job_public_id", job.PublicID,
-				"error", recoverErr,
-			)
-		} else if found {
-			job = recovered
-			jobCtx = generationJobTraceContext(jobCtx, job)
-		}
-	}
-	if job.PromptID != "" && !job.State.Terminal() {
-		if status, statusErr := a.fetchGenerationStatus(jobCtx, job.PromptID, user.ID); statusErr == nil {
-			if updated, reconcileErr := a.reconcileGenerationJobStatus(jobCtx, job, status); reconcileErr == nil {
-				job = updated
-			} else {
-				logGateway(jobCtx, slog.LevelError, "generation_job_reconcile_failed", "Failed to reconcile recovered generation job",
-					"job_public_id", job.PublicID,
-					"error", reconcileErr,
-				)
-			}
-		}
-	}
 	response := a.generationJobResponse(jobCtx, job)
 	statusCode := http.StatusOK
 	if job.PromptID == "" && !job.State.Terminal() {
@@ -994,12 +1157,35 @@ func (a *App) quickGenerationUploadHandlerWithLimit(maxBody int64, kind string) 
 	})
 }
 
+func generationInputImageLimit(input generationForm, family string) int {
+	if input.PresetID == miniMaxImageEditPresetID {
+		return miniMaxImageEditMaxImages
+	}
+	if input.PresetID == kreaProPresetID {
+		return 4
+	}
+	if input.PresetID == kreaRealixPresetID {
+		return 1
+	}
+	if input.isAIHub() {
+		if input.AIHubMode == "carousel" {
+			return 5
+		}
+		return 9
+	}
+	return maxGenerationInputImages(family)
+}
+
 func maxGenerationInputImages(family string) int {
 	switch family {
+	case modelFamilyMoss, modelFamilyMiniMaxImage:
+		return 0
 	case modelFamilyFlux2:
 		return 4
 	case modelFamilyKrea2:
 		return 2
+	case modelFamilyQwen21:
+		return 10
 	case modelFamilyMiniMaxH3:
 		return 4
 	default:
@@ -1007,7 +1193,10 @@ func maxGenerationInputImages(family string) int {
 	}
 }
 
+const generationStatusUnavailableMessage = "ComfyUI временно недоступен. Задание сохранено; состояние будет проверено повторно."
+
 func (a *App) handleGenerateStatus(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
 	if r.Method != http.MethodGet {
 		http.Error(w, "метод не поддерживается", http.StatusMethodNotAllowed)
 		return
@@ -1048,7 +1237,7 @@ func (a *App) handleGenerateStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	status, err := a.fetchGenerationStatus(jobCtx, promptID, user.ID)
 	if err != nil {
-		writeGenerationError(w, http.StatusBadGateway, "не удалось получить состояние генерации: "+err.Error())
+		writeGenerationError(w, http.StatusBadGateway, generationStatusUnavailableMessage)
 		return
 	}
 	if projectionErr := a.ensureGenerationJobProjections(jobCtx, job); projectionErr != nil {
@@ -1060,6 +1249,8 @@ func (a *App) handleGenerateStatus(w http.ResponseWriter, r *http.Request) {
 	} else {
 		job = updated
 	}
+	status.LongVideoProgress = a.generationMiniMaxLongProgress(jobCtx, job)
+	status.StageProgress = a.generationStageProgress(jobCtx, job)
 	writeJSON(w, http.StatusOK, generationStatusForJob(job, status))
 }
 
@@ -1075,7 +1266,7 @@ func (a *App) handleLegacyGenerateStatus(w http.ResponseWriter, r *http.Request,
 	}
 	status, err := a.fetchGenerationStatus(r.Context(), promptID, user.ID)
 	if err != nil {
-		writeGenerationError(w, http.StatusBadGateway, "не удалось получить состояние генерации: "+err.Error())
+		writeGenerationError(w, http.StatusBadGateway, generationStatusUnavailableMessage)
 		return
 	}
 	if status.State == "completed" || status.State == "error" {
@@ -1137,6 +1328,9 @@ func (a *App) submitComfyPrompt(ctx context.Context, userID int64, jobPublicID s
 	if err := beforeSend(requestCtx); err != nil {
 		return "", err
 	}
+	if err := a.authorizeManagedComfyGPURequest(requestCtx, request, userID, jobPublicID); err != nil {
+		return "", err
+	}
 	response, err := (&http.Client{Timeout: 20 * time.Second, CheckRedirect: rejectUpstreamRedirect}).Do(request)
 	if err != nil {
 		return "", err
@@ -1189,7 +1383,18 @@ func attachGenerationOutputPrefixes(prompt map[string]any, jobPublicID string) {
 		if !ok {
 			continue
 		}
+		if node["class_type"] == "LCSaveImage" && inputs["path"] == "gateway-krea-pro" {
+			if filename, ok := inputs["filename"].(string); ok && !strings.HasSuffix(filename, suffix) {
+				inputs["filename"] = filename + suffix
+			}
+		}
 		prefix, ok := inputs["filename_prefix"].(string)
+		if node["class_type"] == "MiniMaxH3LongReferenceSampler" {
+			inputs["cache_name"] = "gateway-minimax-long/" + jobPublicID
+		}
+		if node["class_type"] == miniMaxPhotoMotionLoopClass {
+			inputs["chain_id"] = "gateway-photo-motion-" + jobPublicID
+		}
 		if !ok {
 			continue
 		}
@@ -1300,16 +1505,54 @@ func (a *App) fetchGenerationStatus(ctx context.Context, promptID string, userID
 	var entry struct {
 		Outputs map[string]json.RawMessage `json:"outputs"`
 		Status  struct {
-			StatusStr string `json:"status_str"`
-			Completed bool   `json:"completed"`
+			StatusStr string            `json:"status_str"`
+			Completed bool              `json:"completed"`
+			Messages  []json.RawMessage `json:"messages"`
 		} `json:"status"`
 	}
 	if err := json.Unmarshal(rawEntry, &entry); err != nil {
 		return generationStatus{}, err
 	}
+	postprocess := false
+	kreaProFinal := false
+	postprocessMediaType := "image"
+	if a.store != nil {
+		job, lookupErr := a.store.GenerationJobByPromptID(ctx, promptID)
+		if lookupErr != nil && !errors.Is(lookupErr, sql.ErrNoRows) {
+			return generationStatus{}, lookupErr
+		}
+		if lookupErr == nil && isPostprocessJob(job) {
+			if job.UserID == nil || *job.UserID != userID {
+				return generationStatus{}, errors.New("postprocess output owner mismatch")
+			}
+			postprocess = true
+			if job.TemplateID == domain.PostprocessVideoTemplate {
+				postprocessMediaType = "video"
+			}
+			// Color matching can emit intermediate previews. Only the terminal
+			// allowlisted save node may become a managed result.
+			entry.Outputs = postprocessFinalOutputs(entry.Outputs)
+		}
+		if lookupErr == nil && job.WorkflowID == kreaProPresetID {
+			if job.UserID == nil || *job.UserID != userID {
+				return generationStatus{}, errors.New("Krea2 Pro output owner mismatch")
+			}
+			kreaProFinal = true
+			entry.Outputs = kreaProFinalOutputs(entry.Outputs)
+		}
+	}
+	statusStr := strings.ToLower(strings.TrimSpace(entry.Status.StatusStr))
+	if statusStr == "error" || statusStr == "failed" {
+		status.State = "error"
+		status.ErrorCode, status.Message = generationComfyFailure(promptID, entry.Status.Messages)
+		return status, nil
+	}
 	outputs, err := parseGenerationOutputs(entry.Outputs)
 	if err != nil {
 		return generationStatus{}, err
+	}
+	if (postprocess || kreaProFinal) && (len(outputs) != 1 || outputs[0].Type != "output" || outputs[0].MediaType != postprocessMediaType) {
+		outputs = nil
 	}
 	status.Outputs = outputs
 	for _, output := range outputs {
@@ -1322,9 +1565,24 @@ func (a *App) fetchGenerationStatus(ctx context.Context, promptID string, userID
 			StorageType: output.Type, MediaType: output.MediaType,
 		}})
 	}
-	statusStr := strings.ToLower(strings.TrimSpace(entry.Status.StatusStr))
-	if statusStr == "error" || statusStr == "failed" {
-		status.State, status.Message = "error", "ComfyUI завершил генерацию с ошибкой"
+	if kreaProFinal && (entry.Status.Completed || statusStr == "success") && len(outputs) != 1 {
+		status.Outputs = nil
+		status.State, status.Message = "error", "Ультра не вернула конечное изображение"
+		return status, nil
+	}
+	if kreaProFinal && !entry.Status.Completed && statusStr != "success" {
+		status.Outputs = nil
+		status.State, status.Message = "running", "ComfyUI выполняет полный Ultra"
+		return status, nil
+	}
+	if postprocess && (entry.Status.Completed || statusStr == "success") && len(outputs) != 1 {
+		status.Outputs = nil
+		status.State, status.Message = "error", "Постобработка не вернула единственный конечный файл"
+		return status, nil
+	}
+	if postprocess && !entry.Status.Completed && statusStr != "success" {
+		status.Outputs = nil
+		status.State, status.Message = "running", "ComfyUI выполняет постобработку"
 		return status, nil
 	}
 	if entry.Status.Completed || statusStr == "success" || len(outputs) > 0 {
@@ -1530,7 +1788,11 @@ func comfyQueueItemPromptID(raw json.RawMessage) string {
 func parseGenerationOutputs(nodes map[string]json.RawMessage) ([]generationOutput, error) {
 	seen := map[string]struct{}{}
 	var outputs []generationOutput
-	for _, rawNode := range nodes {
+	_, hasPhotoMotionExport := nodes[miniMaxPhotoMotionExportID]
+	for id, rawNode := range nodes {
+		if hasPhotoMotionExport && id == miniMaxPhotoMotionLoopID {
+			continue
+		}
 		var node map[string]json.RawMessage
 		if err := json.Unmarshal(rawNode, &node); err != nil {
 			continue
@@ -1985,19 +2247,44 @@ func (a *App) fetchGenerationInputImage(ctx context.Context, value string) ([]by
 	return body, contentType, nil
 }
 
-// resolveMiniMaxH3ReferenceDimensions follows AspectRatioSimplifier: the
-// source image wins when requested, while max_resolution clamps the longer
-// side and all dimensions are aligned down to 32 pixels.
+// resolveMiniMaxH3ReferenceDimensions applies the canvas profile to the
+// requested reference or manual aspect.
 func (a *App) resolveMiniMaxH3ReferenceDimensions(ctx context.Context, input *generationForm) error {
+	if w, h := input.aiHubNativeMotionSize(); w != 0 {
+		input.Width, input.Height = w, h
+		return nil
+	}
 	quality := input.VideoQuality
 	if quality == 0 {
 		quality = miniMaxH3DefaultQuality
 	}
 	width, height := 0, 0
-	// MiniMax H3 always inherits the first picture's aspect ratio. Manual
-	// presets are only a fallback for text-only or non-image reference runs.
-	useSource := strings.TrimSpace(input.InputImage) != ""
-	if useSource {
+	sizing := miniMaxCanvasCurrent
+	if input.isAIHub() {
+		if input.AIHubMode == "carousel" {
+			sizing = miniMaxCanvasLongSide
+		}
+	} else if input.usesMiniMaxBFS() && input.VideoBFSCanvas != "" {
+		sizing = input.VideoBFSCanvas
+	}
+	source := input.miniMaxCanvasSource()
+	videoSize := input.videoReferenceDisplay
+	if (source == "video" || input.usesMiniMaxBFS()) && videoSize[0] == 0 {
+		if err := a.withInputVideo(ctx, input.InputVideo, func(ctx context.Context, filename, mime string) error {
+			var err error
+			videoSize, err = probeVideoReferenceDisplaySize(ctx, filename, mime)
+			return err
+		}); err != nil {
+			return err
+		}
+	}
+	if input.usesMiniMaxBFS() && miniMaxBFSCompactProfile(sizing) {
+		var err error
+		input.Width, input.Height, err = miniMaxBFSCompactCanvas(videoSize, quality, sizing)
+		return err
+	}
+	switch source {
+	case "photo":
 		body, _, err := a.fetchGenerationInputImage(ctx, input.InputImage)
 		if err != nil {
 			return errors.New("не удалось прочитать первый референс MiniMax H3")
@@ -2006,9 +2293,11 @@ func (a *App) resolveMiniMaxH3ReferenceDimensions(ctx context.Context, input *ge
 		if err != nil {
 			return errors.New("не удалось определить разрешение первого референса MiniMax H3")
 		}
-	} else {
+	case "video":
+		width, height = videoSize[0], videoSize[1]
+	default:
 		var err error
-		width, height, err = miniMaxH3AspectDimensions(input.VideoAspect)
+		width, height, err = miniMaxH3CanvasAspect(input.VideoAspect, sizing == miniMaxCanvasLongSide)
 		if err != nil {
 			return err
 		}
@@ -2017,8 +2306,32 @@ func (a *App) resolveMiniMaxH3ReferenceDimensions(ctx context.Context, input *ge
 		width, height = height, width
 	}
 	var err error
-	input.Width, input.Height, err = miniMaxH3VideoDimensions(width, height, quality)
+	input.Width, input.Height, err = miniMaxH3CanvasDimensions(width, height, quality, sizing)
+	if err == nil && input.usesMiniMaxBFS() {
+		if source == "video" && !input.VideoSwapDimensions && (input.Width > videoSize[0] || input.Height > videoSize[1]) {
+			input.Width, input.Height = videoSize[0]-videoSize[0]%32, videoSize[1]-videoSize[1]%32
+		}
+		input.Width, input.Height, err = limitMiniMaxBFSCanvas(input.Width, input.Height, videoSize)
+	}
 	return err
+}
+
+func (input generationForm) miniMaxCanvasSource() string {
+	if w, _ := input.aiHubNativeMotionSize(); w != 0 || !input.VideoUseSourceAspect {
+		return ""
+	}
+	hasPhoto := strings.TrimSpace(input.InputImage) != ""
+	hasVideo := strings.TrimSpace(input.InputVideo) != "" && (input.VideoMode == miniMaxH3ReferenceMode || input.VideoReferenceOnly)
+	if input.isAIHub() {
+		hasVideo = hasVideo && (input.AIHubMode == "" || input.AIHubMode == "video")
+	}
+	if hasVideo && (input.VideoAspectSource == "video" || !hasPhoto) {
+		return "video"
+	}
+	if hasPhoto {
+		return "photo"
+	}
+	return ""
 }
 
 func generationImageDimensions(body []byte) (int, int, error) {
@@ -2193,6 +2506,12 @@ func (a *App) refreshTrackedGenerationStatuses(ctx context.Context) (int64, erro
 				continue
 			}
 			if job.DispatchQueuedAt != nil && job.SubmissionStartedAt == nil {
+				continue
+			}
+			if isPostprocessJob(job) && job.SubmissionStartedAt == nil {
+				if _, publishErr := a.resumePostprocessPublication(jobCtx, *job.UserID, job.RequestID); publishErr != nil {
+					reconciliationErrors = append(reconciliationErrors, fmt.Errorf("publish postprocess %s: %w", job.PublicID, publishErr))
+				}
 				continue
 			}
 			recovered, found, recoverErr := a.recoverGenerationJobPrompt(jobCtx, job)
@@ -2378,6 +2697,14 @@ func generationAuditMetadata(definition workflowDefinition, input generationForm
 		"input_images":      input.imageCount(),
 		"sensitive_content": sensitive,
 	}
+	if definition.ID == kreaRealixDefinitionID {
+		metadata["krea_stage2_space"] = "latent"
+		metadata["krea_realix_face"] = input.KreaRealixFace
+		metadata["krea_realix_lut"] = input.KreaRealixLUT
+		if seed, err := kreaRefineSeed(input); err == nil {
+			metadata["krea_refine_seed"] = strconv.FormatInt(seed, 10)
+		}
+	}
 	loras := make([]map[string]any, 0, maxGenerationLoraSlots)
 	for index, name := range input.LoraNames {
 		if strings.TrimSpace(name) == "" {
@@ -2410,6 +2737,17 @@ func generationAuditMetadata(definition workflowDefinition, input generationForm
 		metadata["references"] = references
 	}
 	switch definition.ID {
+	case kreaProDefinitionID:
+		settings, _ := parseKreaProSettings(input.KreaProSettings)
+		kind, scale, _ := kreaProUpscaler(input)
+		settings.Enabled["4046"], settings.Enabled["4150"] = false, kind == "relay"
+		metadata["krea2_pro"] = map[string]any{"source": "Lonecat v26.3 full", "source_nodes": 332, "mode": input.KreaProMode, "upscaler": kind, "upscale": scale, "settings": settings, "step_swap": input.KreaUltraStepSwap, "cfg_low": input.KreaUltraLowCFG, "detail_amount": input.KreaUltraDetailAmount}
+	case kreaUltraDefinitionID:
+		metadata["krea2_ultra"] = map[string]any{
+			"source": "Lonecat v26.3 core", "step_swap": input.KreaUltraStepSwap,
+			"cfg_low": input.KreaUltraLowCFG, "detail_amount": input.KreaUltraDetailAmount,
+			"speed_boost": input.KreaUltraSpeedBoost, "grow_at_step": input.KreaUltraGrowStep,
+		}
 	case "text-to-image-krea2":
 		metadata["krea2_text"] = map[string]any{
 			"base_megapixels": input.BaseMegapixels,
@@ -2444,7 +2782,7 @@ func generationAuditMetadata(definition workflowDefinition, input generationForm
 	case "minimax-h3-video":
 		metadata["minimax_h3"] = map[string]any{
 			"mode": input.VideoMode, "resolution": input.VideoResolution, "quality": input.VideoQuality,
-			"aspect": input.VideoAspect, "source_aspect": input.VideoUseSourceAspect, "swap_dimensions": input.VideoSwapDimensions,
+			"aspect": input.VideoAspect, "source_aspect": input.VideoUseSourceAspect, "aspect_source": input.miniMaxCanvasSource(), "swap_dimensions": input.VideoSwapDimensions,
 			"frame_fit":        map[string]any{"method": input.VideoResizeMethod, "proportion": input.VideoProportion, "crop": input.VideoCropLocation, "pad_color": input.VideoPadColor},
 			"duration_seconds": input.VideoDurationSeconds, "reference_size": input.VideoReferenceSize,
 			"video_reference": map[string]any{"attached": strings.TrimSpace(input.InputVideo) != "", "start": input.VideoReferenceStart, "duration": input.VideoReferenceDuration, "use_audio": input.VideoReferenceAudio},
@@ -2456,11 +2794,55 @@ func generationAuditMetadata(definition workflowDefinition, input generationForm
 			"memory_optimization": map[string]any{"enabled": input.VideoMemoryOptimize, "mlp": input.VideoMemoryMLP, "chunk_rows": input.VideoMemoryChunkRows, "precision": input.VideoMemoryPrecision, "qkv_streaming": input.VideoMemoryQKV, "attention_memory": input.VideoMemoryAttention},
 			"aimdo_residency":     map[string]any{"enabled": input.VideoAIMDOEnabled, "residency": input.VideoAIMDOResidency},
 			"sparse_attention":    map[string]any{"enabled": input.VideoSparseAttention, "budget": input.VideoSparseBudget, "early_schedule": input.VideoSparseSchedule, "early_steps": input.VideoSparseEarlyStep, "early_kv": input.VideoSparseEarlyKV, "late_steps": input.VideoSparseLateStep, "late_kv": input.VideoSparseLateKV, "backend": input.VideoSparseBackend},
-			"rife":                map[string]any{"enabled": input.VideoRIFEEnabled, "checkpoint": input.VideoRIFECheckpoint, "multiplier": input.VideoRIFEMultiplier, "fast_mode": input.VideoRIFEFastMode, "ensemble": input.VideoRIFEEnsemble, "dtype": input.VideoRIFEDtype, "compile": input.VideoRIFECompile, "batch_size": input.VideoRIFEBatchSize},
+			"rife":                map[string]any{"enabled": input.VideoRIFEEnabled, "engine": input.VideoInterpolationEngine, "checkpoint": input.VideoRIFECheckpoint, "multiplier": input.VideoRIFEMultiplier, "fast_mode": input.VideoRIFEFastMode, "ensemble": input.VideoRIFEEnsemble, "dtype": input.VideoRIFEDtype, "compile": input.VideoRIFECompile, "batch_size": input.VideoRIFEBatchSize},
 			"rtx":                 map[string]any{"enabled": input.VideoRTXEnabled, "scale": input.VideoRTXScale, "quality": input.VideoRTXQuality},
 			"color_match":         map[string]any{"enabled": input.VideoColorMatch, "method": input.VideoColorMethod, "strength": input.VideoColorStrength},
 			"sharpen":             map[string]any{"enabled": input.VideoSharpenEnabled, "method": input.VideoSharpenMethod, "strength": input.VideoSharpenStrength, "radius": input.VideoSharpenRadius, "threshold": input.VideoSharpenThreshold, "iterations": input.VideoSharpenIterations},
 			"audio_start":         input.VideoAudioStart, "output_crf": input.VideoOutputCRF, "filename": input.VideoFilename,
+		}
+		if input.usesMiniMaxBFS() {
+			video := metadata["minimax_h3"].(map[string]any)
+			video["bfs_mode"], video["turbo"] = input.VideoBFSMode, input.VideoBFSTurbo
+			video["bfs_canvas"] = input.VideoBFSCanvas
+			if input.VideoBFSTurbo {
+				video["steps"] = 8
+			}
+			video["duration_seconds"] = float64(input.VideoReferenceOutputFrames) / miniMaxH3VideoFPS
+			video["duration_source"] = "video_reference"
+			video["output_frames"] = input.VideoReferenceOutputFrames
+		}
+	}
+	if input.VideoLongEnabled && input.TemplateID == "minimax-h3-video" && !input.isAIHub() {
+		if video, ok := metadata["minimax_h3"].(map[string]any); ok {
+			video["duration_seconds"] = input.VideoLongParts * miniMaxLongPartSeconds
+			video["output_frames"] = input.VideoLongParts * miniMaxLongPartSeconds * miniMaxH3VideoFPS
+			video["long_video"] = map[string]any{"parts": input.VideoLongParts, "part_seconds": miniMaxLongPartSeconds, "context_frames": input.VideoLongContext, "transition": input.VideoLongTransition}
+		}
+	}
+	if input.isAIHub() && input.AIHubMatchDuration && input.AIHubOutputFrames > 0 {
+		if video, ok := metadata["minimax_h3"].(map[string]any); ok {
+			video["duration_seconds"] = float64(input.AIHubOutputFrames) / 24
+			video["duration_source"] = "video_reference"
+			video["output_frames"] = input.AIHubOutputFrames
+		}
+	}
+	if input.PresetID == aiHubMotionWorkflowID {
+		control := "rgb"
+		if input.AIHubTask == aiHubPoseTask {
+			control = input.aiHubMotionControlKind()
+		} else if input.AIHubMotionSplit {
+			control = "split_rgb"
+		}
+		width, height := aiHubBaseDimensions(input)
+		metadata["h3_motion"] = map[string]any{
+			"control": control, "width": width, "height": height, "first_frame_from_photo_2": input.AIHubMotionAnchor,
+		}
+	}
+	if input.VideoMatchReferenceDuration && input.VideoReferenceOutputFrames > 0 {
+		if video, ok := metadata["minimax_h3"].(map[string]any); ok {
+			video["duration_seconds"] = float64(input.VideoReferenceOutputFrames) / miniMaxH3VideoFPS
+			video["duration_source"] = "video_reference"
+			video["output_frames"] = input.VideoReferenceOutputFrames
 		}
 	}
 	if input.AssistantRequested {

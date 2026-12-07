@@ -1,0 +1,6 @@
+services:
+  harness-fixture:
+    environment:
+      HARNESS_PROTOCOL_FIXTURE: 'true'
+  ui-runner:
+    entrypoint: ['node', '/fixture/ultra-protocol-check.cjs']

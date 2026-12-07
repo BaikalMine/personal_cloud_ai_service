@@ -26,7 +26,7 @@ for (const [name, engine] of [["chromium", chromium], ["firefox", firefox], ["we
       await expect(page).toHaveURL(/\/preview\/generate$/);
       expect(dialogs).toEqual([]);
       gate.resolve();
-      await expect(page).toHaveURL(/\/train-lora$/);
+      await expect(page).toHaveURL(url => url.pathname === "/train-lora");
       await page.waitForLoadState("load");
       await settlePage(page);
       const response = await context.request.get("/generate/draft");

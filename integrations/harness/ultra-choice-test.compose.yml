@@ -1,0 +1,14 @@
+services:
+  harness-fixture:
+    entrypoint: ['node', '/fixture/ultra-choice-fixture.mjs']
+  harness-web:
+    environment:
+      HARNESS_ULTRA_URL: http://krea-ultra:8097
+      HARNESS_ULTRA_KEY: fixture-ultra-private-key-0000000000000000
+      HARNESS_TASK_RETENTION: 'true'
+  krea-ultra:
+    image: ${HARNESS_UI_IMAGE}
+    entrypoint: ['node', '/fixture/ultra-choice-proxy.mjs']
+    volumes: ['./:/fixture:ro']
+  ui-runner:
+    entrypoint: ['node', '/fixture/ultra-choice-check.cjs']

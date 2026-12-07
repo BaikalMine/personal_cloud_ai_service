@@ -1,0 +1,150 @@
+{
+  "cases": [
+    {
+      "aspect_ratio": "1:1",
+      "megapixels": 0.5,
+      "width": 720,
+      "height": 720
+    },
+    {
+      "aspect_ratio": "1:1",
+      "megapixels": 1.9,
+      "width": 1408,
+      "height": 1408
+    },
+    {
+      "aspect_ratio": "1:1",
+      "megapixels": 4.27,
+      "width": 2112,
+      "height": 2112
+    },
+    {
+      "aspect_ratio": "2:3",
+      "megapixels": 0.5,
+      "width": 576,
+      "height": 880
+    },
+    {
+      "aspect_ratio": "2:3",
+      "megapixels": 1.9,
+      "width": 1152,
+      "height": 1728
+    },
+    {
+      "aspect_ratio": "2:3",
+      "megapixels": 4.27,
+      "width": 1712,
+      "height": 2576
+    },
+    {
+      "aspect_ratio": "3:2",
+      "megapixels": 0.5,
+      "width": 880,
+      "height": 576
+    },
+    {
+      "aspect_ratio": "3:2",
+      "megapixels": 1.9,
+      "width": 1728,
+      "height": 1152
+    },
+    {
+      "aspect_ratio": "3:2",
+      "megapixels": 4.27,
+      "width": 2576,
+      "height": 1712
+    },
+    {
+      "aspect_ratio": "3:4",
+      "megapixels": 0.5,
+      "width": 624,
+      "height": 832
+    },
+    {
+      "aspect_ratio": "3:4",
+      "megapixels": 1.9,
+      "width": 1216,
+      "height": 1616
+    },
+    {
+      "aspect_ratio": "3:4",
+      "megapixels": 4.27,
+      "width": 1824,
+      "height": 2432
+    },
+    {
+      "aspect_ratio": "4:3",
+      "megapixels": 0.5,
+      "width": 832,
+      "height": 624
+    },
+    {
+      "aspect_ratio": "4:3",
+      "megapixels": 1.9,
+      "width": 1616,
+      "height": 1216
+    },
+    {
+      "aspect_ratio": "4:3",
+      "megapixels": 4.27,
+      "width": 2432,
+      "height": 1824
+    },
+    {
+      "aspect_ratio": "9:16",
+      "megapixels": 0.5,
+      "width": 528,
+      "height": 960
+    },
+    {
+      "aspect_ratio": "9:16",
+      "megapixels": 1.9,
+      "width": 1056,
+      "height": 1872
+    },
+    {
+      "aspect_ratio": "9:16",
+      "megapixels": 4.27,
+      "width": 1584,
+      "height": 2816
+    },
+    {
+      "aspect_ratio": "16:9",
+      "megapixels": 0.5,
+      "width": 960,
+      "height": 528
+    },
+    {
+      "aspect_ratio": "16:9",
+      "megapixels": 1.9,
+      "width": 1872,
+      "height": 1056
+    },
+    {
+      "aspect_ratio": "16:9",
+      "megapixels": 4.27,
+      "width": 2816,
+      "height": 1584
+    },
+    {
+      "aspect_ratio": "21:9",
+      "megapixels": 0.5,
+      "width": 1104,
+      "height": 464
+    },
+    {
+      "aspect_ratio": "21:9",
+      "megapixels": 1.9,
+      "width": 2144,
+      "height": 912
+    },
+    {
+      "aspect_ratio": "21:9",
+      "megapixels": 4.27,
+      "width": 3232,
+      "height": 1376
+    }
+  ],
+  "maximum_pixels": 4477419,
+  "megapixel_pixels": 1048576
+}

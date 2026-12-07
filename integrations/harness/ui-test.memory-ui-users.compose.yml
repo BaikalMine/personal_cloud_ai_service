@@ -1,0 +1,13 @@
+services:
+  harness-web:
+    image: ai-gateway-harness-users:20261109-memory-ui-r1
+    entrypoint: ['node', '/opt/harness/users-entry.mjs']
+    user: '1000:1000'
+    environment:
+      HARNESS_USER_MODE: 'true'
+      HARNESS_WORKSPACE: /workspace
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.253.235.0/24

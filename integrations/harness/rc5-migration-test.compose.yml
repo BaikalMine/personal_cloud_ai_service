@@ -1,0 +1,9 @@
+services:
+  harness-fixture:
+    image: ai-gateway-harness:20261027-harness-upload-controls-r1
+  harness-web:
+    image: ${HARNESS_MIGRATION_IMAGE:-ai-gateway-harness:20261027-harness-upload-controls-r1}
+  gateway-fixture:
+    image: ai-gateway-ready:20261029-krea-one-x-r1
+  ui-runner:
+    entrypoint: ['node', '/fixture/rc5-migration-check.cjs']

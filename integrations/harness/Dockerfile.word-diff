@@ -1,0 +1,11 @@
+ARG BASE=ai-gateway-harness-admin:20261110-image-names-r2
+FROM ${BASE}
+USER root
+COPY --chown=node:node ui/index.mjs ui/edit-policy.mjs ui/edit-policy.test.mjs ui/word-diff*.mjs ui/patch-word-*.mjs /opt/harness/node_modules/@ai-gateway/harness-ui/
+COPY --chown=node:node ui/index.mjs ui/edit-policy.mjs ui/edit-policy.test.mjs ui/word-diff*.mjs ui/patch-word-*.mjs /opt/harness/integration/ui/
+COPY --chown=node:node tools/rehash-frontend-assets.mjs tools/rehash-frontend-assets.test.mjs tools/apply-ui-022.mjs /opt/harness/integration/tools/
+RUN node /opt/harness/integration/ui/patch-word-diff.mjs /opt/harness/node_modules \
+    && node /opt/harness/integration/tools/rehash-frontend-assets.mjs /opt/harness/node_modules/@deepseek-ai/dsh-web-frontend/dist \
+    && node /opt/harness/integration/tools/merge-native-ru-022.cjs /opt/harness/node_modules /opt/harness/node_modules/@ai-gateway/harness-ui \
+    && node /opt/harness/node_modules/@ai-gateway/harness-ui/build.mjs
+USER node

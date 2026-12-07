@@ -1,0 +1,10 @@
+services:
+  harness-fixture:
+    image: ai-gateway-harness:unslop-ui-check
+  harness-web:
+    image: ai-gateway-harness:unslop-ui-check
+  gateway-fixture:
+    image: ai-gateway-ready:20261029-krea-one-x-r1
+  ui-runner:
+    entrypoint: ['node', '/fixture/rc5-mobile-check.cjs']
+    volumes: ['../../artifacts/unslop-harness:/qa']

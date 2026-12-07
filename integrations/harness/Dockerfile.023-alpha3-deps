@@ -1,0 +1,6 @@
+FROM node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+WORKDIR /opt/harness
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org \
+    && node -e 'if (require("@deepseek-ai/dsh/package.json").version !== "0.2.3-alpha.3" || process.versions.node !== "24.22.3") process.exit(1)'

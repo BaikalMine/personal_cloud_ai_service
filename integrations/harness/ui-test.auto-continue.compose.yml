@@ -1,0 +1,5 @@
+services:
+  harness-web:
+    image: ai-gateway-harness-auto-continue:preview
+  harness-fixture:
+    entrypoint: ['node', '/fixture/auto-continue-fixture.mjs']

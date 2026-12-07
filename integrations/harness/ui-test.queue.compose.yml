@@ -1,0 +1,7 @@
+services:
+  harness-fixture:
+    entrypoint: ['node', '/fixture/queue-fixture.mjs']
+  harness-web:
+    image: ${HARNESS_QUEUE_IMAGE:-ai-gateway-harness-admin:20261110-message-queue-r1}
+  ui-runner:
+    entrypoint: ['node', '/fixture/queue-ui-check.cjs']
