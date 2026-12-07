@@ -1,0 +1,6 @@
+services:
+  caddy:
+    environment:
+      CADDY_TLS_MODE: internal_ca
+    ports:
+      - "192.168.1.86:8443:443/tcp"

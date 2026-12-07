@@ -92,18 +92,35 @@
           <div class="workflow-settings-heading minimax-settings-heading"><div><span>УЛУЧШЕНИЯ</span><strong>Обработка готового ролика</strong><small>Подключайте этапы только для финального результата. Выключенные этапы не потребляют ресурсы.</small></div></div>
           <div class="video-enhancements">
             <section class="video-enhancement">
-              <label class="ui-choice--row video-enhancement-toggle ui-choice"><input name="video_rife_enabled" type="checkbox" value="true"><span><strong>Плавность движения</strong><small>Добавляет промежуточные кадры и повышает FPS.</small><em class="workflow-load-note"><b>Время ++</b><b>VRAM +</b></em></span><b>RIFE</b></label>
+              <label class="ui-choice--row video-enhancement-toggle ui-choice"><input name="video_rife_enabled" type="checkbox" value="true"><span><strong>Плавность движения</strong><small>Добавляет промежуточные кадры и повышает FPS.</small><em class="workflow-load-note"><b>Время ++</b><b>VRAM +</b></em></span><b data-minimax-interpolation-badge>RIFE</b></label>
               <div class="video-enhancement-settings video-enhancement-settings--rife">
                 <div class="ui-field-grid video-enhancement-fields">
-                  <label class="ui-field"><span class="ui-field-label">Модель RIFE</span><select name="video_rife_checkpoint"><option value="rife49.pth" selected>rife49 · исходный workflow</option><option value="rife47.pth">rife47</option><option value="rife417.pth">rife417</option><option value="rife426.pth">rife426</option><option value="sudo_rife4_269.662_testV1_scale1.pth">sudo_rife4_269</option></select></label>
+                  <label class="ui-field"><span class="ui-field-label">Метод</span><select name="video_interpolation_engine"><option value="rife" selected>RIFE</option><option value="rtx">RTX Frame Generation</option></select></label>
                   <label class="ui-field"><span class="ui-field-label">Частота кадров</span><select name="video_rife_multiplier"><option value="2" selected>2× · 48 FPS</option><option value="3">3× · 72 FPS</option><option value="4">4× · 96 FPS</option></select></label>
-                  <label class="ui-field"><span class="ui-field-label">Точность</span><select name="video_rife_dtype"><option value="float32" selected>float32 · стабильнее</option><option value="float16">float16 · меньше VRAM</option><option value="bfloat16">bfloat16</option></select></label>
-                  <label class="ui-field"><span class="ui-field-label">Размер пакета</span><input name="video_rife_batch_size" type="number" min="1" max="4" step="1" value="1"><small class="field-hint">1 безопаснее для VRAM.</small></label>
+                  <label class="ui-field" data-minimax-rife-only><span class="ui-field-label">Модель RIFE</span><select name="video_rife_checkpoint"><option value="rife49.pth" selected>rife49 · исходный workflow</option><option value="rife47.pth">rife47</option><option value="rife417.pth">rife417</option><option value="rife426.pth">rife426</option><option value="sudo_rife4_269.662_testV1_scale1.pth">sudo_rife4_269</option></select></label>
+                  <label class="ui-field" data-minimax-rife-only><span class="ui-field-label">Точность</span><select name="video_rife_dtype"><option value="float32" selected>float32 · стабильнее</option><option value="float16">float16 · меньше VRAM</option><option value="bfloat16">bfloat16</option></select></label>
+                  <label class="ui-field" data-minimax-rife-only><span class="ui-field-label">Размер пакета</span><input name="video_rife_batch_size" type="number" min="1" max="4" step="1" value="1"><small class="field-hint">1 безопаснее для VRAM.</small></label>
                 </div>
-                <div class="video-enhancement-flags">
+                <div class="video-enhancement-flags" data-minimax-rife-only>
                   <label class="minimax-utility-toggle ui-choice"><input name="video_rife_fast_mode" type="checkbox" value="true" checked><span><strong>Быстрый режим</strong><small>Приоритет скорости.</small></span></label>
                   <label class="minimax-utility-toggle ui-choice"><input name="video_rife_ensemble" type="checkbox" value="true" checked><span><strong>Ensemble</strong><small>Стабильнее движение.</small></span></label>
                   <label class="minimax-utility-toggle ui-choice"><input name="video_rife_compile" type="checkbox" value="true" checked><span><strong>Компиляция</strong><small>Значение исходного v5; первый запуск дольше.</small></span></label>
+                </div>
+              </div>
+            </section>
+            <section class="video-enhancement" data-aihub-settings data-aihub-fg hidden>
+              <label class="ui-choice--row video-enhancement-toggle ui-choice" title="Промежуточные кадры без изменения скорости видео и звука"><input name="aihub_fg_enabled" type="checkbox" value="true"><span><strong>Плавность движения</strong></span><b>DLSS FG</b></label>
+              <div class="video-enhancement-settings video-enhancement-settings--compact" data-aihub-fg-controls hidden>
+                <div class="ui-field-grid video-enhancement-fields">
+                  <label class="ui-field"><span class="ui-field-label">Частота кадров</span><select name="aihub_fg_multiplier"><option value="2" selected>48 FPS · 2×</option><option value="3">72 FPS · 3×</option><option value="4">96 FPS · 4×</option></select></label>
+                </div>
+              </div>
+            </section>
+            <section class="video-enhancement" data-aihub-settings hidden>
+              <label class="ui-choice--row video-enhancement-toggle ui-choice" title="Экспериментальная community-реализация DLSS, без изменения размера кадра"><input name="aihub_dlss_enabled" type="checkbox" value="true"><span><strong>DLSS 5</strong></span><b>1x</b></label>
+              <div class="video-enhancement-settings video-enhancement-settings--compact" data-aihub-dlss-controls hidden>
+                <div class="ui-field-grid video-enhancement-fields">
+                  <label class="ui-field"><span class="ui-field-label">Сила DLSS</span><input name="aihub_dlss_strength" type="number" min="0.1" max="1" step="0.05" value="1"></label>
                 </div>
               </div>
             </section>
@@ -117,7 +134,7 @@
               </div>
             </section>
             <section class="video-enhancement">
-              <label class="ui-choice--row video-enhancement-toggle ui-choice"><input name="video_color_match" type="checkbox" value="true"><span><strong>Палитра референса</strong><small>Дополнительный этап Gateway перед RIFE; требует Фото 1.</small><em class="workflow-load-note"><b>Время +</b><b>VRAM +</b></em></span><b>COLOR</b></label>
+              <label class="ui-choice--row video-enhancement-toggle ui-choice"><input name="video_color_match" type="checkbox" value="true"><span><strong>Палитра референса</strong><small>Требует Фото 1.</small><em class="workflow-load-note"><b>Время +</b><b>VRAM +</b></em></span><b>COLOR</b></label>
               <div class="video-enhancement-settings video-enhancement-settings--compact">
                 <div class="ui-field-grid video-enhancement-fields">
                   <label class="ui-field"><span class="ui-field-label">Метод</span><select name="video_color_method"><option value="adain" selected>AdaIN · рекомендуем</option><option value="mean_std">Mean / Std</option></select></label>
@@ -152,7 +169,7 @@
 {{end}}
 
 {{define "studio_binding_image"}}
-<section class="workflow-settings-section image-edit-field">
+<section class="workflow-settings-section image-edit-field studio-source-binding">
           <div class="workflow-settings-heading"><div><strong id="generation-edit-source-title">Привязка к исходному фото</strong><small id="generation-edit-source-description">Редактор получает оригинал напрямую: промт меняет только то, что вы попросили.</small></div></div>
           <div class="ui-field-grid generation-fields">
             <label class="ui-field flux-edit-field"><span class="ui-field-label">Детализация исходника <span class="field-help" tabindex="0" data-tooltip="Перед редактированием Flux 2 подготавливает копию фото. В режиме сохранения размера значение заполняется по исходнику.">?</span></span><input name="source_megapixels" type="number" min="0.25" max="16" step="0.25" value="1"></label>
@@ -165,23 +182,28 @@
         </section>
 {{end}}
 
+{{define "studio_image_format"}}
+<section class="workflow-settings-section size-workflow-field studio-image-format" {{if not .CanUseAdvancedGenerationSettings}}hidden inert{{end}}>
+          <label class="ui-field"><span class="ui-field-label">Формат изображения</span><select name="aspect_ratio" id="generation-aspect"><option value="1:1">1:1 · квадрат</option><option value="2:3">2:3 · портрет</option><option value="3:2">3:2 · альбом</option><option value="3:4" selected>3:4 · портрет</option><option value="4:3">4:3 · альбом</option><option value="9:16">9:16 · вертикальный</option><option value="16:9">16:9 · широкий</option><option value="21:9">21:9 · панорама</option><option value="custom">Свой размер</option></select></label>
+</section>
+{{end}}
+
 {{define "studio_size_image"}}
-<section class="workflow-settings-section size-workflow-field">
-          <div class="workflow-settings-heading"><div><strong>Размер результата</strong><small>Мегапиксели распределяются по выбранному соотношению сторон.</small></div><output class="resolution-preview" id="generation-resolution-preview">1408 × 1408 · 1,89 Мп</output></div>
+<section class="workflow-settings-section size-workflow-field" id="studio-image-precision">
           <div class="ui-field-grid generation-fields generation-fields-resolution">
-            <label class="ui-field"><span class="ui-field-label">Соотношение сторон <span class="field-help" tabindex="0" data-tooltip="Определяет форму кадра. Разрешение автоматически пересчитается без искажений.">?</span></span><select name="aspect_ratio" id="generation-aspect"><option value="1:1">1:1 · квадрат</option><option value="2:3">2:3 · портрет</option><option value="3:2">3:2 · альбом</option><option value="3:4" selected>3:4 · стандартный портрет</option><option value="4:3">4:3 · стандартный альбом</option><option value="9:16">9:16 · телефон</option><option value="16:9">16:9 · широкий</option><option value="21:9">21:9 · панорама</option><option value="custom">Свой размер</option></select></label>
-<label class="ui-field krea-text-workflow-field"><span class="ui-field-label">Базовые мегапиксели <span class="field-help" tabindex="0" data-tooltip="Разрешение первого прохода. Оно влияет на скорость и композицию до апскейла.">?</span></span><input name="base_megapixels" id="generation-base-megapixels" type="number" min="0.5" max="2" step="0.05" value="1"></label>
+            <label class="ui-field krea-text-workflow-field"><span class="ui-field-label">Базовые мегапиксели <span class="field-help" tabindex="0" data-tooltip="Разрешение первого прохода. Оно влияет на скорость и композицию до апскейла.">?</span></span><input name="base_megapixels" id="generation-base-megapixels" type="number" min="0.5" max="2" step="0.05" value="1"></label>
             <label class="ui-field"><span class="ui-field-label">Итоговые мегапиксели <span class="field-help" tabindex="0" data-tooltip="Количество деталей в конечной картинке. Большее значение требует больше времени и видеопамяти.">?</span></span><input name="output_megapixels" id="generation-output-megapixels" type="number" min="0.1" max="16" step="0.1" value="1.9"></label>
 
 
             <label class="ui-field"><span class="ui-field-label">Ширина</span><input name="width" id="generation-width" type="number" min="256" max="4096" step="8" value="1408"></label>
             <label class="ui-field"><span class="ui-field-label">Высота</span><input name="height" id="generation-height" type="number" min="256" max="4096" step="8" value="1408"></label>
           </div>
-        </section>
+          <output class="resolution-preview" id="generation-resolution-preview">1408 × 1408 · 1,89 Мп</output>
+</section>
 {{end}}
 
 {{define "studio_sampler_flux"}}
-<section class="workflow-settings-section flux-edit-settings" data-workflow-panel="flux2">
+<section class="workflow-settings-section flux-edit-settings" data-workflow-panel="flux2" hidden>
           <div class="workflow-settings-heading"><div><strong>Flux2 · семплирование</strong><small>Параметры LCSamplerConfigureSimplePipeOut из схемы Flux2 Редактирование.</small></div></div>
           <div class="ui-field-grid generation-fields">
             <label class="ui-field"><span class="ui-field-label">Шаги</span><input name="steps" type="number" min="1" max="100" value="25"></label>
@@ -196,7 +218,7 @@
 {{end}}
 
 {{define "studio_guidance_flux"}}
-<section class="workflow-settings-section flux-edit-settings" data-workflow-panel="flux2">
+<section class="workflow-settings-section flux-edit-settings" data-workflow-panel="flux2" hidden>
           <div class="workflow-settings-heading"><div><strong>Flux2 · обработка промта</strong><small>Отдельные параметры Flux Guidance и Flux2 Klein Enhancer из исходной схемы.</small></div></div>
           <div class="ui-field-grid generation-fields">
             <label class="ui-field"><span class="ui-field-label">Flux Guidance</span><input name="flux_guidance" type="number" min="0" max="10" step="0.1" value="4"></label>
@@ -208,7 +230,7 @@
 {{end}}
 
 {{define "studio_upscale_flux"}}
-<section class="workflow-settings-section flux-edit-settings" data-workflow-panel="flux2">
+<section class="workflow-settings-section flux-edit-settings" data-workflow-panel="flux2" hidden>
           <div class="workflow-settings-heading"><div><strong>Flux2 · финальный апскейл</strong><small>Выберите необязательные ветки из исходной схемы. При двух проходах сначала используется Ultimate SD Upscale, затем SeedVR2.</small><span class="workflow-load-note"><b>Время ++ / +++</b><b>VRAM ++ / +++</b></span></div></div>
           <div class="ui-field-grid generation-fields">
             <label class="ui-field"><span class="ui-field-label">Апскейл после Flux2</span><select name="flux_upscale_mode" id="generation-flux-upscale-mode"><option value="none" selected>Без апскейла</option><option value="ultimate">Ultimate SD Upscale · 1,5×</option><option value="seedvr2">SeedVR2 · 2×</option><option value="both">Оба по очереди · 1,5× и 2×</option></select><small class="field-hint">SeedVR2 использует 7B-модель и ограничивает длинную сторону 4098 px.</small></label>
@@ -217,7 +239,7 @@
 {{end}}
 
 {{define "studio_lora_flux"}}
-<section class="workflow-settings-section flux-edit-settings" data-workflow-panel="flux2">
+<section class="workflow-settings-section flux-edit-settings" data-workflow-panel="flux2" hidden>
           <div class="workflow-settings-heading"><div><strong>Flux2 · LoRA</strong><small>Совместимые LoRA из папки Flux2 подключаются в оригинальный Power LoRA Loader.</small></div></div>
           <div class="lora-list">
             <div class="ui-field-grid lora-row flux-lora-row" data-lora-slots="flux"><span class="lora-number">1</span><label class="ui-field"><span class="ui-field-label">LoRA</span><select name="lora_1" class="generation-lora-select"><option value="" selected>Без LoRA</option>{{range .FluxLoraGroups}}<optgroup label="{{.Name}}">{{range .Loras}}<option value="{{.Name}}" data-default-strength="{{.DefaultStrength}}">{{.DisplayName}}</option>{{end}}</optgroup>{{end}}</select></label><label class="ui-field"><span class="ui-field-label">Сила</span><input name="lora_model_strength_1" class="generation-lora-model" type="number" min="-100" max="100" step="0.05" value="0"></label></div>
@@ -235,7 +257,7 @@
 {{end}}
 
 {{define "studio_frame_flux"}}
-<section class="workflow-settings-section flux-edit-settings" data-workflow-panel="flux2">
+<section class="workflow-settings-section flux-edit-settings" data-workflow-panel="flux2" hidden>
           <div class="workflow-settings-heading"><div><strong>Flux2 · кадр</strong><small>Параметры LCAspectRatioPipeOut из исходной схемы перед редактированием.</small></div></div>
           <div class="ui-field-grid generation-fields">
             <label class="ui-field"><span class="ui-field-label">Пресет кадра</span><select name="edit_aspect_preset"><option value="custom" selected>Свой размер</option><option value="Instagram Portrait - 1080x1350">Instagram Portrait</option><option value="Instagram Square - 1080x1080">Instagram Square</option><option value="Instagram Landscape - 1080x608">Instagram Landscape</option><option value="Instagram Stories/Reels - 1080x1920">Stories / Reels</option><option value="3:4 - 896x1152">3:4</option><option value="4:3 - 1152x896">4:3</option><option value="9:16 - 768x1344">9:16</option><option value="16:9 - 1344x768">16:9</option></select></label>
@@ -298,7 +320,7 @@
 <section class="workflow-settings-section lut-workflow-field" data-lut-control>
           <div class="lut-control">
             <div class="lut-control-heading">
-              <div><strong>LUT: финальная цветокоррекция <span class="field-help" tabindex="0" data-tooltip="LUT (Look-Up Table) - готовая карта цвета. Она применяется к уже готовому кадру: меняет оттенки, свет, тени и контраст, но не перерисовывает лицо, позу, предметы или композицию.">?</span></strong><small>Доступна в Krea2 и Flux2. Подходит, когда нужен единый визуальный стиль серии. Для точной передачи цвета одежды, товара или исходного фото оставьте выключенной.</small></div>
+              <div><strong>LUT: финальная цветокоррекция <span class="field-help" tabindex="0" data-tooltip="LUT (Look-Up Table) - готовая карта цвета. Она применяется к уже готовому кадру: меняет оттенки, свет, тени и контраст, но не перерисовывает лицо, позу, предметы или композицию.">?</span></strong><small>Доступна в Krea2. Подходит, когда нужен единый визуальный стиль серии. Для точной передачи цвета одежды, товара или исходного фото оставьте выключенной.</small></div>
               <label class="setting-toggle ui-choice ui-choice--compact"><input name="lut_enabled" type="checkbox" value="true" data-lut-enabled><span>Применять LUT</span></label>
             </div>
             <p class="lut-explanation" data-lut-explanation>Выключено: финальный кадр сохранит цвета, полученные после генерации и обработки, без общей тонировки.</p>
@@ -326,16 +348,16 @@
           <div class="ui-field-grid generation-fields">
             <label class="ui-field"><span class="ui-field-label">Шаги</span><input name="steps" id="generation-steps" type="number" min="1" max="100" value="25"></label>
             <label class="ui-field"><span class="ui-field-label">CFG <span class="field-help" tabindex="0" data-tooltip="Сила следования промту. Слишком высокое значение может сделать результат неестественным.">?</span></span><input name="cfg" id="generation-cfg" type="number" min="1" max="30" step="0.5" value="7"></label>
+            <label class="ui-field"><span class="ui-field-label">Seed</span><input name="seed" type="number" min="-1" value="-1"><small class="field-hint">-1 = случайный</small></label>
             <label class="ui-field"><span class="ui-field-label">Сэмплер</span><select name="sampler" id="generation-sampler"><option value="euler">Euler</option><option value="euler_ancestral">Euler Ancestral</option><option value="dpmpp_2m">DPM++ 2M</option><option value="dpmpp_2m_sde">DPM++ 2M SDE</option><option value="heun">Heun</option><option value="res_multistep">RES Multistep</option><option value="gradient_estimation">Gradient Estimation</option><option value="er_sde">ER SDE</option></select></label>
             <label class="ui-field"><span class="ui-field-label">Планировщик</span><select name="scheduler" id="generation-scheduler"><option value="normal">Normal</option><option value="simple">Simple</option><option value="beta">Beta</option><option value="karras">Karras</option><option value="sgm_uniform">SGM Uniform</option><option value="exponential">Exponential</option></select></label>
-            <label class="ui-field"><span class="ui-field-label">Seed</span><input name="seed" type="number" min="-1" value="-1"><small class="field-hint">-1 = случайный</small></label>
 
           </div>
         </section>
 {{end}}
 
 {{define "studio_lora_krea"}}
-<section class="workflow-settings-section krea-text-workflow-field">
+<section class="workflow-settings-section krea-lora-settings">
           <input type="hidden" name="loras_configured" value="true">
           <div class="workflow-settings-heading"><div><strong>LoRA <span class="field-help" tabindex="0" data-tooltip="Дополнительные адаптеры стиля и деталей. Начните с одной LoRA, затем добавляйте следующую при необходимости.">?</span></strong><small>Список сгруппирован в Gateway, файлы ComfyUI остаются на своих местах.</small></div></div>
           <div class="lora-list">
@@ -354,15 +376,58 @@
 {{end}}
 
 {{define "studio_upscale_image"}}
-<section class="workflow-settings-section krea-workflow-field">
-          <div class="workflow-settings-heading"><div><strong>Апскейл <span class="field-help" tabindex="0" data-tooltip="Увеличивает картинку до итогового разрешения и добавляет детали. Автоматическая сила перерисовки подбирает мягкое значение по размеру кадра.">?</span></strong><small>Второй проход после масштабирования изображения.</small><span class="workflow-load-note"><b>Время ++</b><b>VRAM ++</b></span></div><label class="setting-toggle krea-text-workflow-field ui-choice ui-choice--compact"><input name="upscale_auto_denoise" id="generation-auto-denoise" type="checkbox" value="true" checked><span>Автонастройка перерисовки</span></label></div>
+<section class="workflow-settings-section krea-workflow-field krea-photoflow-settings">
+          <div class="workflow-settings-heading"><div><strong>Апскейл <span class="field-help" tabindex="0" data-tooltip="Увеличивает картинку до итогового разрешения и добавляет детали. Автоматическая сила перерисовки подбирает мягкое значение по размеру кадра.">?</span></strong><small data-krea-stage2-label>Второй проход после масштабирования изображения.</small><span class="workflow-load-note"><b>Время ++</b><b>VRAM ++</b></span></div><label class="setting-toggle krea-text-workflow-field ui-choice ui-choice--compact"><input name="upscale_auto_denoise" id="generation-auto-denoise" type="checkbox" value="true" checked><span>Автонастройка перерисовки</span></label></div>
+          <div class="ui-field-grid generation-fields krea-realix-settings" hidden>
+            <label class="ui-field"><span class="ui-field-label">Seed второго прохода</span><input name="krea_refine_seed" type="number" min="0" max="1125899906842623" step="1" placeholder="Авто" disabled></label>
+            <label class="ui-field"><span class="ui-field-label">Триггер LoRA</span><input name="krea_realix_trigger" type="text" maxlength="96" disabled></label>
+            <label class="setting-toggle ui-choice ui-choice--compact"><input name="krea_realix_face" type="checkbox" value="true" disabled><span>Детализация лица</span></label>
+            <label class="setting-toggle ui-choice ui-choice--compact"><input name="krea_realix_lut" type="checkbox" value="true" disabled><span>LUT Natural Breeze</span></label>
+          </div>
           <div class="ui-field-grid generation-fields"><label class="ui-field"><span class="ui-field-label">Шаги</span><input name="upscale_steps" id="generation-upscale-steps" type="number" min="1" max="12" value="5"></label><label class="ui-field"><span class="ui-field-label">Сэмплер</span><select name="upscale_sampler" id="generation-upscale-sampler"><option value="euler_ancestral" selected>Euler Ancestral</option><option value="euler">Euler</option><option value="dpmpp_2m">DPM++ 2M</option><option value="dpmpp_2m_sde">DPM++ 2M SDE</option></select></label><label class="ui-field"><span class="ui-field-label">Denoise <span class="field-help" tabindex="0" data-tooltip="Насколько апскейл может изменить исходный результат. Низкое значение сохраняет композицию, высокое сильнее перерисовывает её.">?</span></span><input name="upscale_denoise" id="generation-upscale-denoise" type="number" min="0.01" max="0.5" step="0.01" value="0.18"></label></div>
         </section>
 {{end}}
 
+{{define "studio_krea_pro"}}
+<section class="workflow-settings-section krea-pro-settings" hidden>
+  <div class="ui-field-grid">
+    <label class="ui-field"><span class="ui-field-label">Задача Ultra</span><select name="krea_pro_mode"><option value="text">Текст в изображение</option><option value="references">Фото и промт</option><option value="identity">Сохранить внешность</option><option value="control">Depth ControlNet</option><option value="inpaint">Изменить область · маска в Фото 2</option><option value="outpaint">Расширить кадр</option></select></label>
+  </div>
+</section>
+{{end}}
+
+{{define "studio_krea_pro_upscale"}}
+<section class="workflow-settings-section krea-pro-settings" hidden>
+  <div class="ui-field-grid">
+    <label class="ui-field"><span class="ui-field-label">Апскейлер</span><select name="krea_pro_upscaler"><option value="choose" hidden>Выберите разрешение</option><option value="none" selected>Исходное разрешение · 1×</option>{{if .KreaProRelayScales}}<option value="relay">RelayVSR</option>{{end}}</select><small data-krea-upscale-notice hidden>Сохранённый апскейл недоступен. Заново выберите разрешение результата.</small></label>
+    {{if .KreaProRelayScales}}<label class="ui-field" hidden><span class="ui-field-label">RelayVSR · увеличение результата</span><select name="krea_pro_relay_scale" disabled>{{range .KreaProRelayScales}}<option value="{{.}}">{{.}}×</option>{{end}}</select></label>{{end}}
+  </div>
+</section>
+{{end}}
+
+{{define "studio_krea_pro_size"}}
+<section class="workflow-settings-section krea-pro-settings" hidden>
+  <label class="ui-choice"><input type="checkbox" name="krea_pro_match_source" value="true" checked><span>Пропорции исходного фото</span></label>
+</section>
+{{end}}
+
 {{define "studio_processing_krea"}}
+<section class="workflow-settings-section krea-pro-settings" hidden>
+  <input type="hidden" name="krea_pro_settings" value="">
+  <div data-krea-pro-controls></div>
+</section>
+<section class="workflow-settings-section krea-ultra-settings" hidden>
+  <div class="workflow-settings-heading"><strong>Krea2 · Ультра качество</strong></div>
+  <div class="ui-field-grid">
+    <label class="ui-field"><span class="ui-field-label">Начало второго прохода</span><input type="number" name="krea_ultra_step_swap" value="6" min="1" max="39" step="1"></label>
+    <label class="ui-field"><span class="ui-field-label">CFG второго прохода</span><input type="number" name="krea_ultra_low_cfg" value="1" min="1" max="3" step="0.1"></label>
+    <label class="ui-field"><span class="ui-field-label">Сила детализации</span><input type="number" name="krea_ultra_detail_amount" value="0.34" min="0" max="2" step="0.01"></label>
+    <label class="ui-field"><span class="ui-field-label">Шаг увеличения · Speed Boost</span><input type="number" name="krea_ultra_grow_step" value="4" min="1" max="39" step="1"></label>
+    <label class="ui-choice"><input type="checkbox" name="krea_ultra_speed_boost" value="true"><span>Speed Boost · экспериментальный</span></label>
+  </div>
+</section>
 <section class="workflow-settings-section krea-text-workflow-field krea-processing">
-          <div class="workflow-settings-heading"><div><strong>Дополнительная обработка PhotoFlow</strong><small>Каждая ветка запускается независимо. Выключенный модуль не попадает в workflow и не расходует ресурсы.</small></div></div>
+          <div class="workflow-settings-heading"><div><strong data-krea-processing-title>Дополнительная обработка PhotoFlow</strong><small>Каждая ветка запускается независимо. Выключенный модуль не попадает в workflow и не расходует ресурсы.</small></div></div>
           <div class="krea-module-list">
 
 

@@ -43,7 +43,7 @@ func TestWorkflowCompatibilityFixturesCoverCriticalNodes(t *testing.T) {
 	}
 }
 
-func TestCurrentKreaFluxAndMiniMaxFixturesValidateRepresentativeGraphs(t *testing.T) {
+func TestCurrentKreaAndMiniMaxFixturesValidateRepresentativeGraphs(t *testing.T) {
 	info := compatibilityFixtureObjectInfo(t)
 	catalog := buildGenerationModelCatalog(info)
 	catalog.ObjectInfo = comfyObjectInfoSnapshot{
@@ -51,7 +51,7 @@ func TestCurrentKreaFluxAndMiniMaxFixturesValidateRepresentativeGraphs(t *testin
 		Source: comfyObjectInfoLive, Fingerprint: "fixture",
 	}
 	results := buildWorkflowCompatibilityResults(catalog)
-	if len(results) < 8 {
+	if len(results) < 5 {
 		t.Fatalf("representative matrix is unexpectedly small: %#v", results)
 	}
 	seen := map[string]bool{}
@@ -66,7 +66,10 @@ func TestCurrentKreaFluxAndMiniMaxFixturesValidateRepresentativeGraphs(t *testin
 			failures = append(failures, result.Family+" / "+result.Scenario+": "+message)
 		}
 	}
-	for _, family := range []string{"Krea2", "Flux2", "MiniMax H3 v5"} {
+	if seen["Flux2"] {
+		t.Fatal("retired Flux.2 must not appear in active compatibility results")
+	}
+	for _, family := range []string{"Krea2", "MiniMax H3 v5"} {
 		if !seen[family] {
 			t.Fatalf("matrix is missing %s: %#v", family, results)
 		}
@@ -82,7 +85,7 @@ func TestAdminWorkflowCompatibilityTemplateRendersOperationalStates(t *testing.T
 		t.Fatal(err)
 	}
 	var output bytes.Buffer
-	err = templates.ExecuteTemplate(&output, "admin_workflows", map[string]any{
+	data := map[string]any{
 		"Title": "Совместимость workflow", "CSRF": "csrf", "AssetVersion": "asset", "PublicBaseURL": "https://ai.example.test",
 		"Report": workflowCompatibilityReport{
 			SourceLabel: "получен из ComfyUI", Fingerprint: "0123456789ab", NodeCount: 420, Compatible: 1, Failed: 1,
@@ -91,7 +94,9 @@ func TestAdminWorkflowCompatibilityTemplateRendersOperationalStates(t *testing.T
 				{Scenario: "Полная обработка видео", Family: "MiniMax H3 v5", Model: "MiniMax H3", Status: workflowCompatibilityErrorStatus, Issues: []workflowCompatibilityIssue{{Label: "Финальный апскейл", Message: "Не найден resize_type", ClassType: "RTXVideoSuperResolution", InputName: "resize_type"}}},
 			},
 		},
-	})
+	}
+	data["View"] = newWorkflowCompatibilityView(data["Report"].(workflowCompatibilityReport).Results, nil)
+	err = templates.ExecuteTemplate(&output, "admin_workflows", data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,10 +111,23 @@ func TestAdminWorkflowCompatibilityTemplateRendersOperationalStates(t *testing.T
 func compatibilityFixtureObjectInfo(t *testing.T) map[string]comfyNodeInfo {
 	t.Helper()
 	info := make(map[string]comfyNodeInfo)
-	for _, filename := range []string{"krea2.json", "flux2.json", "minimax_h3_v4.json"} {
+	for _, filename := range []string{"krea2.json", "krea2-ultra.json", "flux2.json", "minimax_h3_v4.json"} {
 		for classType, node := range loadObjectInfoFixture(t, filename).Nodes {
 			info[classType] = node
 		}
+	}
+	// The captured v4 catalog predates the separately installed Ref2VA Turbo weights.
+	turbo := info["MiniMaxH3TurboLoRA"]
+	choices := append(comfyChoiceStrings(info, "MiniMaxH3TurboLoRA", "lora_name"), miniMaxH3ReferenceTurboLoraName)
+	options, err := json.Marshal([]any{choices})
+	if err != nil {
+		t.Fatal(err)
+	}
+	turbo.Input.Required["lora_name"] = options
+	info["MiniMaxH3TurboLoRA"] = turbo
+	aihub := aiHubTestSchema(t)
+	for _, name := range []string{"GatewayAIHubReferenceFrames", "GatewayAIHubVideoStream", "GatewayAIHubEnhanceImages"} {
+		info[name] = aihub[name]
 	}
 	definitions, err := loadWorkflowDefinitions()
 	if err != nil {
@@ -123,8 +141,9 @@ func compatibilityFixtureObjectInfo(t *testing.T) map[string]comfyNodeInfo {
 		}
 	}
 	for _, classType := range []string{
+		"ModelAttentionBackend", "ResizeImageMaskNode",
 		"BasicGuider", "BasicScheduler", "CR Apply LoRA Stack", "CR LoRA Stack", "H3AIMDOResidencyLimiter",
-		"H3MemoryOptimization", "H3SparseAttentionAdvanced", "ImageSharpenKJ", "KSamplerSelect", "LCColorMatch",
+		"H3MemoryOptimization", "H3SparseAttentionAdvanced", "ImageBlur", "ImageSharpenKJ", "KSamplerSelect", "LCColorMatch",
 		"Image Filter Adjustments", "Image Levels Adjustment", "LCGetImage", "LCImageMaskResize", "LCVRAMCacheClear", "LoadAudio", "LoadImage", "MiniMaxH3ImageToVideo",
 		"MiniMaxChunkFeedForward", "MiniMaxH3MemoryEfficientSageAttentionPatch", "MiniMaxH3ReferenceToVideo", "MiniMaxH3SigmaShift", "MiniMaxLowVRAMAttention",
 		"MiniMaxH3TurboLoRA", "MiniMaxH3TurboSampler", "PathchSageAttentionKJ", "RandomNoise", "RIFE VFI", "RTXVideoSuperResolution",

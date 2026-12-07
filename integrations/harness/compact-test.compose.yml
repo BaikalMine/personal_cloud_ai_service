@@ -1,0 +1,8 @@
+services:
+  harness-fixture:
+    entrypoint: ['node', '/fixture/compact-fixture.mjs']
+  harness-web:
+    environment:
+      HARNESS_TASK_RETENTION: 'true'
+  ui-runner:
+    entrypoint: ['node', '/fixture/compact-check.cjs']

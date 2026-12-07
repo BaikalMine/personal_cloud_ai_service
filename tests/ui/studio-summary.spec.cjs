@@ -1,7 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { test, expect } = require("@playwright/test");
-const { settlePage, openStudioOptions, assertNoViewportOverflow } = require("./helpers.cjs");
+const { settlePage, openStudioOptions, assertNoViewportOverflow, chooseWorkflow, closeStudioOptions } = require("./helpers.cjs");
 
 const fact = (page, label) => page.locator("#generation-summary-facts > div").filter({ has: page.locator("dt", { hasText: label }) }).locator("dd");
 async function open(page, theme = "dark") {
@@ -15,6 +15,12 @@ async function expandSummary(page) {
   if (await page.locator("#generation-summary").getAttribute("open") === null) await page.locator("#generation-summary > summary").click();
 }
 async function assertDock(page) {
+  if (page.viewportSize().width < 900) {
+    await expect(page.locator('#studio-editor')).toHaveCSS('overflow-y', 'visible');
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  } else {
+    await page.locator("#generation-run-dock").scrollIntoViewIfNeeded();
+  }
   const editor = await page.locator("#studio-editor").boundingBox();
   const dock = await page.locator("#generation-run-dock").boundingBox();
   expect(editor.height).toBeGreaterThan(60);
@@ -28,8 +34,10 @@ test("image summary separates base and output and stays usable in both themes", 
   for (const theme of ["dark", "light"]) {
     await open(page, theme);
     await page.locator("#generation-aspect").selectOption("3:4");
+    await openStudioOptions(page, "size");
     await page.locator('[name="output_megapixels"]').fill("1.9");
     await page.locator('[name="base_megapixels"]').fill("1");
+    await closeStudioOptions(page, { mobileOnly: true });
     await expandSummary(page);
     await expect(fact(page, "Базовый размер")).toHaveText("832 × 1152");
     await expect(fact(page, "Ожидаемый итог")).toHaveText("1216 × 1616");
@@ -52,18 +60,19 @@ test("video summary tracks quality, optional processing and batch duration", asy
   await expandSummary(page);
   await expect(fact(page, "Базовый размер")).toHaveText("256 × 480");
   await expect(fact(page, "Частота кадров")).toHaveText("24 FPS");
-  await openStudioOptions(page);
+  await openStudioOptions(page, "processing");
   await page.locator('[name="video_rife_enabled"]').check();
   await page.locator('[name="video_rife_multiplier"]').selectOption("2");
   await page.locator('[name="video_rtx_enabled"]').check();
   await page.locator('[name="video_rtx_scale"]').fill("2");
-  await page.keyboard.press("Escape");
+  await closeStudioOptions(page, { mobileOnly: true });
   await expect(fact(page, "Ожидаемый итог")).toHaveText("512 × 960");
   await expect(fact(page, "Базовый размер")).toHaveText("256 × 480");
   await expect(fact(page, "Частота кадров")).toHaveText("48 FPS");
   await expect(fact(page, "Длительность (задано)")).toHaveText("10 сек.");
   await assertDock(page);
   await page.screenshot({ path: info.outputPath("video-summary-dark.png") });
+  await openStudioOptions(page, "series");
   await page.locator('[name="batch_enabled"]').check();
   await page.locator('[name="batch_mode"][value="parameter"]').check();
   await page.locator('[name="batch_mode"][value="parameter"]').focus();
@@ -76,6 +85,7 @@ test("video summary tracks quality, optional processing and batch duration", asy
   await page.locator('[name="batch_parameter"]').selectOption("video_duration_seconds");
   await page.locator('[name="batch_from"]').fill("5");
   await page.locator('[name="batch_to"]').fill("15");
+  await closeStudioOptions(page, { mobileOnly: true });
   await expect(fact(page, "Количество")).toHaveText("3 видео");
   await expect(fact(page, "Длительность (задано)")).toHaveText("5 → 15 сек.");
   await expect(fact(page, "В серии меняется")).toContainText("Длительность видео");
@@ -86,17 +96,17 @@ test("video summary tracks quality, optional processing and batch duration", asy
 test("edit summary uses the chosen photo, family pipeline and clears removed sources", async ({ page }, info) => {
   await open(page, "light");
   await page.locator('[data-workflow-id="image-to-image"]').click();
-  await page.locator('[data-preset-id="photoflow-krea2-edit"]').click();
+  await chooseWorkflow(page, "photoflow-krea2-edit");
   await expandSummary(page);
   await expect(fact(page, "Ожидаемый итог")).toHaveText("После выбора фото");
   const buffer = fs.readFileSync(path.join(__dirname, "../../docs/frontend/prototype/assets/portrait.jpg"));
   await page.locator("#source-image").setInputFiles({ name: "portrait.jpg", mimeType: "image/jpeg", buffer });
   await expect(fact(page, "Ожидаемый итог")).not.toHaveText("После выбора фото");
   await expect(fact(page, "Ожидаемый итог")).toHaveText(await fact(page, "Базовый размер").textContent());
-  await page.locator('[data-preset-id="photoflow-flux2-edit"]').click();
-  await openStudioOptions(page);
+  await chooseWorkflow(page, "photoflow-flux2-edit");
+  await openStudioOptions(page, "processing");
   await page.locator('[name="flux_upscale_mode"]').selectOption("both");
-  await page.keyboard.press("Escape");
+  await closeStudioOptions(page, { mobileOnly: true });
   await expect(fact(page, "Ожидаемый итог")).toContainText("≈");
   await expect(fact(page, "Ожидаемый итог")).toContainText("4098");
   await expect(fact(page, "Анализ референсов")).toContainText("Мп");

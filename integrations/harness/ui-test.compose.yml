@@ -1,0 +1,37 @@
+name: harness-ui-20261010
+services:
+  harness-fixture:
+    image: ai-gateway-harness:0.2.1-rc.5-build-r1
+    entrypoint: ['node', '/fixture/fixture.mjs']
+    volumes: ['./:/fixture:ro']
+  harness-web:
+    image: ${HARNESS_UI_IMAGE:-ai-gateway-harness:0.2.1-rc.5-build-r1}
+    environment:
+      HARNESS_PUBLIC_URL: http://gateway-fixture:3089/harness/
+      HARNESS_TRUSTED_HOSTS: gateway-fixture:3089
+      HARNESS_BOOTSTRAP_KEY: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+      HARNESS_MODEL_KEY: mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+      HARNESS_MODEL_URL: http://harness-fixture:3099/v1
+      HARNESS_MODELS: '[{"id":"fixture-model","name":"Fixture Model"}]'
+    read_only: true
+    tmpfs: ['/tmp:rw,exec,nosuid,nodev,size=256m,uid=1000,gid=1000']
+    volumes: ['ui-data:/data', 'ui-workspace:/workspace']
+  gateway-fixture:
+    image: ai-gateway-ready:20261010-harness-origin-r4
+    environment: {HARNESS_UI_TEST: '1', HARNESS_UI_DOCKER: '1'}
+    entrypoint: ['/fixture/harness-ui-test', '-test.run=^TestHarnessUIIntegration$', '-test.v', '-test.timeout=1h']
+    volumes: ['../../artifacts/harness-ui-test:/fixture/harness-ui-test:ro']
+  ui-runner:
+    image: ai-access-gateway-playwright-tests:1.62.1
+    entrypoint: ['node', '/fixture/mobile-check.cjs']
+    volumes: ['./:/fixture:ro', '../../artifacts/harness-ui-qa:/qa']
+    profiles: [test]
+networks:
+  default:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${HARNESS_UI_TEST_SUBNET:-10.253.240.0/24}
+volumes:
+  ui-data:
+  ui-workspace:

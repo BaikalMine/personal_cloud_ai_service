@@ -1,0 +1,13 @@
+import { mkdir, writeFile, unlink, rmdir } from 'node:fs/promises';
+const root = '/workspace/deepseek-harness/default-workspace';
+for (const name of ['Переименованный файл.txt','upload-roundtrip.txt']) await unlink(root+'/'+name).catch(error=>{if(error.code!=='ENOENT')throw error;});
+await rmdir(root+'/Моя папка').catch(error=>{if(error.code!=='ENOENT')throw error;});
+await mkdir(root + '/notes', { recursive: true });
+await writeFile(root + '/Последняя луна - очень длинное название главы и заметок.md', '# Последняя луна\n\nСинтетический документ для проверки интерфейса.\n\n' + '| Глава | Состояние |\n| --- | --- |\n| Первая | Готово |\n' + '\nОченьДлинноеСловоБезПробелов'.repeat(10));
+await writeFile(root + '/rename-me.txt', 'Rename fixture.');
+await writeFile(root + '/delete-me.txt', 'Delete fixture only.');
+await writeFile(root + '/edit-me.md', '# Before\n\nSynthetic editable text.\n');
+await writeFile(root + '/Тестовый рассказ.md', Array.from({length:13}, (_, index) => `## Глава ${index}\n\n` + `Учебный текст раздела ${index}. Строка для поиска.\n`.repeat(90)).join('\n'));
+await writeFile(root + '/notes/keep.txt', 'Never delete a nonempty folder recursively.');
+await writeFile(root + '/binary.bin', Buffer.from([0,1,2,3]));
+console.log('Synthetic workspace files seeded.');

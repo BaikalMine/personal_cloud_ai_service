@@ -17,7 +17,8 @@ func TestAccountProfileRendersNotificationCenterAndPreferences(t *testing.T) {
 	}
 	var rendered bytes.Buffer
 	err = templates.ExecuteTemplate(&rendered, "account_profile", map[string]any{
-		"Title": "Профиль", "AssetVersion": templates.AssetVersion, "CSRF": "test-csrf",
+		"Title": "Уведомления", "AssetVersion": templates.AssetVersion, "CSRF": "test-csrf",
+		"AccountTab": "notifications", "AccountTabs": AccountTabs("notifications"),
 		"CurrentUser":             &domain.User{ID: 7, Username: "alice"},
 		"NotificationSummary":     domain.UserNotificationSummary{Revision: 9, UnreadCount: 2, ActiveCount: 1},
 		"NotificationPreferences": domain.UserNotificationPreferences{InAppEnabled: true, SuccessEnabled: true},
@@ -26,8 +27,8 @@ func TestAccountProfileRendersNotificationCenterAndPreferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, expected := range []string{
-		"data-notification-center", "Задачи и уведомления", "data-shell-active-count", "data-notification-unread-count",
-		"Krea2, Flux2 и MiniMax H3", "data-notification-settings", "В интерфейсе", "Успешные генерации", "В браузере",
+		"data-notification-center", "Задачи и уведомления", "data-notification-active-total", "data-notification-unread-count",
+		"События задач", "data-notification-settings", "В интерфейсе", "Успешные задачи", "В браузере",
 		"/static/notifications.css", "/static/notifications.js",
 	} {
 		if !strings.Contains(rendered.String(), expected) {
@@ -53,6 +54,18 @@ func TestPublicNotificationHref(t *testing.T) {
 	}
 	if href := app.publicNotificationHref("https://external.example/result"); href != "https://external.example/result" {
 		t.Fatalf("absolute notification href = %q", href)
+	}
+}
+
+func TestGenerationFailureNotificationOpensTaskDetails(t *testing.T) {
+	app := &App{cfg: Config{PublicBaseURL: "https://ai.example.test/"}}
+	item := domain.UserNotification{GenerationJobPublicID: "job-1", Href: "/generate?job=job-1", Kind: domain.NotificationGenerationFailed}
+	if got, want := app.notificationTarget(item), "https://ai.example.test/tasks?task=generation%3Ajob-1"; got != want {
+		t.Fatalf("failure notification link = %q, want %q", got, want)
+	}
+	item.Kind = domain.NotificationGenerationCompleted
+	if got, want := app.notificationTarget(item), "https://ai.example.test/generate?job=job-1"; got != want {
+		t.Fatalf("success notification link = %q, want %q", got, want)
 	}
 }
 

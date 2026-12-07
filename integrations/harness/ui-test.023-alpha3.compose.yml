@@ -1,0 +1,25 @@
+services:
+  harness-fixture:
+    image: ai-gateway-harness:0.2.3-alpha.3-deps
+  harness-web:
+    image: ${HARNESS_ALPHA3_QA_IMAGE:?Set the local alpha3 candidate image}
+    environment:
+      HARNESS_PUBLIC_URL: https://ai.neurodock.ru/harness/
+      HARNESS_TRUSTED_HOSTS: ai.neurodock.ru
+      HARNESS_PYTHON_ENV: 'false'
+      HARNESS_TASK_RETENTION: 'false'
+      HARNESS_REA_ENABLED: 'false'
+  gateway-fixture:
+    image: ai-gateway-ready:20261106-lora-catalog-r1
+    environment:
+      HARNESS_UI_HTTPS: '1'
+    networks: [default, qa-loopback]
+    ports:
+      - '127.0.0.1:34489:443'
+networks:
+  qa-loopback: {}
+  default:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.253.245.0/24

@@ -1,0 +1,3 @@
+services:
+  ui-runner:
+    entrypoint: ['node', '/fixture/mnemon-russian-check.cjs']

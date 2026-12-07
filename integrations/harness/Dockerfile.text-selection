@@ -1,0 +1,8 @@
+ARG BASE=ai-gateway-harness-admin:20261111-memory-graph-r8
+FROM ${BASE}
+ARG RUNTIME_USER=node
+USER root
+COPY --chown=node:node ui/client.template.js ui/mobile.css /opt/harness/node_modules/@ai-gateway/harness-ui/
+COPY --chown=node:node ui/client.template.js ui/mobile.css /opt/harness/integration/ui/
+RUN node /opt/harness/node_modules/@ai-gateway/harness-ui/build.mjs
+USER ${RUNTIME_USER}

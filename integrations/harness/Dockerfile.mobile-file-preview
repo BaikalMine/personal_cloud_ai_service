@@ -1,0 +1,12 @@
+ARG HARNESS_BASE=ai-gateway-harness-admin:20261105-long-chat-r1
+FROM ${HARNESS_BASE}
+USER root
+COPY ui/files-client.js ui/mobile.css ui/ru-files.json /opt/harness/node_modules/@ai-gateway/harness-ui/
+COPY ui/build.mjs ui/client.template.js ui/chat-memory-summary.mjs ui/chat-memory-client.js ui/ru-chat-memory.json ui/ru-conversation.json /opt/harness/node_modules/@ai-gateway/harness-ui/
+COPY ui/ru-mnemon*.json /opt/harness/node_modules/@ai-gateway/harness-ui/
+COPY tools/patch-mnemon-component-labels.mjs /tmp/patch-mnemon-component-labels.mjs
+COPY tools/patch-mobile-tabs.mjs /tmp/patch-mobile-tabs.mjs
+RUN node /tmp/patch-mnemon-component-labels.mjs /opt/mnemon-plugins/node_modules/dsh-mnemon/lib/client.js
+RUN node /tmp/patch-mobile-tabs.mjs /opt/harness/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js
+RUN node /opt/harness/node_modules/@ai-gateway/harness-ui/build.mjs
+USER node

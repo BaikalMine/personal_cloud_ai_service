@@ -1,0 +1,8 @@
+ARG BASE=ai-gateway-harness:20261112-memory-node-format-r1
+FROM $BASE
+USER root
+COPY --chown=node:node ui/patch-ui-022.mjs ui/mobile.css /opt/harness/node_modules/@ai-gateway/harness-ui/
+RUN node /opt/harness/node_modules/@ai-gateway/harness-ui/patch-ui-022.mjs return-menu \
+    && node /opt/harness/integration/tools/merge-native-ru-022.cjs /opt/harness/node_modules /opt/harness/node_modules/@ai-gateway/harness-ui \
+    && node /opt/harness/node_modules/@ai-gateway/harness-ui/build.mjs
+USER node

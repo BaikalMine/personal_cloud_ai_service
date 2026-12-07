@@ -1,0 +1,26 @@
+# Build separately for admin and user-manager, preserving their distinct boot configuration.
+ARG BASE_IMAGE
+ARG DEPS_IMAGE=ai-gateway-harness:0.2.2-rc.4-deps
+FROM ${DEPS_IMAGE} AS deps
+FROM ${BASE_IMAGE} AS baseline
+FROM baseline AS runtime-base
+USER root
+RUN --mount=from=deps,source=/opt/harness,target=/fresh,ro \
+    --mount=from=baseline,source=/opt/harness/node_modules/@ai-gateway,target=/managed,ro \
+    set -eu; cd /opt/harness; \
+    test "$(node -p 'require("./node_modules/@deepseek-ai/dsh/package.json").version')" = 0.2.2-rc.1; \
+    test "$(node -p 'require("/fresh/node_modules/@deepseek-ai/dsh/package.json").version')" = 0.2.2-rc.4; \
+    rm -rf ./node_modules; cp -a /fresh/node_modules /fresh/package*.json ./; \
+    mkdir -p ./node_modules/@ai-gateway; cp -a /managed/. ./node_modules/@ai-gateway/
+USER node
+FROM runtime-base
+USER root
+RUN --mount=from=compat,source=/patch-mnemon-rc4.mjs,target=/tmp/patch-mnemon-rc4.mjs,ro node /tmp/patch-mnemon-rc4.mjs \
+    && node --check /opt/mnemon-plugins/node_modules/dsh-mnemon/lib/index.js
+COPY --chown=node:node overlay/ /opt/harness/node_modules/
+RUN cd /opt/harness/node_modules/@deepseek-ai/dsh-web-frontend/dist \
+    && grep -q 'index-gw-' index.html \
+    && echo '65411dabad4de33466b12643cf30376d3d41ea1b7ce10ce329e97c89992d308b  assets/index-Ciz7DZxv.js' | sha256sum -c - \
+    && rm assets/index-Ciz7DZxv.js
+# Both verified baseline images declare this unprivileged user.
+USER node

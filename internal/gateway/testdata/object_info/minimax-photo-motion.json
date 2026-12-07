@@ -1,0 +1,795 @@
+{
+  "schema_version": 1,
+  "family": "minimax-photo-motion",
+  "source_fingerprint": "eb0da260a145143ac501c092e94dfe31eca5c963e4c90678e5eb73828a7993bd",
+  "nodes": {
+    "EmptyImage": {
+      "input": {
+        "required": {
+          "width": [
+            "INT",
+            {
+              "default": 512,
+              "min": 1,
+              "max": 16384,
+              "step": 1
+            }
+          ],
+          "height": [
+            "INT",
+            {
+              "default": 512,
+              "min": 1,
+              "max": 16384,
+              "step": 1
+            }
+          ],
+          "batch_size": [
+            "INT",
+            {
+              "default": 1,
+              "min": 1,
+              "max": 4096
+            }
+          ],
+          "color": [
+            "INT",
+            {
+              "default": 0,
+              "min": 0,
+              "max": 16777215,
+              "step": 1,
+              "display": "color"
+            }
+          ]
+        }
+      },
+      "output": [
+        "IMAGE"
+      ],
+      "name": "EmptyImage",
+      "display_name": "Empty Image",
+      "output_node": false
+    },
+    "GetVideoComponents": {
+      "input": {
+        "required": {
+          "video": [
+            "VIDEO",
+            {
+              "tooltip": "The video to extract components from."
+            }
+          ]
+        }
+      },
+      "output": [
+        "IMAGE",
+        "AUDIO",
+        "FLOAT",
+        "COMBO",
+        "COMBO"
+      ],
+      "name": "GetVideoComponents",
+      "display_name": "Get Video Components",
+      "output_node": false
+    },
+    "ImageBatch": {
+      "input": {
+        "required": {
+          "image1": [
+            "IMAGE"
+          ],
+          "image2": [
+            "IMAGE"
+          ]
+        }
+      },
+      "output": [
+        "IMAGE"
+      ],
+      "name": "ImageBatch",
+      "display_name": "Batch Images (DEPRECATED)",
+      "output_node": false
+    },
+    "MiniMaxH3DanceMotionSourceEXPT8": {
+      "input": {
+        "required": {
+          "source_frames": [
+            "IMAGE",
+            {}
+          ],
+          "source_fps_numerator": [
+            "INT",
+            {
+              "default": 24,
+              "min": 1,
+              "max": 240000
+            }
+          ],
+          "source_fps_denominator": [
+            "INT",
+            {
+              "default": 1,
+              "min": 1,
+              "max": 10000
+            }
+          ],
+          "source_start_seconds": [
+            "FLOAT",
+            {
+              "tooltip": "Offset into source frames and source_audio; aligned original music is output below.",
+              "default": 0.0,
+              "min": 0.0,
+              "max": 86400.0,
+              "step": 0.001
+            }
+          ]
+        },
+        "optional": {
+          "source_fps": [
+            "FLOAT",
+            {
+              "tooltip": "Connect Get Video Components fps. Overrides the manual rational frame rate.",
+              "forceInput": true
+            }
+          ],
+          "source_audio": [
+            "AUDIO",
+            {}
+          ]
+        }
+      },
+      "output": [
+        "H3_T8_DANCE_MOTION",
+        "STRING",
+        "AUDIO"
+      ],
+      "name": "MiniMaxH3DanceMotionSourceEXPT8",
+      "display_name": "MiniMax H3 舞蹈动作参考 / Dance Motion Source (EXP/T8)",
+      "output_node": false
+    },
+    "MiniMaxH3LongVideoInNodeLoopEffectsT8Advanced": {
+      "input": {
+        "required": {
+          "model": [
+            "MODEL",
+            {}
+          ],
+          "clip": [
+            "CLIP",
+            {
+              "tooltip": "Native MiniMax H3 Qwen3-VL CLIP."
+            }
+          ],
+          "video_vae": [
+            "VAE",
+            {}
+          ],
+          "audio_vae": [
+            "VAE",
+            {}
+          ],
+          "chain_id": [
+            "STRING",
+            {
+              "default": "my_h3_in_node_effects_video",
+              "multiline": false
+            }
+          ],
+          "total_duration_seconds": [
+            "FLOAT",
+            {
+              "default": 30.0,
+              "min": 0.04,
+              "step": 0.01
+            }
+          ],
+          "width": [
+            "INT",
+            {
+              "default": 736,
+              "min": 32,
+              "max": 16384,
+              "step": 32
+            }
+          ],
+          "height": [
+            "INT",
+            {
+              "default": 416,
+              "min": 32,
+              "max": 16384,
+              "step": 32
+            }
+          ],
+          "render_window_frames": [
+            "INT",
+            {
+              "default": 124,
+              "min": 124,
+              "step": 17
+            }
+          ],
+          "context_frames": [
+            "COMBO",
+            {
+              "default": 22,
+              "multiselect": false,
+              "options": [
+                5,
+                22,
+                39
+              ]
+            }
+          ],
+          "global_prompt": [
+            "STRING",
+            {
+              "tooltip": "Used when Prompt Relay is disabled. With Relay, leave empty or copy the Plan global prompt exactly.",
+              "default": "",
+              "multiline": true,
+              "dynamicPrompts": true
+            }
+          ],
+          "segment_prompts_json": [
+            "STRING",
+            {
+              "tooltip": "Prompt overrides must be empty when Prompt Relay owns the timeline.",
+              "advanced": true,
+              "default": "",
+              "multiline": true
+            }
+          ],
+          "prompt_relay_mode": [
+            "COMBO",
+            {
+              "tooltip": "disabled is exact bypass; report_only compiles/projects Relay without attention bias; apply_exp enables the projected route.",
+              "default": "disabled",
+              "multiselect": false,
+              "options": [
+                "disabled",
+                "report_only",
+                "apply_exp"
+              ]
+            }
+          ],
+          "query_chunk_rows": [
+            "INT",
+            {
+              "advanced": true,
+              "default": 256,
+              "min": 32,
+              "max": 2048,
+              "step": 32
+            }
+          ],
+          "eav_mode": [
+            "COMBO",
+            {
+              "tooltip": "Stock20 only. report_only audits CFI/g without modifying attention; apply_exp enables target-video FETA gain.",
+              "default": "disabled",
+              "multiselect": false,
+              "options": [
+                "disabled",
+                "report_only",
+                "apply_exp"
+              ]
+            }
+          ],
+          "eav_tau": [
+            "FLOAT",
+            {
+              "default": 4.0,
+              "min": -32.0,
+              "max": 32.0,
+              "step": 0.25
+            }
+          ],
+          "eav_start_video_progress": [
+            "FLOAT",
+            {
+              "advanced": true,
+              "default": 0.15,
+              "min": 0.0,
+              "max": 0.99,
+              "step": 0.01
+            }
+          ],
+          "eav_end_video_progress": [
+            "FLOAT",
+            {
+              "advanced": true,
+              "default": 0.9,
+              "min": 0.01,
+              "max": 1.0,
+              "step": 0.01
+            }
+          ],
+          "eav_max_workspace_mib": [
+            "INT",
+            {
+              "advanced": true,
+              "default": 32,
+              "min": 4,
+              "max": 512,
+              "step": 4
+            }
+          ],
+          "eav_g_hard_limit": [
+            "FLOAT",
+            {
+              "advanced": true,
+              "default": 1.5,
+              "min": 1.0,
+              "max": 3.0,
+              "step": 0.01
+            }
+          ],
+          "minimum_free_vram_mib": [
+            "INT",
+            {
+              "tooltip": "Rechecked before every segment; this is a start floor, not a peak guarantee.",
+              "advanced": true,
+              "default": 512,
+              "min": 0,
+              "max": 65536,
+              "step": 64
+            }
+          ],
+          "base_seed": [
+            "INT",
+            {
+              "default": 123456789,
+              "min": 0,
+              "max": 18446744073709551615
+            }
+          ],
+          "seed_policy": [
+            "COMBO",
+            {
+              "default": "increment",
+              "multiselect": false,
+              "options": [
+                "increment",
+                "fixed",
+                "hash_chain_segment"
+              ]
+            }
+          ],
+          "steps": [
+            "INT",
+            {
+              "default": 20,
+              "min": 1,
+              "max": 1000
+            }
+          ],
+          "shift_video": [
+            "FLOAT",
+            {
+              "advanced": true,
+              "default": 12.0,
+              "min": 0.01,
+              "max": 100.0,
+              "step": 0.01
+            }
+          ],
+          "shift_audio": [
+            "FLOAT",
+            {
+              "advanced": true,
+              "default": 3.0,
+              "min": 0.01,
+              "max": 100.0,
+              "step": 0.01
+            }
+          ],
+          "sampler_name": [
+            "COMBO",
+            {
+              "default": "dual_clock_euler",
+              "multiselect": false,
+              "options": [
+                "dual_clock_euler",
+                "euler",
+                "euler_cfg_pp",
+                "euler_ancestral",
+                "euler_ancestral_cfg_pp",
+                "heun",
+                "heunpp2",
+                "exp_heun_2_x0",
+                "exp_heun_2_x0_sde",
+                "dpm_2",
+                "dpm_2_ancestral",
+                "lms",
+                "dpm_fast",
+                "dpm_adaptive",
+                "dpmpp_2s_ancestral",
+                "dpmpp_2s_ancestral_cfg_pp",
+                "dpmpp_sde",
+                "dpmpp_sde_gpu",
+                "dpmpp_2m",
+                "dpmpp_2m_cfg_pp",
+                "dpmpp_2m_sde",
+                "dpmpp_2m_sde_gpu",
+                "dpmpp_2m_sde_heun",
+                "dpmpp_2m_sde_heun_gpu",
+                "dpmpp_3m_sde",
+                "dpmpp_3m_sde_gpu",
+                "ddpm",
+                "lcm",
+                "ipndm",
+                "ipndm_v",
+                "deis",
+                "cfgpp_ud10_ab",
+                "res_multistep",
+                "res_multistep_cfg_pp",
+                "res_multistep_ancestral",
+                "res_multistep_ancestral_cfg_pp",
+                "gradient_estimation",
+                "gradient_estimation_cfg_pp",
+                "er_sde",
+                "seeds_2",
+                "seeds_3",
+                "sa_solver",
+                "sa_solver_pece",
+                "ddim",
+                "uni_pc",
+                "uni_pc_bh2"
+              ]
+            }
+          ],
+          "scheduler": [
+            "COMBO",
+            {
+              "default": "native_flow",
+              "multiselect": false,
+              "options": [
+                "native_flow",
+                "beta57",
+                "simple",
+                "sgm_uniform",
+                "karras",
+                "exponential",
+                "ddim_uniform",
+                "beta",
+                "normal",
+                "linear_quadratic",
+                "kl_optimal",
+                "FlowMatchEulerDiscreteScheduler"
+              ]
+            }
+          ],
+          "task_type": [
+            "COMBO",
+            {
+              "default": "auto",
+              "multiselect": false,
+              "options": [
+                "auto",
+                "T2VA",
+                "I2VA",
+                "FL2VA",
+                "L2VA",
+                "Ref2VA",
+                "Hybrid"
+              ]
+            }
+          ],
+          "context_audio": [
+            "COMBO",
+            {
+              "default": "video_and_audio",
+              "multiselect": false,
+              "options": [
+                "video_and_audio",
+                "video_only"
+              ]
+            }
+          ],
+          "audio_mode": [
+            "COMBO",
+            {
+              "default": "native",
+              "multiselect": false,
+              "options": [
+                "lock_source",
+                "remix_source",
+                "reference_only",
+                "native"
+              ]
+            }
+          ],
+          "audio_denoise_strength": [
+            "FLOAT",
+            {
+              "advanced": true,
+              "default": 0.35,
+              "min": 0.0,
+              "max": 1.0,
+              "step": 0.01
+            }
+          ],
+          "add_source_as_reference": [
+            "BOOLEAN",
+            {
+              "advanced": true,
+              "default": true
+            }
+          ],
+          "prompt_primary_audio_ordinal": [
+            "INT",
+            {
+              "advanced": true,
+              "default": 0,
+              "min": 0,
+              "max": 9
+            }
+          ],
+          "strict_prompt_tags": [
+            "BOOLEAN",
+            {
+              "advanced": true,
+              "default": true
+            }
+          ],
+          "ref_image_size": [
+            "COMBO",
+            {
+              "advanced": true,
+              "default": "match",
+              "multiselect": false,
+              "options": [
+                "match",
+                "max"
+              ]
+            }
+          ],
+          "reference_video_policy": [
+            "COMBO",
+            {
+              "advanced": true,
+              "default": "official_2_to_15s",
+              "multiselect": false,
+              "options": [
+                "official_2_to_15s",
+                "model_minimum"
+              ]
+            }
+          ],
+          "first_frame_reuse": [
+            "COMBO",
+            {
+              "advanced": true,
+              "default": "segment0_only",
+              "multiselect": false,
+              "options": [
+                "segment0_only",
+                "persistent_identity_reference"
+              ]
+            }
+          ],
+          "persistent_identity_strategy": [
+            "COMBO",
+            {
+              "advanced": true,
+              "default": "single_reference",
+              "multiselect": false,
+              "options": [
+                "single_reference",
+                "scene_plus_identity"
+              ]
+            }
+          ],
+          "persistent_identity_interval": [
+            "INT",
+            {
+              "advanced": true,
+              "default": 1,
+              "min": 1,
+              "max": 32
+            }
+          ],
+          "resume_existing": [
+            "BOOLEAN",
+            {
+              "default": true
+            }
+          ],
+          "filename_prefix": [
+            "STRING",
+            {
+              "default": "H3_In_Node_Effects_Long_Video",
+              "multiline": false
+            }
+          ],
+          "audio_seam_policy": [
+            "COMBO",
+            {
+              "default": "cosine_bridge",
+              "multiselect": false,
+              "options": [
+                "cosine_bridge",
+                "none"
+              ]
+            }
+          ],
+          "bridge_ms": [
+            "FLOAT",
+            {
+              "advanced": true,
+              "default": 5.0,
+              "min": 0.0,
+              "max": 50.0,
+              "step": 0.1
+            }
+          ],
+          "bit_depth": [
+            "COMBO",
+            {
+              "advanced": true,
+              "default": 8,
+              "multiselect": false,
+              "options": [
+                8,
+                10
+              ]
+            }
+          ],
+          "crf": [
+            "INT",
+            {
+              "advanced": true,
+              "default": 18,
+              "min": 0,
+              "max": 51
+            }
+          ],
+          "model_id": [
+            "STRING",
+            {
+              "advanced": true,
+              "default": "unknown",
+              "multiline": false
+            }
+          ]
+        },
+        "optional": {
+          "prompt_relay_plan": [
+            "H3_T8_PROMPT_RELAY_PLAN",
+            {}
+          ],
+          "drive_audio": [
+            "AUDIO",
+            {}
+          ],
+          "final_audio": [
+            "AUDIO",
+            {}
+          ],
+          "first_frame": [
+            "IMAGE",
+            {}
+          ],
+          "last_frame": [
+            "IMAGE",
+            {}
+          ],
+          "persistent_identity_image": [
+            "IMAGE",
+            {
+              "advanced": true
+            }
+          ],
+          "ref_images": [
+            "COMFY_AUTOGROW_V3",
+            {
+              "template": {
+                "input": {
+                  "required": {
+                    "ref_image": [
+                      "IMAGE",
+                      {}
+                    ]
+                  }
+                },
+                "prefix": "ref_image_",
+                "min": 0,
+                "max": 9
+              }
+            }
+          ],
+          "ref_videos": [
+            "COMFY_AUTOGROW_V3",
+            {
+              "template": {
+                "input": {
+                  "required": {
+                    "ref_video": [
+                      "IMAGE",
+                      {}
+                    ]
+                  }
+                },
+                "prefix": "ref_video_",
+                "min": 0,
+                "max": 3
+              }
+            }
+          ],
+          "ref_video_audios": [
+            "COMFY_AUTOGROW_V3",
+            {
+              "template": {
+                "input": {
+                  "required": {
+                    "ref_video_audio": [
+                      "AUDIO",
+                      {}
+                    ]
+                  }
+                },
+                "prefix": "ref_video_audio_",
+                "min": 0,
+                "max": 3
+              }
+            }
+          ],
+          "ref_audios": [
+            "COMFY_AUTOGROW_V3",
+            {
+              "template": {
+                "input": {
+                  "required": {
+                    "ref_audio": [
+                      "AUDIO",
+                      {}
+                    ]
+                  }
+                },
+                "prefix": "ref_audio_",
+                "min": 0,
+                "max": 3
+              }
+            }
+          ],
+          "long_video_sampling_plan": [
+            "H3_T8_LONG_VIDEO_SAMPLING_PLAN",
+            {
+              "tooltip": "Optional Tail/manual second-pass plan. Prompt Relay remains scoped; EAV audits pass 1 only for manual second-pass mode."
+            }
+          ],
+          "source_motion": [
+            "H3_T8_DANCE_MOTION",
+            {
+              "tooltip": "Dance RGB motion source. Read a different source interval per segment; generated continuity is separate."
+            }
+          ],
+          "semantic_bridge": [
+            "T8_SEMANTIC_BRIDGE",
+            {}
+          ]
+        },
+        "hidden": {
+          "prompt": [
+            "PROMPT"
+          ],
+          "extra_pnginfo": [
+            "EXTRA_PNGINFO"
+          ]
+        }
+      },
+      "output": [
+        "VIDEO",
+        "STRING",
+        "STRING",
+        "INT",
+        "STRING",
+        "STRING"
+      ],
+      "name": "MiniMaxH3LongVideoInNodeLoopEffectsT8Advanced",
+      "display_name": "MiniMax H3 In-Node Long Video + Relay/EAV / 内循环长视频增强 (Advanced EXP/T8)",
+      "output_node": true
+    }
+  }
+}

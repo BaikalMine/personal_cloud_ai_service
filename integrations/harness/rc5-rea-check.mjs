@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const require = createRequire('/opt/rea/node_modules/rea-agents/package.json');
+const { Client } = await import(require.resolve('@modelcontextprotocol/client'));
+const { StdioClientTransport } = await import(require.resolve('@modelcontextprotocol/client/stdio'));
+const client = new Client({ name: 'rc5-rea-check', version: '1.0.0' });
+try {
+  await client.connect(new StdioClientTransport({ command: 'node', args: ['/opt/harness/rea-mcp.mjs'], cwd: '/workspace', env: { HOME: '/workspace', JAVA_HOME: process.env.JAVA_HOME, GHIDRA_INSTALL_DIR: process.env.GHIDRA_INSTALL_DIR, PATH: process.env.PATH } }));
+  const tools = await client.listTools();
+  assert.deepEqual(tools.tools.map(tool => tool.name).sort(), ['catalog', 'invoke', 'tool_schema']);
+  const response = await client.callTool({ name: 'catalog', arguments: { query: 'open_binary', limit: 20, offset: 0 } }, undefined, { timeout: 120000 });
+  assert.equal(response.isError, undefined, JSON.stringify(response));
+  const catalog = JSON.parse(response.content[0].text);
+  assert(catalog.tools.some(tool => tool.name === 'open_binary'), JSON.stringify(catalog));
+  const schema = await client.callTool({ name: 'tool_schema', arguments: { name: 'open_binary' } }, undefined, { timeout: 120000 });
+  assert.equal(schema.isError, undefined, JSON.stringify(schema));
+  console.log('PASS: REA MCP connected; open_binary is discoverable');
+  const opened = await client.callTool({ name: 'invoke', arguments: { name: 'open_binary', argumentsJson: JSON.stringify({ path: '/workspace/fixture' }) } }, undefined, { timeout: 240000 });
+  assert.equal(opened.isError, undefined, JSON.stringify(opened));
+  const value = JSON.parse(opened.content[0].text);
+  assert(!value.error, JSON.stringify(value));
+  console.log('PASS: REA opened synthetic binary', JSON.stringify(value).slice(0, 1000));
+  const overviewSchema = await client.callTool({ name: 'tool_schema', arguments: { name: 'binary_overview' } }, undefined, { timeout: 120000 });
+  assert.equal(overviewSchema.isError, undefined, JSON.stringify(overviewSchema));
+  const overview = await client.callTool({ name: 'invoke', arguments: { name: 'binary_overview', argumentsJson: '{}' } }, undefined, { timeout: 240000 });
+  assert.equal(overview.isError, undefined, JSON.stringify(overview));
+  const result = JSON.parse(overview.content[0].text);
+  assert(!result.error, JSON.stringify(result));
+  console.log('PASS: REA binary overview', JSON.stringify(result).slice(0, 1000));
+} finally { await client.close(); }

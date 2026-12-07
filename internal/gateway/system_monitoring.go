@@ -27,6 +27,7 @@ func (a *App) captureHostMetric(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	metric := hostMetricFromSystem(metrics)
+	a.captureWindowsHostResources(metrics.Windows, metric.RecordedAt)
 	a.dependencyMonitor().success(dependencySystemMonitor, "Показатели Windows получены.", &metric.RecordedAt, time.Since(started))
 	if metric.MemoryTotalBytes <= 0 {
 		return 0, nil
@@ -62,6 +63,7 @@ func (a *App) systemOverview(ctx context.Context) (SystemOverview, error) {
 			a.dependencyMonitor().failure(dependencySystemMonitor, dependencyCallError(metrics.Message, metricErr), false, time.Since(started))
 		} else {
 			metric := hostMetricFromSystem(metrics)
+			a.captureWindowsHostResources(metrics.Windows, metric.RecordedAt)
 			a.dependencyMonitor().success(dependencySystemMonitor, "Показатели Windows получены.", &metric.RecordedAt, time.Since(started))
 			if metric.MemoryTotalBytes > 0 {
 				overview.Host = &metric
@@ -78,6 +80,8 @@ func (a *App) systemOverview(ctx context.Context) (SystemOverview, error) {
 	overview.Agent = a.dependencyStatus(dependencySystemMonitor)
 	overview.AgentAvailable = overview.Agent.State == DependencyOnline
 	overview.AgentMessage = overview.Agent.Detail
+	overview.WindowsResources = a.latestWindowsHostResources(time.Now(), !overview.AgentAvailable)
+	overview.WSLMemory = readWSLMemory()
 	overview.Dependencies = a.dependencyStatuses()
 	overview.Workers = a.maintenanceWorkerStates()
 	return overview, nil

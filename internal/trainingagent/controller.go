@@ -5,7 +5,6 @@ import (
 	"bufio"
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -18,45 +17,58 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"ai-access-gateway/internal/componentinspection"
+	"ai-access-gateway/internal/domain"
 	"ai-access-gateway/internal/loratraining"
 )
 
 var (
-	outputNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$`)
-	ownerPattern      = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
-	progressPattern   = regexp.MustCompile(`(?i)(\d{1,6})\s*/\s*(\d{1,6})`)
-	ErrJobNotTerminal = errors.New("LoRA training job is not terminal")
+	checkpointAccessMu sync.RWMutex
+	outputNamePattern  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$`)
+	progressPattern    = regexp.MustCompile(`(?i)(\d{1,6})\s*/\s*(\d{1,6})`)
+	ErrJobNotTerminal  = errors.New("LoRA training job is not terminal")
 )
 
 const failedJobRetention = 24 * time.Hour
 
 type jobRecord struct {
-	Spec         loratraining.JobSpec   `json:"spec"`
-	Status       loratraining.JobStatus `json:"status"`
-	DatasetPath  string                 `json:"dataset_path"`
-	ArtifactPath string                 `json:"artifact_path,omitempty"`
-	cancel       context.CancelFunc
+	Spec                 loratraining.JobSpec   `json:"spec"`
+	Status               loratraining.JobStatus `json:"status"`
+	DatasetPath          string                 `json:"dataset_path"`
+	ArtifactPath         string                 `json:"artifact_path,omitempty"`
+	ProfileSnapshot      *ProfileConfig         `json:"profile_snapshot,omitempty"`
+	cancel               context.CancelFunc
+	telemetryPersistedAt time.Time
 }
 
 type Controller struct {
-	config           Config
-	ctx              context.Context
-	cancel           context.CancelFunc
-	mu               sync.RWMutex
-	jobs             map[string]*jobRecord
-	byGateway        map[string]string
-	submissionFences map[string]bool
-	queue            chan string
-	wg               sync.WaitGroup
+	config                 Config
+	console                chan string
+	ctx                    context.Context
+	cancel                 context.CancelFunc
+	mu                     sync.RWMutex
+	storageMu              sync.RWMutex
+	activeStorageOperation string
+	inspectionMu           sync.Mutex
+	components             *componentinspection.Inspector
+	jobs                   map[string]*jobRecord
+	byGateway              map[string]string
+	submissionFences       map[string]bool
+	pendingSubmissions     int
+	queue                  chan string
+	wg                     sync.WaitGroup
 }
 
 func NewController(config Config) (*Controller, error) {
+	return NewControllerWithConsole(config, nil)
+}
+
+func NewControllerWithConsole(config Config, console io.Writer) (*Controller, error) {
 	if err := config.Validate(); err != nil {
 		return nil, err
 	}
@@ -78,6 +90,16 @@ func NewController(config Config) (*Controller, error) {
 		cancel()
 		return nil, err
 	}
+	components, err := componentinspection.New(config.GenerationComponentDirs)
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	controller.components = components
+	if console != nil {
+		controller.console = make(chan string, 256)
+		go relayTrainingConsole(ctx, console, controller.console)
+	}
 	controller.wg.Add(2)
 	go controller.worker()
 	go controller.failedJobCleanupWorker()
@@ -86,6 +108,9 @@ func NewController(config Config) (*Controller, error) {
 
 func (controller *Controller) Close() {
 	controller.cancel()
+	if controller.components != nil {
+		controller.components.Close()
+	}
 	controller.wg.Wait()
 }
 
@@ -102,9 +127,25 @@ func (controller *Controller) Profiles() []loratraining.Profile {
 }
 
 func (controller *Controller) Submit(ctx context.Context, spec loratraining.JobSpec, dataset io.Reader) (loratraining.JobStatus, error) {
+	if err := controller.acquireStorageRead(ctx); err != nil {
+		return loratraining.JobStatus{}, err
+	}
+	defer controller.storageMu.RUnlock()
+	controller.mu.Lock()
+	controller.pendingSubmissions++
+	controller.mu.Unlock()
+	defer func() {
+		controller.mu.Lock()
+		controller.pendingSubmissions--
+		controller.mu.Unlock()
+	}()
 	// Older Gateway releases generated 63-bit seeds, while musubi uses NumPy's
 	// legacy 32-bit seed range. Keep the local agent compatible during rollout.
-	spec.Seed = normalizeTrainingSeed(spec.Seed)
+	if spec.Repeat == nil {
+		spec.Seed = normalizeTrainingSeed(spec.Seed)
+	} else {
+		spec.Repeat = spec.Repeat.Clone()
+	}
 	profile, err := controller.validateSpec(spec)
 	if err != nil {
 		return loratraining.JobStatus{}, err
@@ -149,7 +190,7 @@ func (controller *Controller) Submit(ctx context.Context, spec loratraining.JobS
 	}
 	now := time.Now()
 	record := &jobRecord{
-		Spec: spec, DatasetPath: datasetPath,
+		Spec: spec, DatasetPath: datasetPath, ProfileSnapshot: &profile,
 		Status: loratraining.JobStatus{
 			ID: id, GatewayJobID: spec.GatewayJobID, ProfileID: spec.ProfileID, State: "queued",
 			Stage: "В очереди", Progress: 0, Message: "Датасет принят локальным агентом.", CreatedAt: now,
@@ -234,12 +275,16 @@ func (controller *Controller) Cancel(id string) (loratraining.JobStatus, error) 
 	}
 	copyRecord := cloneRecord(record)
 	status := cloneStatus(record.Status)
-	controller.mu.Unlock()
 	_ = controller.persist(copyRecord)
+	controller.mu.Unlock()
 	return status, nil
 }
 
 func (controller *Controller) Delete(id string) (loratraining.JobStatus, error) {
+	checkpointAccessMu.Lock()
+	defer checkpointAccessMu.Unlock()
+	controller.storageMu.RLock()
+	defer controller.storageMu.RUnlock()
 	controller.mu.RLock()
 	record := controller.jobs[id]
 	if record == nil {
@@ -319,11 +364,14 @@ func (controller *Controller) failedJobCleanupWorker() {
 }
 
 func (controller *Controller) deleteExpiredFailedJobs(now time.Time) {
+	if err := controller.pruneStorageCleanupReceipts(now); err != nil {
+		log.Printf("retain training storage receipts: %v", err)
+	}
 	cutoff := now.Add(-failedJobRetention)
 	controller.mu.RLock()
 	ids := make([]string, 0)
 	for id, record := range controller.jobs {
-		if record == nil || record.Status.State != "failed" || record.Status.ExecutionUnconfirmed {
+		if record == nil || record.Status.State != "failed" || record.Status.ExecutionUnconfirmed || record.Status.CheckpointRecoveryRequired || len(record.Status.Checkpoints) > 0 {
 			continue
 		}
 		finishedAt := record.Status.FinishedAt
@@ -387,6 +435,10 @@ func pathWithinDirectory(root, target string, allowRoot bool) bool {
 }
 
 func (controller *Controller) execute(id string) {
+	if err := controller.acquireStorageRead(controller.ctx); err != nil {
+		return
+	}
+	defer controller.storageMu.RUnlock()
 	controller.mu.Lock()
 	record := controller.jobs[id]
 	if record == nil || record.Status.Terminal() {
@@ -399,9 +451,10 @@ func (controller *Controller) execute(id string) {
 	record.Status.Stage = "Проверяем датасет"
 	record.Status.Progress = 3
 	record.Status.StartedAt = time.Now()
+	enterRunPhase(record, "prepare", record.Status.StartedAt.UTC())
 	copyRecord := cloneRecord(record)
-	controller.mu.Unlock()
 	_ = controller.persist(copyRecord)
+	controller.mu.Unlock()
 	defer cancel()
 
 	err := controller.run(jobCtx, id)
@@ -420,12 +473,15 @@ func (controller *Controller) execute(id string) {
 
 func (controller *Controller) run(ctx context.Context, id string) error {
 	record := controller.record(id)
-	profile, ok := controller.config.Profile(record.Spec.ProfileID)
-	if !ok {
-		return errors.New("профиль обучения больше не существует")
+	profile, err := controller.executionProfile(record)
+	if err != nil {
+		return err
 	}
 	if detail := profile.Readiness(controller.config); detail != "" {
 		return errors.New(detail)
+	}
+	if err := validateRepeatSpec(record.Spec, profile); err != nil {
+		return err
 	}
 	jobDir := controller.jobDir(id)
 	datasetDir := filepath.Join(jobDir, "dataset")
@@ -439,81 +495,164 @@ func (controller *Controller) run(ctx context.Context, id string) error {
 			return err
 		}
 	}
-	if err := extractDataset(record.DatasetPath, datasetDir, record.Spec.SampleCount, controller.config.MaxDatasetBytes); err != nil {
-		return err
-	}
 	configPath := filepath.Join(jobDir, "dataset.toml")
-	if err := writeDatasetConfig(configPath, filepath.Join(datasetDir, "images"), cacheDir, record.Spec.Resolution); err != nil {
-		return err
-	}
 
 	modelPath := profile.DiT
+	var sourceBefore domain.LoraFileIdentity
 	if profile.StripPrefix != "" {
+		sourceBefore, err = trainingFileIdentity(ctx, profile.DiT)
+		if err != nil {
+			return err
+		}
 		controller.setProgress(id, "preparing", "Готовим базовую модель", 6, "Нормализуем служебные имена тензоров без загрузки модели в ОЗУ.")
 		modelPath = filepath.Join(controller.config.RootDir, "models", profile.ID+"-format-v2.safetensors")
 		if err := normalizeSafeTensorForProfile(profile.DiT, modelPath, profile.StripPrefix, profile.Family); err != nil {
 			return fmt.Errorf("подготовить базовую модель: %w", err)
 		}
 	}
+	controller.setProgress(id, "preparing", "Сохраняем паспорт обучения", 8, "Проверяем контрольные суммы компонентов.")
+	provenance, sources, err := captureTrainingProvenance(ctx, record, profile, controller.config, modelPath)
+	if err != nil {
+		return fmt.Errorf("capture training provenance: %w", err)
+	}
+	if profile.StripPrefix != "" && sourceBefore != provenance.Models[0].LoraFileIdentity {
+		return errors.New("base model changed during normalization")
+	}
+	if err := verifyRepeatProvenance(record.Spec.Repeat, provenance); err != nil {
+		return err
+	}
+	initialAdapter, err := controller.stageContinuationAdapter(ctx, record.Spec, outputDir)
+	if err != nil {
+		return err
+	}
+	if err := controller.persistProvenance(id, provenance); err != nil {
+		return fmt.Errorf("save training provenance: %w", err)
+	}
+	comparisonEnabled := record.Spec.CheckpointComparison != nil
+	if comparisonEnabled && !profile.checkpointComparisonReady(controller.config) {
+		return errors.New("checkpoint comparison runtime is unavailable")
+	}
+	if err := extractDataset(record.DatasetPath, datasetDir, record.Spec.SampleCount, controller.config.MaxDatasetBytes, comparisonEnabled); err != nil {
+		return err
+	}
+	var heldOut []string
+	if comparisonEnabled {
+		refDir := filepath.Join(datasetDir, "comparison-references")
+		if err := os.Mkdir(refDir, 0700); err != nil {
+			return err
+		}
+		heldOut, err = extractCheckpointReferences(record.DatasetPath, refDir)
+		if err != nil {
+			return err
+		}
+	}
+	archiveAfter, err := trainingFileIdentity(ctx, record.DatasetPath)
+	if err != nil || archiveAfter != provenance.DatasetArchive {
+		return errors.Join(err, errors.New("training archive changed during extraction"))
+	}
+	if err := writeDatasetConfig(configPath, filepath.Join(datasetDir, "images"), cacheDir, record.Spec.Resolution); err != nil {
+		return err
+	}
 
 	logPath := filepath.Join(jobDir, "training.log")
-	if err := controller.runCommand(ctx, id, logPath, "caching", "Кешируем изображения", 10, 24, controller.latentCacheArgs(profile, configPath)...); err != nil {
+	if err := controller.runCommand(ctx, id, logPath, "caching", imagesStage, 10, 24, controller.latentCacheArgs(profile, configPath)...); err != nil {
 		return fmt.Errorf("кеш латентов: %w", err)
 	}
-	if err := controller.runCommand(ctx, id, logPath, "caching", "Кешируем описания", 25, 39, controller.textCacheArgs(profile, configPath)...); err != nil {
+	if err := controller.runCommand(ctx, id, logPath, "caching", captionsStage, 25, 39, controller.textCacheArgs(profile, configPath)...); err != nil {
 		return fmt.Errorf("кеш текстового энкодера: %w", err)
 	}
-	if err := controller.runCommand(ctx, id, logPath, "running", "Обучаем LoRA", 40, 94, controller.trainingArgs(profile, record.Spec, modelPath, configPath, outputDir)...); err != nil {
-		return fmt.Errorf("обучение: %w", err)
+	if record.Spec.SaveCheckpoints {
+		if err := controller.setCheckpointInventory(id, nil, true); err != nil {
+			return err
+		}
+	}
+	args := controller.trainingArgs(profile, record.Spec, modelPath, configPath, outputDir)
+	stage := "Обучаем LoRA"
+	if initialAdapter != "" {
+		args = append(args, "--network_weights", initialAdapter)
+		stage = "Дообучаем LoRA"
+	}
+	trainErr := controller.runCommand(ctx, id, logPath, "running", stage, 40, 94, args...)
+	var checkpoints []loratraining.TrainingCheckpoint
+	if record.Spec.SaveCheckpoints {
+		var err error
+		checkpoints, err = collectTrainingCheckpoints(context.Background(), jobDir, record.Spec)
+		if err != nil {
+			return fmt.Errorf("save private checkpoints: %w", err)
+		}
+		if err := controller.setCheckpointInventory(id, checkpoints, false); err != nil {
+			return fmt.Errorf("save checkpoint inventory: %w", err)
+		}
+	}
+	if trainErr != nil {
+		return fmt.Errorf("обучение: %w", trainErr)
+	}
+	controller.setProgress(id, "running", verifyStage, 94, "Проверяем файл адаптера и его контрольную сумму.")
+	if err := verifyTrainingProvenance(ctx, provenance, sources); err != nil {
+		return err
 	}
 
-	controller.setProgress(id, "installing", "Устанавливаем LoRA", 96, "Копируем итоговый адаптер в каталог ComfyUI.")
 	trainedPath, err := findTrainingOutput(outputDir, record.Spec.OutputName)
 	if err != nil {
 		return err
 	}
-	ownerHash := sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(record.Spec.Owner))))
-	owner := strings.Trim(ownerPattern.ReplaceAllString(record.Spec.Owner, "_"), "_-")
-	if owner == "" {
-		owner = "user"
-	}
-	owner = truncate(owner, 40) + "-" + hex.EncodeToString(ownerHash[:4])
-	familyDir := "Krea2"
-	if profile.Family == "flux2-klein" {
-		familyDir = "Flux2-Klein"
-	}
-	destinationDir := filepath.Join(controller.config.ComfyLoraDir, "Trained", familyDir, owner)
-	if err := os.MkdirAll(destinationDir, 0o750); err != nil {
-		return err
-	}
-	artifactName := record.Spec.OutputName + ".safetensors"
-	destination := filepath.Join(destinationDir, artifactName)
-	if _, err := os.Stat(destination); err == nil {
-		suffix := truncate(record.Spec.GatewayJobID, 8)
-		artifactName = record.Spec.OutputName + "-" + suffix + ".safetensors"
-		destination = filepath.Join(destinationDir, artifactName)
-	}
-	if err := copyFileAtomic(trainedPath, destination); err != nil {
-		return fmt.Errorf("установить LoRA: %w", err)
-	}
-	info, err := os.Stat(destination)
+	trainedIdentity, err := trainingFileIdentity(ctx, trainedPath)
 	if err != nil {
 		return err
 	}
+	var comparison *loratraining.CheckpointComparison
+	if comparisonEnabled {
+		result := controller.compareCheckpoints(ctx, record, profile, modelPath, trainedPath, heldOut, checkpoints)
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := verifyTrainingProvenance(ctx, provenance, sources); err != nil {
+			return err
+		}
+		if result.State == "completed" {
+			for _, item := range result.Items {
+				if item.Final && item.SHA256 != trainedIdentity.SHA256 {
+					return errors.New("final adapter changed during checkpoint comparison")
+				}
+			}
+		}
+		comparison = &result
+	}
+	controller.setProgress(id, "installing", "Устанавливаем LoRA", 96, "Копируем итоговый адаптер в каталог ComfyUI.")
+	destination, err := controller.installVersionedArtifact(ctx, record.Spec, profile.Family, trainedPath, trainedIdentity)
+	if err != nil {
+		return fmt.Errorf("установить LoRA: %w", err)
+	}
+	artifact, err := trainingFileIdentity(ctx, destination)
+	if err != nil || artifact.SHA256 != trainedIdentity.SHA256 || artifact.Bytes != trainedIdentity.Bytes {
+		return errors.Join(err, errors.New("installed adapter differs from training output"))
+	}
+	verifiedAt := time.Now().UTC()
+	provenance.Artifact, provenance.VerifiedAt = &artifact, &verifiedAt
+	if err := provenance.Validate(); err != nil {
+		return err
+	}
 	controller.mu.Lock()
-	record = controller.jobs[id]
+	record = cloneRecord(controller.jobs[id])
 	record.ArtifactPath = destination
+	record.Status.Provenance = provenance
+	record.Status.CheckpointComparison = comparison
 	record.Status.State = "completed"
 	record.Status.Stage = "Готово"
 	record.Status.Progress = 100
 	record.Status.Message = "LoRA установлена в ComfyUI и готова к использованию."
-	record.Status.ArtifactName = artifactName
-	record.Status.ArtifactBytes = info.Size()
+	record.Status.ArtifactName = artifact.Name
+	record.Status.ArtifactBytes = artifact.Bytes
 	record.Status.FinishedAt = time.Now()
+	closeRunPhase(record, "completed", record.Status.FinishedAt.UTC())
 	record.cancel = nil
-	copyRecord := cloneRecord(record)
+	if err := controller.persist(record); err != nil {
+		controller.mu.Unlock()
+		return fmt.Errorf("save completed training provenance: %w", err)
+	}
+	controller.jobs[id] = record
 	controller.mu.Unlock()
-	_ = controller.persist(copyRecord)
+	controller.consoleLine(id, record.Status.Stage+": "+record.Status.Message)
 	_ = os.Remove(record.DatasetPath)
 	_ = os.RemoveAll(datasetDir)
 	_ = os.RemoveAll(cacheDir)
@@ -524,6 +663,12 @@ func (controller *Controller) run(ctx context.Context, id string) error {
 func (controller *Controller) cleanupWorkingFiles(id string) {
 	jobDir := controller.jobDir(id)
 	for _, target := range []string{"dataset.zip", "dataset", "cache", "output"} {
+		if target == "output" {
+			record := controller.record(id)
+			if record != nil && record.Status.CheckpointRecoveryRequired {
+				continue
+			}
+		}
 		_ = os.RemoveAll(filepath.Join(jobDir, target))
 	}
 }
@@ -573,16 +718,20 @@ func (controller *Controller) trainingArgs(profile ProfileConfig, spec loratrain
 		timestepSampling = "flux2_shift"
 	}
 	args := []string{
-		"-m", "accelerate.commands.launch", "--num_cpu_threads_per_process", "1", "--mixed_precision", "bf16",
+		"-m", "accelerate.commands.launch", "--num_processes", "1", "--num_machines", "1", "--dynamo_backend", "no", "--num_cpu_threads_per_process", "1", "--mixed_precision", "bf16",
 		filepath.Join(controller.config.TunerDir, "src", "musubi_tuner", script),
 		"--dit", modelPath, "--vae", profile.VAE, "--dataset_config", datasetConfig,
 		"--sdpa", "--mixed_precision", "bf16", "--timestep_sampling", timestepSampling,
 		"--weighting_scheme", "none", "--optimizer_type", "adamw8bit",
 		"--learning_rate", strconv.FormatFloat(spec.LearningRate, 'g', -1, 64), "--gradient_checkpointing",
+		"--gradient_accumulation_steps", "1",
 		"--max_data_loader_n_workers", "2", "--persistent_data_loader_workers",
 		"--network_module", networkModule, "--network_dim", strconv.Itoa(spec.NetworkDim),
 		"--network_alpha", strconv.Itoa(spec.NetworkAlpha), "--max_train_steps", strconv.Itoa(spec.MaxSteps),
 		"--seed", strconv.FormatInt(spec.Seed, 10), "--output_dir", outputDir, "--output_name", spec.OutputName,
+	}
+	if spec.SaveCheckpoints {
+		args = append(args, "--save_every_n_steps", strconv.Itoa(checkpointInterval(spec.MaxSteps)))
 	}
 	if profile.Family == "flux2-klein" {
 		args = append(args, "--model_version", profile.ModelVersion, "--text_encoder", profile.TextEncoder, "--vae_dtype", "bfloat16")
@@ -608,14 +757,7 @@ func (controller *Controller) runCommand(ctx context.Context, id, logPath, state
 	defer logFile.Close()
 	command := exec.Command(controller.config.PythonExe, args...)
 	command.Dir = controller.config.TunerDir
-	command.Env = append(os.Environ(),
-		"PYTHONUTF8=1",
-		"PYTHONUNBUFFERED=1",
-		"USE_TF=0",
-		"USE_FLAX=0",
-		"TF_CPP_MIN_LOG_LEVEL=3",
-		"TOKENIZERS_PARALLELISM=false",
-	)
+	command.Env = trainingPythonEnv(os.Environ(), runtime.GOOS)
 	stdout, err := command.StdoutPipe()
 	if err != nil {
 		return err
@@ -632,15 +774,15 @@ func (controller *Controller) runCommand(ctx context.Context, id, logPath, state
 	readers.Add(2)
 	go scanCommandOutput(stdout, lines, &readers)
 	go scanCommandOutput(stderr, lines, &readers)
+	waited := make(chan error, 1)
 	go func() {
+		// Wait closes StdoutPipe and StderrPipe, so let both readers reach EOF first.
 		readers.Wait()
 		close(lines)
+		waited <- command.Wait()
 	}()
-	waited := make(chan error, 1)
-	go func() { waited <- command.Wait() }()
-	done := false
 	cancelSignal := ctx.Done()
-	for !done {
+	for lines != nil || waited != nil {
 		select {
 		case line, open := <-lines:
 			if !open {
@@ -648,18 +790,13 @@ func (controller *Controller) runCommand(ctx context.Context, id, logPath, state
 				continue
 			}
 			_, _ = fmt.Fprintln(logFile, line)
+			controller.consoleLine(id, line)
 			controller.commandLine(id, state, stage, progressStart, progressEnd, line)
 		case err = <-waited:
-			done = true
+			waited = nil
 		case <-cancelSignal:
 			killProcessTree(command.Process)
 			cancelSignal = nil
-		}
-	}
-	if lines != nil {
-		for line := range lines {
-			_, _ = fmt.Fprintln(logFile, line)
-			controller.appendLog(id, line)
 		}
 	}
 	if ctx.Err() != nil {
@@ -672,6 +809,16 @@ func (controller *Controller) runCommand(ctx context.Context, id, logPath, state
 	return nil
 }
 
+func trainingPythonEnv(base []string, platform string) []string {
+	utf8Mode := "1"
+	if platform == "windows" {
+		// Native Windows tools use the locale; keep Python's log pipe UTF-8.
+		utf8Mode = "0"
+	}
+	return append(base, "PYTHONUTF8="+utf8Mode, "PYTHONIOENCODING=utf-8", "PYTHONUNBUFFERED=1",
+		"USE_TF=0", "USE_FLAX=0", "TF_CPP_MIN_LOG_LEVEL=3", "TOKENIZERS_PARALLELISM=false")
+}
+
 func scanCommandOutput(reader io.Reader, lines chan<- string, done *sync.WaitGroup) {
 	defer done.Done()
 	scanner := bufio.NewScanner(reader)
@@ -682,6 +829,11 @@ func scanCommandOutput(reader io.Reader, lines chan<- string, done *sync.WaitGro
 		if line != "" {
 			lines <- truncate(line, 1000)
 		}
+	}
+	if scanner.Err() != nil {
+		// Keep draining if a line exceeds Scanner's limit, so the process can exit.
+		lines <- "Training log: an output stream could not be parsed; remaining output from this stream is omitted."
+		_, _ = io.Copy(io.Discard, reader)
 	}
 }
 
@@ -699,19 +851,27 @@ func splitCommandLines(data []byte, atEOF bool) (advance int, token []byte, err 
 
 func (controller *Controller) commandLine(id, state, stage string, start, end int, line string) {
 	progress := start
-	if match := progressPattern.FindStringSubmatch(line); len(match) == 3 {
-		current, _ := strconv.Atoi(match[1])
-		total, _ := strconv.Atoi(match[2])
-		if total > 0 && current <= total {
-			progress = start + int(float64(end-start)*float64(current)/float64(total))
-		}
-	}
 	controller.mu.Lock()
 	record := controller.jobs[id]
 	if record == nil {
 		controller.mu.Unlock()
 		return
 	}
+	metricsPersist := false
+	now := time.Now().UTC()
+	if state == "running" {
+		if point, ok := loratraining.ParseTrainingTelemetry(line, record.Spec.MaxSteps); ok {
+			progress = start + (end-start)*point.Step/point.TotalSteps
+			metricsPersist = updateTrainingTelemetry(record, point, now)
+		}
+	} else if match := progressPattern.FindStringSubmatch(line); len(match) == 3 {
+		current, _ := strconv.Atoi(match[1])
+		total, _ := strconv.Atoi(match[2])
+		if total > 0 && current <= total {
+			progress = start + int(float64(end-start)*float64(current)/float64(total))
+		}
+	}
+	observeRunOutput(record, phaseKey(state, stage), line, now)
 	record.Status.LogTail = append(record.Status.LogTail, line)
 	if len(record.Status.LogTail) > 80 {
 		record.Status.LogTail = append([]string(nil), record.Status.LogTail[len(record.Status.LogTail)-80:]...)
@@ -722,21 +882,37 @@ func (controller *Controller) commandLine(id, state, stage string, start, end in
 		record.Status.State = state
 		record.Status.Stage = stage
 	}
-	copyRecord := cloneRecord(record)
-	controller.mu.Unlock()
-	if shouldPersist {
+	if shouldPersist || metricsPersist {
+		copyRecord := cloneRecord(record)
 		_ = controller.persist(copyRecord)
+	}
+	controller.mu.Unlock()
+}
+
+func relayTrainingConsole(ctx context.Context, writer io.Writer, lines <-chan string) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case line, open := <-lines:
+			if !open {
+				return
+			}
+			if _, err := fmt.Fprintln(writer, line); err != nil {
+				return
+			}
+		}
 	}
 }
 
-func (controller *Controller) appendLog(id, line string) {
-	controller.mu.Lock()
-	defer controller.mu.Unlock()
-	if record := controller.jobs[id]; record != nil {
-		record.Status.LogTail = append(record.Status.LogTail, truncate(line, 1000))
-		if len(record.Status.LogTail) > 80 {
-			record.Status.LogTail = append([]string(nil), record.Status.LogTail[len(record.Status.LogTail)-80:]...)
-		}
+func (controller *Controller) consoleLine(id, line string) {
+	if controller.console == nil {
+		return
+	}
+	// A blocked terminal must not stall training or its persistent log.
+	select {
+	case controller.console <- "[LoRA " + id + "] " + line:
+	default:
 	}
 }
 
@@ -751,9 +927,11 @@ func (controller *Controller) setProgress(id, state, stage string, progress int,
 	record.Status.Stage = stage
 	record.Status.Progress = progress
 	record.Status.Message = message
+	enterRunPhase(record, phaseKey(state, stage), time.Now().UTC())
 	copyRecord := cloneRecord(record)
-	controller.mu.Unlock()
 	_ = controller.persist(copyRecord)
+	controller.mu.Unlock()
+	controller.consoleLine(id, stage+": "+message)
 }
 
 func (controller *Controller) finish(id, state, stage string, progress int, message, errorMessage string) {
@@ -769,10 +947,12 @@ func (controller *Controller) finish(id, state, stage string, progress int, mess
 	record.Status.Message = message
 	record.Status.Error = errorMessage
 	record.Status.FinishedAt = time.Now()
+	closeRunPhase(record, state, record.Status.FinishedAt.UTC())
 	record.cancel = nil
 	copyRecord := cloneRecord(record)
-	controller.mu.Unlock()
 	_ = controller.persist(copyRecord)
+	controller.mu.Unlock()
+	controller.consoleLine(id, stage+": "+message)
 }
 
 func (controller *Controller) validateSpec(spec loratraining.JobSpec) (ProfileConfig, error) {
@@ -801,10 +981,24 @@ func (controller *Controller) validateSpec(spec loratraining.JobSpec) (ProfileCo
 	if strings.TrimSpace(spec.GatewayJobID) == "" || len(spec.GatewayJobID) > 96 {
 		return ProfileConfig{}, errors.New("некорректный идентификатор Gateway")
 	}
+	if err := validateRepeatSpec(spec, profile); err != nil {
+		return ProfileConfig{}, err
+	}
+	if spec.CheckpointComparison != nil {
+		cases, err := checkpointComparisonCases(*spec.CheckpointComparison)
+		if err != nil || !spec.SaveCheckpoints || spec.Repeat != nil || !profile.checkpointComparisonReady(controller.config) {
+			return ProfileConfig{}, errors.New("checkpoint comparison plan is unavailable")
+		}
+		for i, item := range cases {
+			if item != spec.CheckpointComparison.Cases[i] {
+				return ProfileConfig{}, errors.New("checkpoint comparison plan is not canonical")
+			}
+		}
+	}
 	return profile, nil
 }
 
-func extractDataset(archivePath, destination string, expectedImages int, maxBytes int64) error {
+func extractDataset(archivePath, destination string, expectedImages int, maxBytes int64, comparison ...bool) error {
 	archive, err := zip.OpenReader(archivePath)
 	if err != nil {
 		return errors.New("датасет не является корректным ZIP-архивом")
@@ -814,6 +1008,9 @@ func extractDataset(archivePath, destination string, expectedImages int, maxByte
 	captions := make(map[string]struct{})
 	var extracted int64
 	for _, entry := range archive.File {
+		if len(comparison) == 1 && comparison[0] && checkpointReferenceName.MatchString(entry.Name) {
+			continue
+		}
 		clean := path.Clean(strings.ReplaceAll(entry.Name, "\\", "/"))
 		if entry.FileInfo().IsDir() {
 			continue
@@ -887,16 +1084,7 @@ func findTrainingOutput(outputDir, outputName string) (string, error) {
 	if info, err := os.Stat(direct); err == nil && info.Mode().IsRegular() {
 		return direct, nil
 	}
-	matches, _ := filepath.Glob(filepath.Join(outputDir, outputName+"*.safetensors"))
-	if len(matches) == 0 {
-		return "", errors.New("Musubi завершился без итогового файла LoRA")
-	}
-	sort.Slice(matches, func(i, j int) bool {
-		left, _ := os.Stat(matches[i])
-		right, _ := os.Stat(matches[j])
-		return left.ModTime().After(right.ModTime())
-	})
-	return matches[0], nil
+	return "", errors.New("Musubi завершился без итогового файла LoRA")
 }
 
 func copyFileAtomic(sourcePath, destinationPath string) error {
@@ -961,13 +1149,24 @@ func (controller *Controller) persist(record *jobRecord) error {
 	}
 	target := filepath.Join(controller.jobDir(record.Status.ID), "status.json")
 	temporary := target + ".partial"
-	if err := os.WriteFile(temporary, payload, 0o640); err != nil {
+	file, err := os.OpenFile(temporary, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o640)
+	if err != nil {
 		return err
 	}
-	if err := os.Remove(target); err != nil && !errors.Is(err, os.ErrNotExist) {
+	_, writeErr := file.Write(payload)
+	syncErr := file.Sync()
+	closeErr := file.Close()
+	if err := errors.Join(writeErr, syncErr, closeErr); err != nil {
+		_ = os.Remove(temporary)
 		return err
 	}
-	return os.Rename(temporary, target)
+	// Live writers hold mu. Rename replaces the last committed file on Windows
+	// and Linux without a delete-first gap for readers or process restarts.
+	if err := os.Rename(temporary, target); err != nil {
+		_ = os.Remove(temporary)
+		return err
+	}
+	return nil
 }
 
 func (controller *Controller) loadJobs() error {
@@ -987,6 +1186,12 @@ func (controller *Controller) loadJobs() error {
 		if record.Status.ID == "" || record.Spec.GatewayJobID == "" || filepath.Base(filepath.Dir(filename)) != record.Status.ID {
 			return errors.New("incomplete training execution inventory")
 		}
+		if p := record.Status.Provenance; p != nil {
+			if p.Validate() != nil || p.GatewayJobID != record.Spec.GatewayJobID || p.Profile.ID != record.Spec.ProfileID ||
+				p.Artifact != nil && (p.Artifact.Name != record.Status.ArtifactName || p.Artifact.Bytes != record.Status.ArtifactBytes) {
+				return domain.ErrLoraProvenance
+			}
+		}
 		if !record.Status.Terminal() {
 			record.Status.ExecutionUnconfirmed = true
 			record.Status.State = "failed"
@@ -995,6 +1200,7 @@ func (controller *Controller) loadJobs() error {
 			record.Status.Message = "Агент перезапущен. Завершение прежнего процесса ещё не подтверждено."
 			record.Status.Error = "Перед новым запуском требуется проверить завершение прежнего процесса."
 			record.Status.FinishedAt = time.Now()
+			closeRunPhase(&record, "failed", record.Status.FinishedAt.UTC())
 			_ = controller.persist(&record)
 		}
 		if record.Status.State == "failed" && record.Status.Stage == "Агент перезапущен" && !record.Status.ExecutionUnconfirmed {
@@ -1014,13 +1220,38 @@ func cloneRecord(record *jobRecord) *jobRecord {
 		return nil
 	}
 	copyRecord := *record
+	copyRecord.Spec.Repeat = record.Spec.Repeat.Clone()
+	if plan := record.Spec.CheckpointComparison; plan != nil {
+		cloned := *plan
+		cloned.Cases = append([]domain.LoraVerificationCase(nil), plan.Cases...)
+		cloned.Weights = append([]string(nil), plan.Weights...)
+		copyRecord.Spec.CheckpointComparison = &cloned
+	}
+	if record.ProfileSnapshot != nil {
+		profile := *record.ProfileSnapshot
+		copyRecord.ProfileSnapshot = &profile
+	}
 	copyRecord.Status = cloneStatus(record.Status)
 	copyRecord.cancel = nil
 	return &copyRecord
 }
 
 func cloneStatus(status loratraining.JobStatus) loratraining.JobStatus {
+	if run := status.RunProgress; run != nil {
+		copied := *run
+		copied.Phases = append([]loratraining.TrainingRunPhase(nil), run.Phases...)
+		status.RunProgress = &copied
+	}
+	status.TrainingTelemetry = status.TrainingTelemetry.Clone()
 	status.LogTail = append([]string(nil), status.LogTail...)
+	status.ComparisonFrames = append([]loratraining.CheckpointFrame(nil), status.ComparisonFrames...)
+	status.Checkpoints = append([]loratraining.TrainingCheckpoint(nil), status.Checkpoints...)
+	if status.CheckpointComparison != nil {
+		result := *status.CheckpointComparison
+		result.Items = append([]loratraining.CheckpointAssessment(nil), result.Items...)
+		status.CheckpointComparison = &result
+	}
+	status.Provenance = status.Provenance.Clone()
 	return status
 }
 

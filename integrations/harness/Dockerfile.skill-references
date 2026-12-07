@@ -1,0 +1,6 @@
+ARG BASE=ai-gateway-harness-admin:20261107-diff-wrap-r1
+FROM ${BASE}
+USER root
+COPY ui/skill-references.mjs ui/patch-skill-references.mjs /opt/harness/node_modules/@ai-gateway/harness-ui/
+RUN node /opt/harness/node_modules/@ai-gateway/harness-ui/patch-skill-references.mjs /opt/harness/node_modules
+USER node

@@ -1,0 +1,8 @@
+/* At phone widths that fit both dates, reset belongs beside the last field. */
+@media (min-width: 390px) and (max-width: 599px) {
+  .task-types { display: flex; flex-wrap: wrap; }
+  .task-types .ui-segment { flex: 1 1 auto; padding-inline: var(--space-2); }
+  .task-filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) 44px; column-gap: var(--space-2); }
+  .task-filter-fields input[type="date"] { padding-inline: 6px; }
+  .task-filter-reset { grid-column: 3; grid-row: 8; }
+}

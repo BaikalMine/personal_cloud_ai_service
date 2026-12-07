@@ -1,0 +1,6 @@
+ARG BASE=ai-gateway-harness-admin:20261110-memory-navigation-r1
+FROM ${BASE}
+USER root
+COPY --chown=node:node ui/index.mjs ui/edit-policy.mjs ui/edit-policy.test.mjs ui/document-safety.mjs ui/document-safety.test.mjs ui/precise-*.mjs /opt/harness/node_modules/@ai-gateway/harness-ui/
+COPY --chown=node:node ui/index.mjs ui/edit-policy.mjs ui/edit-policy.test.mjs ui/document-safety.mjs ui/document-safety.test.mjs ui/precise-*.mjs /opt/harness/integration/ui/
+USER node

@@ -2,13 +2,13 @@
 param(
     [string]$GatewayURL = 'http://127.0.0.1:8090',
     [string]$ComfyRoot = (Join-Path $env:USERPROFILE 'ComfyUI'),
+    [string]$EnvironmentFile = (Join-Path (Split-Path -Parent $PSScriptRoot) '.env'),
     [int]$TimeoutSeconds = 45
 )
 
 $ErrorActionPreference = 'Stop'
-$projectRoot = Split-Path -Parent $PSScriptRoot
 $settings = @{}
-Get-Content -LiteralPath (Join-Path $projectRoot '.env') | Where-Object {
+Get-Content -LiteralPath $EnvironmentFile | Where-Object {
     $_ -match '^[A-Za-z_][A-Za-z0-9_]*='
 } | ForEach-Object {
     $name, $value = $_.Split('=', 2)
@@ -16,7 +16,7 @@ Get-Content -LiteralPath (Join-Path $projectRoot '.env') | Where-Object {
 }
 foreach ($required in 'POSTGRES_USER', 'POSTGRES_DB') {
     if (-not $settings[$required]) {
-        throw "$required is missing from .env"
+        throw "$required is missing from $EnvironmentFile"
     }
 }
 
@@ -81,7 +81,7 @@ $upload = $null
 $outputItem = $null
 
 try {
-    $userID = Invoke-PSQL "INSERT INTO users(username,password_hash,role) VALUES('$username','disabled-smoke-password','user') RETURNING id" -Scalar | Select-Object -First 1
+    $userID = Invoke-PSQL "INSERT INTO users(username,password_hash,role) VALUES('$username','disabled-smoke-password','admin') RETURNING id" -Scalar | Select-Object -First 1
     if ($userID -notmatch '^\d+$') {
         throw 'Could not create temporary ComfyUI user'
     }
@@ -103,7 +103,7 @@ try {
     # This workflow uses only built-in image nodes: no model download or GPU generation.
     $workflow = @{
         prompt = @{
-            '1' = @{ class_type = 'LoadImage'; inputs = @{ image = "$($upload.subfolder)/$filename" } }
+            '1' = @{ class_type = 'LoadImage'; inputs = @{ image = "$($upload.subfolder)/$($upload.name)" } }
             '2' = @{ class_type = 'SaveImage'; inputs = @{ images = @(@('1', 0)); filename_prefix = $filenamePrefix } }
         }
     } | ConvertTo-Json -Depth 10 -Compress
@@ -166,8 +166,8 @@ finally {
     if ($userID -and $userID -match '^\d+$') {
         Invoke-PSQL "DELETE FROM users WHERE id=$userID AND username='$username'" | Out-Null
     }
-    if ($upload -and $upload.subfolder) {
-        $inputCandidate = Join-Path $inputRoot (($upload.subfolder -replace '/', '\\') + '\\' + $filename)
+    if ($upload -and $upload.subfolder -and $upload.name) {
+        $inputCandidate = Join-Path $inputRoot (($upload.subfolder -replace '/', '\\') + '\\' + $upload.name)
         Remove-SmokeFile $inputRoot $inputCandidate
     }
     if ($outputItem -and $outputItem.filename -and $outputItem.filename -like "$filenamePrefix*") {

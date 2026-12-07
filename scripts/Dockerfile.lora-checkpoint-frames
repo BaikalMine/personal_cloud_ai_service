@@ -1,0 +1,6 @@
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+COPY --chown=10001:10001 gateway /app/gateway
+USER root
+RUN chmod 755 /app/gateway
+USER appuser

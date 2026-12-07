@@ -1,0 +1,10 @@
+const fs = require('node:fs');
+const Module = require('node:module');
+const source = fs.readFileSync('/fixture/rc5-mobile-check.cjs', 'utf8');
+const marker = "await shot('mobile-chat-dark-ru');";
+if (!source.includes(marker)) throw new Error('Harness test inspection point not found');
+const inspect = `console.log(JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('body *')].filter(e => e.children.length === 0 && /Ход выполнения|Сообщений:|ток\\./.test(e.textContent || '')).map(e => ({ text: e.textContent, parent: e.parentElement?.outerHTML.slice(0, 1600), grandparent: e.parentElement?.parentElement?.outerHTML.slice(0, 2200) }))), null, 2));`;
+const testModule = new Module('/fixture/unslop-instrumented.cjs', module);
+testModule.filename = '/fixture/unslop-instrumented.cjs';
+testModule.paths = module.paths;
+testModule._compile(source.replace(marker, `${inspect}\n${marker}`), testModule.filename);

@@ -1,0 +1,8 @@
+use_default_settings: true
+server:
+  secret_key: "synthetic-test-only-not-for-production-000000000000000000000000"
+  limiter: false
+  public_instance: false
+search:
+  formats:
+    - json

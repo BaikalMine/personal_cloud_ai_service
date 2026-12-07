@@ -1,0 +1,17 @@
+services:
+  gateway-fixture:
+    image: ai-gateway-ready:20261106-lora-catalog-r1
+  harness-fixture:
+    entrypoint: ['node', '/fixture/persistent-memory-fixture.mjs']
+  harness-web:
+    image: ${HARNESS_022_IMAGE:-ai-gateway-harness-admin:0.2.2-rc.1-build-r1}
+    environment:
+      HARNESS_PYTHON_ENV: 'false'
+      HARNESS_TASK_RETENTION: 'false'
+  ui-runner:
+    entrypoint: ['node', '/fixture/memory-ui-check.cjs']
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.253.234.0/24

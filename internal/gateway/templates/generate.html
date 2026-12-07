@@ -1,59 +1,100 @@
 {{define "generate"}}
 {{template "head" .}}
+{{template "generation_repeat_assets" .}}
+{{template "collection_assets" .}}
 <script src="/static/generation-store.js?v={{.AssetVersion}}" defer></script>
+<script src="/static/generation-feedback.js?v={{.AssetVersion}}" defer></script>
 <script src="/static/generation-wizard.js?v={{.AssetVersion}}" defer></script>
 <script src="/static/generation-media.js?v={{.AssetVersion}}" defer></script>
+<script src="/static/generation-payload.js?v={{.AssetVersion}}" defer></script>
+<script src="/static/generation-submission.js?v={{.AssetVersion}}" defer></script>
 <script src="/static/generation-video.js?v={{.AssetVersion}}" defer></script>
 <script src="/static/generation-summary.js?v={{.AssetVersion}}" defer></script>
 <script src="/static/generation-output.js?v={{.AssetVersion}}" defer></script>
+<script src="/static/generation-krea-pro.js?v={{.AssetVersion}}" defer></script>
 <script src="/static/generation-assistant.js?v={{.AssetVersion}}" defer></script>
+<script src="/static/generation-assistant-progress.js?v={{.AssetVersion}}" defer></script>
 <script src="/static/generation-batch.js?v={{.AssetVersion}}" defer></script>
+{{if .CharacterDatasetPage}}<script src="/static/generation-dataset-scenes.js?v={{.AssetVersion}}" defer></script>{{end}}
 <script src="/static/generation-job.js?v={{.AssetVersion}}" defer></script>
 <script src="/static/generation-recipes.js?v={{.AssetVersion}}" defer></script>
 <script src="/static/generation-draft.js?v={{.AssetVersion}}" defer></script>
+<script src="/static/generation-job-source.js?v={{.AssetVersion}}" defer></script>
+<script src="/static/lora-verification.js?v={{.AssetVersion}}" defer></script>
+<script src="/static/generation-assistant-jobs.js?v={{.AssetVersion}}" defer></script>
 <script src="/static/generation-history.js?v={{.AssetVersion}}" defer></script>
+<script src="/static/generation-results.js?v={{.AssetVersion}}" defer></script>
 <script src="/static/generation-lightbox.js?v={{.AssetVersion}}" defer></script>
+<link rel="stylesheet" href="/static/image-comparison.css?v={{.AssetVersion}}">
+<script src="/static/image-comparison.js?v={{.AssetVersion}}" defer></script>
 <script src="/static/generation-studio.js?v={{.AssetVersion}}" defer></script>
+<script src="/static/postprocess-view.js?v={{.AssetVersion}}" defer></script>
 <script src="/static/generate.js?v={{.AssetVersion}}" defer></script>
 {{template "nav" .}}
-<main class="page generation-page" id="main-content" data-comfy-generation data-workflow-capabilities-url="/generate/capabilities" data-selected-workflow="{{.SelectedWorkflow}}" data-preview-output="{{.PreviewOutputURL}}" data-generation-retention="{{.Retention.GenerationHistoryLabel}}" data-media-retention="{{.Retention.GenerationMediaLabel}}" data-generation-image-daily-limit="{{.GenerationQuota.Image.DailyLimit}}" data-generation-image-daily-remaining="{{.GenerationQuota.Image.DailyRemaining}}" data-generation-image-total-limit="{{.GenerationQuota.Image.TotalLimit}}" data-generation-image-total-remaining="{{.GenerationQuota.Image.TotalRemaining}}" data-generation-video-daily-limit="{{.GenerationQuota.Video.DailyLimit}}" data-generation-video-daily-remaining="{{.GenerationQuota.Video.DailyRemaining}}" data-generation-video-total-limit="{{.GenerationQuota.Video.TotalLimit}}" data-generation-video-total-remaining="{{.GenerationQuota.Video.TotalRemaining}}" data-max-video-generation-quality="{{.MaxVideoGenerationQuality}}">
+<main class="page generation-page{{if .CharacterDatasetPage}} character-dataset-page{{end}}" id="main-content" data-comfy-generation data-character-dataset="{{if .CharacterDatasetPage}}true{{else}}false{{end}}" data-generation-live-progress="{{eq .CurrentUser.Role "admin"}}" data-generation-owner="{{.CurrentUser.ID}}" data-workflow-capabilities-url="/generate/capabilities" data-selected-workflow="{{.SelectedWorkflow}}" data-preview-output="{{.PreviewOutputURL}}" data-generation-retention="{{.Retention.GenerationHistoryLabel}}" data-media-retention="{{.Retention.GenerationMediaLabel}}" data-generation-image-daily-limit="{{.GenerationQuota.Image.DailyLimit}}" data-generation-image-daily-remaining="{{.GenerationQuota.Image.DailyRemaining}}" data-generation-image-total-limit="{{.GenerationQuota.Image.TotalLimit}}" data-generation-image-total-remaining="{{.GenerationQuota.Image.TotalRemaining}}" data-generation-video-daily-limit="{{.GenerationQuota.Video.DailyLimit}}" data-generation-video-daily-remaining="{{.GenerationQuota.Video.DailyRemaining}}" data-generation-video-total-limit="{{.GenerationQuota.Video.TotalLimit}}" data-generation-video-total-remaining="{{.GenerationQuota.Video.TotalRemaining}}" data-max-video-generation-quality="{{.MaxVideoGenerationQuality}}">
   <link rel="stylesheet" href="/static/studio.css?v={{.AssetVersion}}">
   <link rel="stylesheet" href="/static/generation-assistant.css?v={{.AssetVersion}}">
-  <header class="studio-heading">
-    <h1>Создать</h1>
-    <a class="button ghost" href="/gallery"><i data-lucide="images" aria-hidden="true"></i>Мои результаты</a>
+  <link rel="stylesheet" href="/static/lora-verification.css?v={{.AssetVersion}}">
+  <header class="studio-heading{{if .CanCreateCharacterDataset}} studio-heading--dataset-nav{{end}}">
+    <h1>{{if .CharacterDatasetPage}}Датасет персонажа{{else}}Создать{{end}}</h1>
+    <nav class="studio-heading-actions" aria-label="Режимы и результаты">
+      {{if .CharacterDatasetPage}}<a class="button ghost" href="/generate"><i data-lucide="arrow-left" aria-hidden="true"></i>Быстрая генерация</a>
+      {{else if .CanCreateCharacterDataset}}<a class="button ghost" href="/character-dataset"><i data-lucide="images" aria-hidden="true"></i>Датасет персонажа</a>{{end}}
+      <a class="button ghost studio-heading-gallery" href="/gallery"><i data-lucide="images" aria-hidden="true"></i>Мои результаты</a>
+    </nav>
   </header>
   {{template "studio_notices" .}}
-  <div class="studio-mobile-tabs ui-segmented" role="tablist" aria-label="Студия генерации">
-    <button type="button" class="ui-segment is-active" id="studio-configure-tab" data-studio-tab="configure" role="tab" aria-selected="true" aria-controls="studio-editor">Настроить</button>
+  <section class="ui-status-banner" id="lora-verification-recovery" hidden><p role="status"></p><button type="button" class="button ghost"><i data-lucide="refresh-cw" aria-hidden="true"></i>Уточнить запуск</button></section>
+  <div class="studio-mobile-tabs ui-segmented ui-segmented--tabs" role="tablist" aria-label="Студия генерации">
+    <button type="button" class="ui-segment is-active" id="studio-configure-tab" data-studio-tab="configure" role="tab" aria-selected="true" aria-controls="generation-form">Настроить</button>
     <button type="button" class="ui-segment" id="studio-result-tab" data-studio-tab="result" role="tab" aria-selected="false" aria-controls="studio-result-pane">Результат</button>
   </div>
   <div class="studio-workspace" data-studio-view="configure">
-    <form class="studio-editor" id="generation-form" novalidate>
+    <form class="studio-editor" id="generation-form" autocomplete="off" novalidate>
       {{template "studio_inputs" .}}
+      <div class="studio-compose">
       <div id="studio-editor">
         {{template "studio_scenarios" .}}
-        {{template "studio_prompt" .}}
-        <div class="studio-assistant-launch"><button type="button" class="button ghost" id="prompt-assistant-open" aria-haspopup="dialog" aria-controls="prompt-assistant"><i data-lucide="sparkles" aria-hidden="true"></i>Улучшить описание</button><span id="prompt-assistant-launch-state" role="status"></span></div>
-        {{template "studio_video_mode" .}}
-        {{template "studio_sources" .}}
-        <p class="studio-held-media" id="studio-held-media" role="status" hidden></p>
+        {{if not .CharacterDatasetPage}}{{template "studio_prompt" .}}{{end}}
         <section class="studio-models" aria-label="Модель и способ обработки">
+          {{if .CharacterDatasetPage}}<p class="studio-section-label dataset-model-label"><i data-lucide="scan-face" aria-hidden="true"></i> Krea2 Identity Edit V2</p><div hidden>{{end}}
           {{template "studio_workflows" .}}
           {{template "studio_model" .}}
+          {{template "studio_aihub_mode" .}}
+          {{template "studio_krea_pro" .}}
+          {{if .CharacterDatasetPage}}</div>{{end}}
+          <div class="ui-status-banner" id="generation-capabilities-feedback" hidden><p id="generation-capabilities-message" role="status"></p><button type="button" class="button ghost" id="generation-capabilities-refresh"><i data-lucide="refresh-cw" aria-hidden="true"></i>Повторить проверку</button><a class="button ghost" id="generation-capabilities-login" href="/login?next={{if .CharacterDatasetPage}}%2Fcharacter-dataset{{else}}%2Fgenerate{{end}}" hidden><i data-lucide="log-in" aria-hidden="true"></i>Войти</a></div>
         </section>
+        {{template "studio_video_mode" .}}
+        {{template "studio_sources" .}}
+        {{if .CharacterDatasetPage}}{{template "studio_batch" .}}{{template "studio_prompt" .}}{{end}}
+        <section class="studio-held-media" id="studio-held-media" hidden>
+          <span id="studio-held-summary" role="status"></span>
+          <div class="studio-held-actions">
+            <button type="button" class="button ghost" id="studio-held-remove"><i data-lucide="paperclip" aria-hidden="true"></i>Убрать неиспользуемые файлы</button>
+            <button type="button" class="button ghost" id="studio-held-reset"><i data-lucide="trash-2" aria-hidden="true"></i>Сбросить все черновики</button>
+          </div>
+        </section>
+        <div class="studio-quick-settings">
+        {{template "studio_image_format" .}}
         {{template "studio_profiles" .}}
         <details class="studio-profile-changes" id="studio-profile-changes" hidden><summary>Изменения профиля</summary><dl></dl></details>
         <div hidden>{{template "studio_quality" .}}</div>
-        {{template "studio_image_size" .}}
-        {{template "studio_video_settings" .}}
-        <div class="studio-option-shortcuts" {{if not .CanUseAdvancedGenerationSettings}}hidden{{end}}>
-          <button type="button" class="button ghost" data-studio-settings-target="lora"><i data-lucide="layers" aria-hidden="true"></i>LoRA<i data-lucide="chevron-right" aria-hidden="true"></i></button>
-          <button type="button" class="button ghost studio-settings-button" id="studio-settings-open" data-studio-settings-target="processing"><i data-lucide="sparkles" aria-hidden="true"></i>Обработка результата<i data-lucide="chevron-right" aria-hidden="true"></i></button>
-          <button type="button" class="button ghost" data-studio-settings-target="sampling"><i data-lucide="sliders-horizontal" aria-hidden="true"></i>Дополнительные параметры<i data-lucide="chevron-right" aria-hidden="true"></i></button>
         </div>
-        {{template "studio_batch" .}}
+        {{template "studio_video_settings" .}}
         {{template "studio_preflight" .}}
+      </div>
+      {{template "studio_dock" .}}
+      {{template "studio_assistant" .}}
+      </div>
+      <button type="button" class="button ghost studio-settings-entry studio-settings-mobile-button" id="studio-settings-mobile-open" aria-controls="studio-settings" aria-expanded="false" aria-haspopup="dialog"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span>Точные настройки</span><i data-lucide="chevron-down" aria-hidden="true"></i></button>
+      <button type="button" class="button ghost studio-settings-entry" id="studio-settings-open" aria-controls="studio-settings" aria-expanded="false"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span>Точные настройки</span><i data-lucide="chevron-down" aria-hidden="true"></i></button>
+      <dialog class="studio-settings ui-dialog" id="studio-settings" aria-labelledby="studio-settings-title">
+        <header class="studio-settings-heading"><h2 id="studio-settings-title"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span class="studio-settings-desktop-title">Точные настройки</span><span class="studio-settings-mobile-title">Настройки</span></h2><button type="button" class="button ghost icon-button" id="studio-settings-close" aria-label="Закрыть настройки"><i data-lucide="x" aria-hidden="true"></i></button></header>
+        {{template "studio_advanced" .}}
+        <footer class="studio-settings-footer"><button type="button" class="button" id="studio-settings-done">Готово</button></footer>
+      </dialog>
+      <div class="studio-secondary">
         <details class="ui-disclosure studio-help">
           <summary><span class="ui-disclosure-label">О выбранном режиме</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
           {{template "studio_mode_guide" .}}
@@ -62,31 +103,26 @@
           {{template "studio_editor_profile" .}}
           {{template "studio_selected_image" .}}
         </details>
-        <details class="ui-disclosure studio-saved">
-          <summary><span class="ui-disclosure-label">Черновик и наборы настроек</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
-          {{template "studio_draft" .}}
-          {{template "studio_recipes" .}}
-        </details>
       </div>
-      {{template "studio_dock" .}}
-      {{template "studio_assistant" .}}
-      <dialog class="studio-settings ui-dialog" id="studio-settings" aria-labelledby="studio-settings-title">
-        <header class="studio-settings-heading"><h2 id="studio-settings-title">Параметры и обработка</h2><button type="button" class="button ghost icon-button" id="studio-settings-close" aria-label="Закрыть параметры"><i data-lucide="x" aria-hidden="true"></i></button></header>
-        {{template "studio_advanced" .}}
-      </dialog>
     </form>
     <aside class="studio-result-pane" id="studio-result-pane" aria-label="Результат генерации">
       <div class="studio-result-surface">
         <div class="studio-result-empty" id="studio-result-empty"><i data-lucide="image" aria-hidden="true"></i><h2>Результат</h2><p>Пока ничего не создано</p></div>
         {{template "studio_result" .}}
+        {{template "studio_history_inspector" .}}
       </div>
-      <details class="ui-disclosure studio-server"><summary><span class="ui-disclosure-label">Очередь и лимиты</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>{{template "studio_queue" .}}{{template "studio_quota" .}}</details>
-      {{template "studio_history" .}}
+      <div class="studio-result-extras">
+        <details class="ui-disclosure studio-server"><summary><span class="ui-disclosure-label">Очередь и лимиты</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>{{template "studio_queue" .}}{{template "studio_quota" .}}</details>
+        {{template "studio_history" .}}
+      </div>
     </aside>
   </div>
   {{template "studio_batch_compare" .}}
+  {{template "studio_lora_verification_dialogs" .}}
   {{template "studio_image_picker" .}}
   {{template "studio_lightbox" .}}
+  {{template "generation_repeat_dialog" .}}
+  {{template "collection_dialog" .}}
 </main>
 </body></html>
 {{end}}

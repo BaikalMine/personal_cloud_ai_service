@@ -1,7 +1,10 @@
 # D01: Gateway Theme Verification
 
-Status: implemented in the actual Gateway; Chromium acceptance passed. WebKit
-stability and rollout remain open. Production has not been updated in this step.
+Status: implemented in the actual Gateway; Chromium acceptance passed. The
+[15 September WebKit follow-up](THEME_WEBKIT_OBSERVATION_2026-09-15.md) distinguishes
+the reproduced body-CSSOM discrepancy from rendered output and verifies the
+corrected observation in all three engines. First-paint/full acceptance and
+rollout remain open. Production has not been updated in this step.
 
 ## Scope
 
@@ -83,7 +86,7 @@ Preview: `http://127.0.0.1:18085/preview/generate`, with fixture data only.
 
 Production build, deployment and smoke remain open; binary rollback alone is
 not sufficient for the earlier migrations in this release cycle.
-WebKit stability, full cross-browser task coverage, real-device keyboard/zoom,
+Broader WebKit stability, full cross-browser task coverage, real-device keyboard/zoom,
 slow-network first-paint recording and
 user usability acceptance remain part of D10. No GPU workload or production
 ComfyUI, Docker Desktop or mining process was started/stopped for this UI step.

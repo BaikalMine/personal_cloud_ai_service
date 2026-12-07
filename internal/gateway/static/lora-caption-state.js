@@ -23,7 +23,7 @@
   };
   const matches = (manifest, item, job) => {
     const source = job?.source;
-    return Boolean(source && item && !item.excluded && item.id === source.image.id &&
+    return Boolean(source && item && !item.excluded && !item.reference_only && item.id === source.image.id &&
       item.asset_id === source.image.asset_id && item.caption === source.image.caption &&
       (item.caption_revision || "") === (source.image.caption_revision || "") &&
       manifest.settings.trigger_word.trim() === source.trigger_word && manifest.settings.concept_type === source.concept_type);

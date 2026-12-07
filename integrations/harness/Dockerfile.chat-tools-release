@@ -1,0 +1,7 @@
+ARG BASE=ai-gateway-harness-admin:archive-delete-test
+FROM ${BASE}
+USER root
+COPY --chown=node:node ui/chat-memory-http.mjs ui/chat-memory-store.mjs ui/chat-memory-tools.mjs ui/chat-memory-sources.mjs ui/chat-memory-client.js ui/client.template.js ui/ru-chat-memory.json ui/mobile.css ui/precise-edits.mjs ui/precise-edit-tool.mjs ui/precise-*.test.mjs ui/chat-memory-sources.test.mjs ui/chat-memory-tools.test.mjs ui/chat-memory-graph-store.test.mjs /opt/harness/node_modules/@ai-gateway/harness-ui/
+RUN node /opt/harness/integration/tools/merge-native-ru-022.cjs /opt/harness/node_modules /opt/harness/node_modules/@ai-gateway/harness-ui \
+    && node /opt/harness/node_modules/@ai-gateway/harness-ui/build.mjs
+USER node

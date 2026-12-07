@@ -1,0 +1,29 @@
+# Context: gateway-src/integrations/harness. Both supported rc4 bases run as node.
+ARG BASE=ai-gateway-harness:krea-native-relay-20261118
+FROM scratch AS inputs
+COPY mnemon-manual/patch.mjs /mnemon-patch.mjs
+COPY ui/chat-memory-runtime.mjs ui/chat-memory-projection.mjs ui/chat-memory-awareness.mjs ui/chat-memory-tools.mjs ui/chat-memory-store.mjs ui/patch-chat-memory-runtime.mjs /ui/
+
+FROM ${BASE}
+USER root
+RUN --network=none --mount=type=bind,from=inputs,source=/,target=/mnt/overlay,ro --mount=type=tmpfs,target=/tmp \
+    set -eu; cd /opt/harness; \
+    ui=/opt/harness/node_modules/@ai-gateway/harness-ui; \
+    test -f "$ui/index.mjs"; \
+    for file in /mnt/overlay/ui/*.mjs; do \
+      node --check "$file"; install -o node -g node -m 0644 "$file" "$ui/"; \
+    done; \
+    mirror=/opt/harness/integration/ui; \
+    if [ -d "$mirror" ] && [ "$(realpath "$mirror")" != "$(realpath "$ui")" ]; then \
+      install -o node -g node -m 0644 /mnt/overlay/ui/chat-memory-*.mjs "$mirror/"; \
+    fi; \
+    node /mnt/overlay/mnemon-patch.mjs; \
+    install -m 0644 /tmp/mnemon-manual.js /opt/mnemon-plugins/node_modules/dsh-mnemon/lib/index.js; \
+    sdk=/opt/harness/node_modules/@deepseek-ai; \
+    if [ ! -f "$sdk/dsh-compaction-basic/lib/index.js" ]; then \
+      sdk="$(node -p "require('node:path').resolve(require.resolve('@deepseek-ai/dsh-compaction-basic'), '../../..')")"; \
+    fi; \
+    test -f "$sdk/dsh-compaction-basic/lib/index.js"; \
+    test -f "$sdk/dsh-session/lib/index.js"; \
+    node "$ui/patch-chat-memory-runtime.mjs" "$sdk"
+USER node

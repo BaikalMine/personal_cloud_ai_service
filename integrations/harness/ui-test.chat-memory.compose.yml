@@ -1,0 +1,3 @@
+services:
+  ui-runner:
+    entrypoint: ['node', '/fixture/chat-memory-check.cjs']

@@ -11,6 +11,8 @@ var errMinorSexualContent = errors.New("нельзя создавать секс
 
 var minorAgePattern = regexp.MustCompile(`(?:^|\s)(?:[0-9]|1[0-7])\s*(?:yo|y o|year old|years old|лет|год|года)(?:\s|$)`)
 
+var adultQualifiedTeenPattern = regexp.MustCompile(`(?i)(^|[ \t([{,])((?:18|19)[ \t-]+years?[ \t-]+old)[ \t-]+(?:teen|teens|teenage|teenager|teenagers)([ \t,.)\]}]|$)`)
+
 var minorPromptTerms = []string{
 	"minor", "minors", "underage", "under age", "child", "children", "kid", "kids", "teen", "teenage",
 	"preteen", "pre teen", "schoolgirl", "school boy", "schoolboy", "loli", "lolita", "shota",
@@ -36,8 +38,12 @@ func validateGenerationPrompt(values ...string) error {
 		if normalized == "" {
 			continue
 		}
-		if containsSafetyTerm(normalized, sexualPromptTerms) &&
-			(containsSafetyTerm(normalized, minorPromptTerms) || minorAgePattern.MatchString(normalized)) {
+		if !containsSafetyTerm(normalized, sexualPromptTerms) {
+			continue
+		}
+		// Only disregard the ambiguous word when the same phrase states an adult age.
+		ageContext := normalizeSafetyPrompt(adultQualifiedTeenPattern.ReplaceAllString(value, `${1}${2} adult${3}`))
+		if minorAgePattern.MatchString(normalized) || containsSafetyTerm(ageContext, minorPromptTerms) {
 			return errMinorSexualContent
 		}
 	}

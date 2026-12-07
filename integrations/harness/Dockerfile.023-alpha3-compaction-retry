@@ -1,0 +1,8 @@
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+USER root
+RUN --mount=type=bind,source=ui/patch-compaction-retry.mjs,target=/qa/patch-compaction-retry.mjs,ro \
+    node --input-type=module -e 'import { readFileSync, writeFileSync } from "node:fs"; import { patchCompactionRetry } from "/qa/patch-compaction-retry.mjs"; const pkg = "/opt/harness/node_modules/@deepseek-ai/dsh-compaction-basic"; if (JSON.parse(readFileSync(pkg + "/package.json")).version !== "0.2.3-alpha.3") throw Error("Unexpected Harness compaction package version"); const p = pkg + "/lib/index.js"; writeFileSync(p, patchCompactionRetry(readFileSync(p, "utf8")));' \
+    && node --check /opt/harness/node_modules/@deepseek-ai/dsh-compaction-basic/lib/index.js
+ARG RUN_USER=1000:1000
+USER ${RUN_USER}

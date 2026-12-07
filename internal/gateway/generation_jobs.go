@@ -18,6 +18,24 @@ import (
 
 var errGenerationCancellationNotSent = errors.New("generation cancellation was not sent")
 
+type generationElapsed struct {
+	Milliseconds int64 `json:"milliseconds"`
+	Running      bool  `json:"running"`
+}
+
+func generationJobElapsed(job domain.GenerationJob, now time.Time) *generationElapsed {
+	if job.StartedAt == nil || job.StartedAt.IsZero() {
+		return nil
+	}
+	if job.FinishedAt != nil && !job.FinishedAt.IsZero() {
+		return &generationElapsed{Milliseconds: max(0, job.FinishedAt.Sub(*job.StartedAt).Milliseconds())}
+	}
+	if job.State.Terminal() {
+		return nil
+	}
+	return &generationElapsed{Milliseconds: max(0, now.Sub(*job.StartedAt).Milliseconds()), Running: true}
+}
+
 func generationJobClientState(job domain.GenerationJob) string {
 	if job.CancellationRequestedAt != nil && !job.State.Terminal() {
 		return "cancelling"
@@ -40,7 +58,10 @@ func generationStatusForJob(job domain.GenerationJob, status generationStatus) g
 	status.RequestID = job.RequestID
 	status.CorrelationID = job.CorrelationID
 	status.JobState = string(job.State)
+	status.WorkflowID = job.WorkflowID
 	status.State = generationJobClientState(job)
+	status.Elapsed = generationJobElapsed(job, time.Now())
+	status.ErrorCode = job.ErrorCode
 	if job.CancellationRequestedAt != nil || job.State.Terminal() || status.Message == "" {
 		status.Message = job.StatusMessage
 	}
@@ -53,7 +74,7 @@ func generationStatusForJob(job domain.GenerationJob, status generationStatus) g
 func (a *App) generationJobResponse(ctx context.Context, job domain.GenerationJob) map[string]any {
 	response := map[string]any{
 		"job_id": job.PublicID, "request_id": job.RequestID, "correlation_id": job.CorrelationID, "job_state": job.State,
-		"state": generationJobClientState(job), "message": job.StatusMessage,
+		"state": generationJobClientState(job), "message": job.StatusMessage, "workflow_id": job.WorkflowID,
 	}
 	if job.PromptID == "" && !job.State.Terminal() {
 		response["dispatch_waiting"] = job.DispatchQueuedAt != nil && job.SubmissionStartedAt == nil
@@ -72,6 +93,15 @@ func (a *App) generationJobResponse(ctx context.Context, job domain.GenerationJo
 	if job.ErrorCode != "" {
 		response["error_code"] = job.ErrorCode
 	}
+	if progress := a.generationMiniMaxLongProgress(ctx, job); progress != nil {
+		response["long_video_progress"] = progress
+	}
+	if progress := a.generationStageProgress(ctx, job); progress != nil {
+		response["stage_progress"] = progress
+	}
+	if elapsed := generationJobElapsed(job, time.Now()); elapsed != nil {
+		response["elapsed"] = elapsed
+	}
 	return response
 }
 
@@ -80,6 +110,28 @@ func writeGenerationJobError(w http.ResponseWriter, status int, job domain.Gener
 		"error": message, "job_id": job.PublicID, "request_id": job.RequestID,
 		"job_state": job.State, "state": generationJobClientState(job),
 	})
+}
+
+func (a *App) reconcileGenerationClientJob(ctx context.Context, job domain.GenerationJob, userID int64) domain.GenerationJob {
+	ctx = generationJobTraceContext(ctx, job)
+	if job.PromptID == "" && !job.State.Terminal() && (job.DispatchQueuedAt == nil || job.SubmissionStartedAt != nil) {
+		if recovered, found, err := a.recoverGenerationJobPrompt(ctx, job); err != nil {
+			logGateway(ctx, slog.LevelError, "generation_job_recovery_failed", "Failed to recover generation job prompt", "job_public_id", job.PublicID, "error", err)
+		} else if found {
+			job = recovered
+			ctx = generationJobTraceContext(ctx, job)
+		}
+	}
+	if job.PromptID != "" && !job.State.Terminal() {
+		if status, err := a.fetchGenerationStatus(ctx, job.PromptID, userID); err == nil {
+			if updated, err := a.reconcileGenerationJobStatus(ctx, job, status); err == nil {
+				job = updated
+			} else {
+				logGateway(ctx, slog.LevelError, "generation_job_reconcile_failed", "Failed to reconcile recovered generation job", "job_public_id", job.PublicID, "error", err)
+			}
+		}
+	}
+	return job
 }
 
 func generationJobInputCount(input generationForm) int {
@@ -93,6 +145,18 @@ func generationJobInputCount(input generationForm) int {
 	return count
 }
 
+const generationInputUnavailableMessage = "Исходный файл недоступен или срок его хранения истёк. Загрузите его заново."
+
+func generationJobInputNames(input generationForm) []string {
+	names := input.images()
+	for _, value := range []string{input.InputAudio, input.InputVideo} {
+		if value = strings.TrimSpace(value); value != "" {
+			names = append(names, value)
+		}
+	}
+	return names
+}
+
 func generationJobDependencies(input generationForm, user *User) []string {
 	dependencies := []string{"comfyui"}
 	if user != nil && user.PauseMiningForQuickGeneration {
@@ -101,11 +165,19 @@ func generationJobDependencies(input generationForm, user *User) []string {
 	if input.AssistantRequested {
 		dependencies = append(dependencies, "prompt-assistant")
 	}
-	if input.VideoRIFEEnabled {
+	if input.usesMiniMaxRTXInterpolation() {
+		dependencies = append(dependencies, "rtx-frame-generation")
+	} else if input.VideoRIFEEnabled {
 		dependencies = append(dependencies, "rife")
 	}
 	if input.VideoRTXEnabled {
 		dependencies = append(dependencies, "rtx-video-super-resolution")
+	}
+	if input.isAIHub() && input.AIHubDLSSEnabled {
+		dependencies = append(dependencies, "dlss5")
+	}
+	if input.isAIHub() && input.AIHubFGEnabled {
+		dependencies = append(dependencies, "dlss-frame-generation")
 	}
 	if input.VideoColorMatch {
 		dependencies = append(dependencies, "color-match")
@@ -124,7 +196,11 @@ func generationJobValues(form url.Values, resolvedSeed int64) map[string]string 
 			continue
 		}
 		value := strings.TrimSpace(raw[0])
-		if len(value) > 16000 {
+		limit := 16000
+		if name == "krea_pro_settings" {
+			limit = 32768
+		}
+		if len(value) > limit {
 			continue
 		}
 		values[name] = value
@@ -165,7 +241,7 @@ func (a *App) generationJobPayloadCipher(input generationForm, values url.Values
 	if a.contentCipher == nil {
 		return nil, errors.New("content cipher is not configured")
 	}
-	payload, err := json.Marshal(generationSavedPayload{Version: 1, Values: generationJobValues(values, input.Seed)})
+	payload, err := json.Marshal(generationSavedPayload{Version: 1, Values: generationJobPayloadValues(input, values)})
 	if err != nil {
 		return nil, err
 	}
@@ -173,6 +249,14 @@ func (a *App) generationJobPayloadCipher(input generationForm, values url.Values
 		return nil, errors.New("параметры задания слишком большие")
 	}
 	return a.contentCipher.Encrypt(string(payload))
+}
+
+func generationJobPayloadValues(input generationForm, values url.Values) map[string]string {
+	saved := generationJobValues(values, input.Seed)
+	if input.KreaDatasetIdentity && usesCharacterDatasetWorkflow(input.TemplateID, input.PresetID) {
+		saved[characterDatasetJobField] = "true"
+	}
+	return saved
 }
 
 func generationJobFormValues(values map[string]string) url.Values {
@@ -193,8 +277,20 @@ func generationJobDefinition(job domain.GenerationJob) (workflowDefinition, stri
 		definitionID, family = "image-to-image-krea2", modelFamilyKrea2
 	case "photoflow-flux2-edit":
 		definitionID, family = "image-to-image-flux2", modelFamilyFlux2
+	case "qwen-image21":
+		definitionID, family = "text-to-image-qwen21", modelFamilyQwen21
+	case mossPresetID:
+		definitionID, family = "text-to-image-moss", modelFamilyMoss
+	case miniMaxImagePresetID:
+		definitionID, family = miniMaxImageDefinitionID, modelFamilyMiniMaxImage
+	case miniMaxImageEditPresetID:
+		definitionID, family = miniMaxImageEditDefinitionID, modelFamilyMiniMaxImage
+	case "qwen-image21-edit":
+		definitionID, family = "image-to-image-qwen21", modelFamilyQwen21
 	case "minimax-h3-video":
 		definitionID, family = "minimax-h3-video", modelFamilyMiniMaxH3
+	case aiHubWorkflowID, aiHubMotionWorkflowID:
+		definitionID, family = job.WorkflowID, modelFamilyMiniMaxH3
 	}
 	definitions, err := loadWorkflowDefinitions()
 	if err != nil {
@@ -211,6 +307,9 @@ func (a *App) ensureGenerationJobProjections(ctx context.Context, job domain.Gen
 	if job.UserID == nil || job.PromptID == "" || len(job.PayloadCipher) == 0 {
 		return nil
 	}
+	if isPostprocessJob(job) {
+		return a.ensurePostprocessJobProjections(ctx, job)
+	}
 	payload, err := a.decodeGenerationSavedPayload(job.PayloadCipher)
 	if err != nil {
 		return err
@@ -219,24 +318,10 @@ func (a *App) ensureGenerationJobProjections(ctx context.Context, job domain.Gen
 		return fmt.Errorf("project generation media references: %w", err)
 	}
 	form := generationJobFormValues(payload.Values)
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "/generate/run", strings.NewReader(form.Encode()))
+	definition, input, err := a.generationProjectionParameters(ctx, job, form)
 	if err != nil {
 		return err
 	}
-	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	input, err := parseGenerationForm(request)
-	if err != nil {
-		return err
-	}
-	definition, family, err := generationJobDefinition(job)
-	if err != nil {
-		return err
-	}
-	input.TemplateID = job.TemplateID
-	input.PresetID = job.WorkflowID
-	input.ModelName = job.ModelName
-	input.ModelFamily = family
-	input.Seed = job.Seed
 	a.recordGenerationEvent(ctx, job.ID, *job.UserID, job.PromptID, definition, input)
 	a.rememberGenerationVariant(ctx, job.ID, *job.UserID, job.PromptID, input, form)
 	if err := a.store.LinkGenerationJobContentEvent(ctx, job.ID, *job.UserID, job.PromptID); err != nil {
@@ -524,6 +609,13 @@ func (a *App) releaseGenerationJobResources(ctx context.Context, job domain.Gene
 	if err != nil || !fenced {
 		return job, false, err
 	}
+	code := "executor_terminal"
+	if job.PromptID == "" {
+		code = "dispatch_fenced"
+	}
+	if err := a.gpuCoordinator.release(ctx, domain.GPUWorkGeneration, job.PublicID, code); err != nil {
+		return job, false, err
+	}
 	if _, err := a.store.ReleaseQuickGenerationForJob(ctx, job.ID); err != nil {
 		return job, false, err
 	}
@@ -625,6 +717,9 @@ func (a *App) reconcileGenerationJobStatus(ctx context.Context, job domain.Gener
 		return a.failGenerationJob(ctx, job, "generation_owner_deleted", "Владелец задания удалён", errors.New("generation owner was deleted")), nil
 	}
 	userID := *job.UserID
+	if !status.Known || ((job.State == domain.GenerationJobPostprocessing || job.State == domain.GenerationJobArchiving) && (status.State == "queued" || status.State == "running")) {
+		return job, nil
+	}
 	switch status.State {
 	case "queued":
 		updated, err := a.advanceGenerationJob(ctx, job, domain.GenerationJobQueued, status.Message)
@@ -639,7 +734,11 @@ func (a *App) reconcileGenerationJobStatus(ctx context.Context, job domain.Gener
 		}
 		return updated, err
 	case "error":
-		return a.failGenerationJob(ctx, job, "comfy_execution_failed", status.Message, errors.New(status.Message)), nil
+		code := status.ErrorCode
+		if code == "" {
+			code = "comfy_execution_failed"
+		}
+		return a.failGenerationJob(ctx, job, code, status.Message, errors.New(status.Message)), nil
 	case "completed":
 		// Reconciliation is deliberately resumable. A previous pass may have
 		// persisted the archiving state before a media fetch or resource release

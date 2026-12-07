@@ -22,7 +22,7 @@ var workflowFS embed.FS
 
 const (
 	maxGenerationLoraSlots        = 10
-	maxGenerationReferenceSlots   = 4
+	maxGenerationReferenceSlots   = 10
 	krea2EditMaxBaseMegapixels    = 4.7
 	krea2EditMaxLongestSidePixels = 4096
 )
@@ -58,196 +58,293 @@ type workflowView struct {
 }
 
 type generationForm struct {
-	TemplateID             string
-	PresetID               string
-	ModelID                string
-	ModelName              string
-	ModelFamily            string
-	TextEncoder            string
-	VAE                    string
-	AudioVAE               string
-	ReferenceModel         string
-	Lora                   string
-	LoraStrength           float64
-	IdentityLora           string
-	LoraNames              [maxGenerationLoraSlots]string
-	LoraModel              [maxGenerationLoraSlots]float64
-	LoraClip               [maxGenerationLoraSlots]float64
-	LorasConfigured        bool
-	AspectRatio            string
-	OutputMegapixels       float64
-	DimensionMultiple      int
-	MaxLongestSide         int
-	BaseMegapixels         float64
-	UpscaleSteps           int
-	UpscaleDenoise         float64
-	UpscaleAutoDenoise     bool
-	UpscaleSampler         string
-	KreaSageEnabled        bool
-	KreaSageMode           string
-	KreaSageAllowCompile   bool
-	KreaFP16Accumulation   bool
-	DetailEnabled          bool
-	DetailSteps            int
-	DetailDenoise          float64
-	DetailCFG              float64
-	DetailSampler          string
-	DetailScheduler        string
-	ColorTransfer          bool
-	ColorMethod            string
-	ColorMode              string
-	ColorStrength          float64
-	ImageFilterEnabled     bool
-	ImageFilterBrightness  float64
-	ImageFilterContrast    float64
-	ImageFilterSaturation  float64
-	ImageFilterSharpness   float64
-	ImageFilterBlur        int
-	ImageFilterGaussian    float64
-	ImageFilterEdge        float64
-	ImageFilterDetail      bool
-	ImageLevelBlack        float64
-	ImageLevelMid          float64
-	ImageLevelWhite        float64
-	SourceMegapixels       float64
-	PreserveOriginalSize   bool
-	FluxGuidance           float64
-	FluxDetailerSteps      int
-	FluxActiveScale        float64
-	FluxTokenWhiten        float64
-	FluxNormEqualize       float64
-	FluxUpscaleMode        string
-	EditUseCustomSize      bool
-	EditAspectPreset       string
-	EditSwapDimensions     bool
-	EditResizeMethod       string
-	EditProportion         string
-	EditCropLocation       string
-	EditPadColor           string
-	ReferenceBoost         float64
-	GroundingPixels        int
-	UpscaleFactor          float64
-	UpscaleCFG             float64
-	UpscaleScheduler       string
-	PostDenoiseBlur        float64
-	PostDenoiseEdge        float64
-	PostDenoiseRadius      float64
-	PostDenoiseStrength    float64
-	SkinPreset             string
-	SkinStrength           float64
-	SkinCoolness           float64
-	SkinBrightness         float64
-	SkinRosy               float64
-	SkinEvenness           float64
-	SkinShadowLift         float64
-	SkinSmooth             float64
-	SkinTexturePreserve    float64
-	SkinSaturation         float64
-	SkinHighlightProtect   float64
-	SkinMaskSensitivity    float64
-	SkinMaskFeather        float64
-	AdjustHue              float64
-	AdjustSaturation       float64
-	AdjustBrightness       float64
-	AdjustContrast         float64
-	AdjustSharpness        float64
-	LUTName                string
-	LUTStrength            float64
-	LUTEnabled             bool
-	InputImage             string
-	ReferenceImages        [3]string
-	ReferenceMetadata      [maxGenerationReferenceSlots]generationReferenceMetadata
-	InputAudio             string
-	InputVideo             string
-	Positive               string
-	Negative               string
-	Width                  int
-	Height                 int
-	Steps                  int
-	CFG                    float64
-	Denoise                float64
-	Sampler                string
-	Scheduler              string
-	Seed                   int64
-	VideoMode              string
-	VideoResolution        string
-	VideoAspect            string
-	VideoUseSourceAspect   bool
-	VideoSwapDimensions    bool
-	VideoResizeMethod      string
-	VideoProportion        string
-	VideoCropLocation      string
-	VideoPadColor          string
-	VideoQuality           int
-	VideoDurationSeconds   int
-	VideoReferenceSize     string
-	VideoReferenceStart    float64
-	VideoReferenceDuration int
-	VideoReferenceAudio    bool
-	VideoFilename          string
-	VideoSteps             int
-	VideoTurbo             bool
-	VideoIntegratedTurbo   bool
-	VideoReferenceOnly     bool
-	VideoSampler           string
-	VideoScheduler         string
-	VideoShiftVideo        int
-	VideoShiftAudio        int
-	VideoSageAttention     bool
-	VideoLowVRAMAttention  bool
-	VideoLowVRAMHeadChunks int
-	VideoChunkFeedForward  bool
-	VideoChunkFFChunks     int
-	VideoChunkFFThreshold  int
-	VideoClearVRAM         bool
-	VideoMemoryOptimize    bool
-	VideoMemoryMLP         string
-	VideoMemoryChunkRows   int
-	VideoMemoryPrecision   string
-	VideoMemoryQKV         string
-	VideoMemoryAttention   string
-	VideoAIMDOEnabled      bool
-	VideoAIMDOResidency    string
-	VideoSparseAttention   bool
-	VideoSparseBudget      float64
-	VideoSparseSchedule    string
-	VideoSparseEarlyStep   int
-	VideoSparseEarlyKV     float64
-	VideoSparseLateStep    int
-	VideoSparseLateKV      float64
-	VideoSparseBackend     string
-	VideoRIFEEnabled       bool
-	VideoRIFECheckpoint    string
-	VideoRIFEMultiplier    int
-	VideoRIFEFastMode      bool
-	VideoRIFEEnsemble      bool
-	VideoRIFEDtype         string
-	VideoRIFECompile       bool
-	VideoRIFEBatchSize     int
-	VideoRTXEnabled        bool
-	VideoRTXScale          float64
-	VideoRTXQuality        string
-	VideoColorMatch        bool
-	VideoColorMethod       string
-	VideoColorStrength     float64
-	VideoSharpenEnabled    bool
-	VideoSharpenMethod     string
-	VideoSharpenStrength   float64
-	VideoSharpenRadius     float64
-	VideoSharpenThreshold  float64
-	VideoSharpenIterations int
-	VideoAudioStart        float64
-	VideoOutputCRF         int
-	AssistantRequested     bool
-	AssistantApplied       bool
-	AssistantAction        string
-	AssistantTemplate      string
-	AssistantThink         bool
-	AssistantOriginal      string
-	AssistantSuggestion    string
+	MossSeedVR2           bool
+	MossUpscaleResolution int
+	AIHubMatchDuration    bool
+	AIHubMotionGuide      bool
+	AIHubPoseModel        string
+	AIHubPoseDetector     string
+	AIHubPosePatch        string
+	AIHubMotionControl    string
+	AIHubMotionRTMW       string
+	AIHubMotionDepthModel string
+	AIHubMotionCanvas     string
+	AIHubMotionAnchor     bool
+	AIHubMotionSplit      bool
+	AIHubMotionTurbo      bool
+	// Derived from an owned video on the server, never parsed from form fields.
+	AIHubOutputFrames        int
+	AIHubPoseLoadWidth       int
+	AIHubPoseLoadHeight      int
+	AIHubMode                string
+	AIHubTask                string
+	AIHubAudioReference      bool
+	AIHubAudioSource         string
+	AIHubAudioPrompt         string
+	AIHubAudioNegative       string
+	AIHubAudioEnhance        bool
+	AIHubT8                  bool
+	AIHubVoiceConversion     bool
+	AIHubMask                string
+	AIHubMaskPrompt          string
+	AIHubReferenceDetail     string
+	AIHubRemoveBackground    bool
+	AIHubHalfResolution      bool
+	AIHubDLSSEnabled         bool
+	AIHubDLSSStrength        float64
+	AIHubFGEnabled           bool
+	AIHubFGMultiplier        int
+	AIHubSteps               int
+	AIHubPhotoFrames         int
+	AIHubPhotoStride         int
+	AIHubPhotoSkip           int
+	AIHubLatentScale         float64
+	AIHubExtraImages         [5]string
+	AIHubLTXModel            string
+	AIHubGemma               string
+	AIHubAudioVAE            string
+	AIHubMaskModel           string
+	AIHubLatentModel         string
+	AIHubCarouselPipeline    string
+	AIHubCarouselSource      string
+	AIHubPhotoCount          int
+	AIHubPhotoRandomness     float64
+	AIHubFluxModel           string
+	AIHubFluxEncoder         string
+	AIHubFluxVAE             string
+	AIHubFluxEncoderGGUF     bool
+	AIHubCarouselRefiner     string
+	AIHubQwenModel           string
+	AIHubQwenEncoder         string
+	AIHubQwenVAE             string
+	TemplateID               string
+	PresetID                 string
+	ModelID                  string
+	ModelName                string
+	ModelFamily              string
+	TextEncoder              string
+	VAE                      string
+	AudioVAE                 string
+	ReferenceModel           string
+	Lora                     string
+	LoraStrength             float64
+	IdentityLora             string
+	KreaDatasetIdentity      bool
+	LoraNames                [maxGenerationLoraSlots]string
+	LoraModel                [maxGenerationLoraSlots]float64
+	LoraClip                 [maxGenerationLoraSlots]float64
+	LorasConfigured          bool
+	AspectRatio              string
+	OutputMegapixels         float64
+	DimensionMultiple        int
+	MaxLongestSide           int
+	BaseMegapixels           float64
+	UpscaleSteps             int
+	UpscaleDenoise           float64
+	UpscaleAutoDenoise       bool
+	KreaStage2Space          string
+	KreaRefineSeed           string
+	KreaRealixFace           bool
+	KreaRealixLUT            bool
+	KreaRealixTrigger        string
+	UpscaleSampler           string
+	KreaSageEnabled          bool
+	KreaSageMode             string
+	KreaSageAllowCompile     bool
+	KreaFP16Accumulation     bool
+	KreaUltraStepSwap        int
+	KreaUltraLowCFG          float64
+	KreaUltraDetailAmount    float64
+	KreaUltraSpeedBoost      bool
+	KreaUltraGrowStep        int
+	KreaProMode              string
+	KreaProUpscale           int
+	KreaProUpscaler          string
+	KreaProRelayScale        int
+	KreaProSettings          string
+	KreaProMatchSource       bool
+	DetailEnabled            bool
+	DetailSteps              int
+	DetailDenoise            float64
+	DetailCFG                float64
+	DetailSampler            string
+	DetailScheduler          string
+	ColorTransfer            bool
+	ColorMethod              string
+	ColorMode                string
+	ColorStrength            float64
+	ImageFilterEnabled       bool
+	ImageFilterBrightness    float64
+	ImageFilterContrast      float64
+	ImageFilterSaturation    float64
+	ImageFilterSharpness     float64
+	ImageFilterBlur          int
+	ImageFilterGaussian      float64
+	ImageFilterEdge          float64
+	ImageFilterDetail        bool
+	ImageLevelBlack          float64
+	ImageLevelMid            float64
+	ImageLevelWhite          float64
+	SourceMegapixels         float64
+	PreserveOriginalSize     bool
+	QwenResolution           int
+	FluxGuidance             float64
+	FluxDetailerSteps        int
+	FluxActiveScale          float64
+	FluxTokenWhiten          float64
+	FluxNormEqualize         float64
+	FluxUpscaleMode          string
+	EditUseCustomSize        bool
+	EditAspectPreset         string
+	EditSwapDimensions       bool
+	EditResizeMethod         string
+	EditProportion           string
+	EditCropLocation         string
+	EditPadColor             string
+	ReferenceBoost           float64
+	GroundingPixels          int
+	UpscaleFactor            float64
+	UpscaleCFG               float64
+	UpscaleScheduler         string
+	PostDenoiseBlur          float64
+	PostDenoiseEdge          float64
+	PostDenoiseRadius        float64
+	PostDenoiseStrength      float64
+	SkinPreset               string
+	SkinStrength             float64
+	SkinCoolness             float64
+	SkinBrightness           float64
+	SkinRosy                 float64
+	SkinEvenness             float64
+	SkinShadowLift           float64
+	SkinSmooth               float64
+	SkinTexturePreserve      float64
+	SkinSaturation           float64
+	SkinHighlightProtect     float64
+	SkinMaskSensitivity      float64
+	SkinMaskFeather          float64
+	AdjustHue                float64
+	AdjustSaturation         float64
+	AdjustBrightness         float64
+	AdjustContrast           float64
+	AdjustSharpness          float64
+	LUTName                  string
+	LUTStrength              float64
+	LUTEnabled               bool
+	InputImage               string
+	ReferenceImages          [3]string
+	QwenExtraImages          [6]string
+	ReferenceMetadata        [maxGenerationReferenceSlots]generationReferenceMetadata
+	InputAudio               string
+	InputVideo               string
+	Positive                 string
+	Negative                 string
+	Width                    int
+	Height                   int
+	Steps                    int
+	CFG                      float64
+	Denoise                  float64
+	Sampler                  string
+	Scheduler                string
+	Seed                     int64
+	VideoMode                string
+	VideoResolution          string
+	VideoAspect              string
+	VideoUseSourceAspect     bool
+	VideoAspectSource        string
+	videoReferenceDisplay    [2]int
+	VideoSwapDimensions      bool
+	VideoResizeMethod        string
+	VideoProportion          string
+	VideoCropLocation        string
+	VideoPadColor            string
+	VideoQuality             int
+	VideoDurationSeconds     int
+	VideoLongEnabled         bool
+	VideoLongParts           int
+	VideoLongContext         int
+	VideoLongTransition      string
+	VideoPhotoMotion         bool
+	VideoPhotoMotionParts    bool
+	VideoBFSMode             string
+	VideoBFSTurbo            bool
+	VideoBFSCanvas           string
+	VideoReferenceSize       string
+	VideoReferenceStart      float64
+	VideoReferenceDuration   int
+	VideoReferenceAudio      bool
+	VideoFilename            string
+	VideoSteps               int
+	VideoTurbo               bool
+	VideoIntegratedTurbo     bool
+	VideoReferenceOnly       bool
+	VideoSampler             string
+	VideoScheduler           string
+	VideoShiftVideo          int
+	VideoShiftAudio          int
+	VideoSageAttention       bool
+	VideoLowVRAMAttention    bool
+	VideoLowVRAMHeadChunks   int
+	VideoChunkFeedForward    bool
+	VideoChunkFFChunks       int
+	VideoChunkFFThreshold    int
+	VideoClearVRAM           bool
+	VideoMemoryOptimize      bool
+	VideoMemoryMLP           string
+	VideoMemoryChunkRows     int
+	VideoMemoryPrecision     string
+	VideoMemoryQKV           string
+	VideoMemoryAttention     string
+	VideoAIMDOEnabled        bool
+	VideoAIMDOResidency      string
+	VideoSparseAttention     bool
+	VideoSparseBudget        float64
+	VideoSparseSchedule      string
+	VideoSparseEarlyStep     int
+	VideoSparseEarlyKV       float64
+	VideoSparseLateStep      int
+	VideoSparseLateKV        float64
+	VideoSparseBackend       string
+	VideoRIFEEnabled         bool
+	VideoInterpolationEngine string
+	VideoRIFECheckpoint      string
+	VideoRIFEMultiplier      int
+	VideoRIFEFastMode        bool
+	VideoRIFEEnsemble        bool
+	VideoRIFEDtype           string
+	VideoRIFECompile         bool
+	VideoRIFEBatchSize       int
+	VideoRTXEnabled          bool
+	VideoRTXScale            float64
+	VideoRTXQuality          string
+	VideoColorMatch          bool
+	VideoColorMethod         string
+	VideoColorStrength       float64
+	VideoSharpenEnabled      bool
+	VideoSharpenMethod       string
+	VideoSharpenStrength     float64
+	VideoSharpenRadius       float64
+	VideoSharpenThreshold    float64
+	VideoSharpenIterations   int
+	VideoAudioStart          float64
+	VideoOutputCRF           int
+	AssistantRequested       bool
+	AssistantApplied         bool
+	AssistantAction          string
+	AssistantTemplate        string
+	AssistantThink           bool
+	AssistantOriginal        string
+	AssistantSuggestion      string
+
+	VideoMatchReferenceDuration bool
+	// Measured from an owned reference on the server, not supplied by the client.
+	VideoReferenceOutputFrames int
 }
 
 func (input generationForm) imageCount() int {
+	if input.isAIHub() {
+		return len(aiHubImages(input))
+	}
 	count := 0
 	if strings.TrimSpace(input.InputImage) != "" {
 		count++
@@ -257,10 +354,20 @@ func (input generationForm) imageCount() int {
 			count++
 		}
 	}
+	if input.PresetID == "qwen-image21-edit" {
+		for _, image := range input.QwenExtraImages {
+			if strings.TrimSpace(image) != "" {
+				count++
+			}
+		}
+	}
 	return count
 }
 
 func (input generationForm) images() []string {
+	if input.isAIHub() {
+		return aiHubImages(input)
+	}
 	images := make([]string, 0, 4)
 	if image := strings.TrimSpace(input.InputImage); image != "" {
 		images = append(images, image)
@@ -268,6 +375,13 @@ func (input generationForm) images() []string {
 	for _, image := range input.ReferenceImages {
 		if image = strings.TrimSpace(image); image != "" {
 			images = append(images, image)
+		}
+	}
+	if input.PresetID == "qwen-image21-edit" {
+		for _, image := range input.QwenExtraImages {
+			if image = strings.TrimSpace(image); image != "" {
+				images = append(images, image)
+			}
 		}
 	}
 	return images
@@ -337,6 +451,11 @@ func firstGenerationFormValue(values map[string][]string, name string) string {
 
 func (input generationForm) references() []generationReferenceMetadata {
 	paths := [maxGenerationReferenceSlots]string{input.InputImage, input.ReferenceImages[0], input.ReferenceImages[1], input.ReferenceImages[2]}
+	if input.isAIHub() {
+		copy(paths[4:], input.AIHubExtraImages[:])
+	} else if input.PresetID == "qwen-image21-edit" {
+		copy(paths[4:], input.QwenExtraImages[:])
+	}
 	references := make([]generationReferenceMetadata, 0, input.imageCount())
 	for index, path := range paths {
 		if strings.TrimSpace(path) == "" {
@@ -374,6 +493,14 @@ func loadWorkflowDefinitions() ([]workflowDefinition, error) {
 			return nil, fmt.Errorf("workflow %s is incomplete", path)
 		}
 		definitions = append(definitions, definition)
+		if definition.ID == "text-to-image-krea2" {
+			// Rendering clones these nodes per request; keep the baseline template shared.
+			realix := definition
+			manifest := kreaRealixWorkflowManifest()
+			realix.ID, realix.Name, realix.Description = manifest.DefinitionID, manifest.Name, manifest.Description
+			realix.AllowsImages, realix.MaxInputImages = true, 1
+			definitions = append(definitions, realix)
+		}
 	}
 	for _, manifest := range manifests {
 		if _, ok := findWorkflow(definitions, manifest.DefinitionID); !ok {
@@ -393,11 +520,41 @@ func findWorkflow(definitions []workflowDefinition, id string) (workflowDefiniti
 }
 
 func (definition workflowDefinition) buildPrompt(input generationForm) (map[string]any, error) {
+	if definition.Builder == "aihub_minimax" {
+		if err := normalizeAIHub(&input); err != nil {
+			return nil, err
+		}
+		return buildAIHubPrompt(input)
+	}
 	if err := definition.normalizeAndValidate(&input); err != nil {
 		return nil, err
 	}
 	if definition.Builder == "minimax_h3" {
+		if input.usesMiniMaxBFS() {
+			return buildMiniMaxBFSPrompt(input)
+		}
+		if input.VideoLongEnabled {
+			return buildMiniMaxH3LongPrompt(input)
+		}
+		if input.VideoPhotoMotion {
+			return buildMiniMaxPhotoMotionPrompt(input)
+		}
 		return buildMiniMaxH3Prompt(input)
+	}
+	if definition.Builder == "qwen21_edit" {
+		return buildQwen21EditPrompt(input), nil
+	}
+	if definition.Builder == "moss" {
+		return buildMossPrompt(input), nil
+	}
+	if definition.Builder == modelFamilyMiniMaxImage {
+		return buildMiniMaxImagePrompt(input), nil
+	}
+	if definition.Builder == "krea2_ultra" {
+		return buildKreaUltraPrompt(input), nil
+	}
+	if definition.Builder == "krea2_pro" {
+		return buildKreaProPrompt(input)
 	}
 	cloned, err := cloneWorkflowNodes(definition.Nodes)
 	if err != nil {
@@ -416,6 +573,9 @@ func (definition workflowDefinition) buildPrompt(input generationForm) (map[stri
 	for nodeID, node := range cloned {
 		prompt[nodeID] = node
 	}
+	if definition.ID == "text-to-image-qwen21" {
+		applyQwen21Loras(prompt, input)
+	}
 	return prompt, nil
 }
 
@@ -432,7 +592,7 @@ func applyWorkflowLoras(workflowID string, nodes map[string]map[string]any, inpu
 	switch workflowID {
 	case "image-to-image-flux2":
 		applyFlux2Loras(nodes, input)
-	case "text-to-image-krea2":
+	case "text-to-image-krea2", kreaRealixDefinitionID:
 		appendKrea2TextLoras(nodes, input)
 	}
 }
@@ -475,8 +635,8 @@ func applyWorkflowUpscale(workflowID string, nodes map[string]map[string]any, in
 				"seed":                []any{"1367", 17},
 				"steps":               4,
 				"cfg":                 []any{"1367", 19},
-				"sampler_name":        []any{"1367", 23},
-				"scheduler":           []any{"1367", 24},
+				"sampler_name":        input.Sampler,
+				"scheduler":           input.Scheduler,
 				"denoise":             0.15,
 				"mode_type":           "None",
 				"tile_width":          512,
@@ -615,13 +775,16 @@ func krea2TextLoraTail(input generationForm) string {
 // PhotoFlow workflow. Disabled branches are removed from the submitted prompt,
 // so ComfyUI neither validates nor loads their nodes.
 func applyKrea2TextOptions(workflowID string, nodes map[string]map[string]any, input generationForm) {
-	if workflowID != "text-to-image-krea2" {
+	if workflowID != "text-to-image-krea2" && workflowID != kreaRealixDefinitionID {
 		return
 	}
 
 	loraTail := krea2TextLoraTail(input)
 	if textEncode, ok := workflowNodeInputs(nodes, "6"); ok {
 		textEncode["clip"] = []any{loraTail, 1}
+		if workflowID == kreaRealixDefinitionID {
+			textEncode["text"] = kreaRealixPrefixedPrompt(kreaRealixTrigger(input), input.Positive)
+		}
 	}
 
 	modelSource := []any{loraTail, 0}
@@ -648,6 +811,7 @@ func applyKrea2TextOptions(workflowID string, nodes map[string]map[string]any, i
 			sampler["model"] = modelSource
 		}
 	}
+	applyKreaLatentRefine(nodes, input)
 
 	if !input.DetailEnabled {
 		delete(nodes, "14")
@@ -657,6 +821,9 @@ func applyKrea2TextOptions(workflowID string, nodes map[string]map[string]any, i
 	}
 
 	image := []any{"15", 0}
+	if workflowID == kreaRealixDefinitionID && input.KreaRealixFace {
+		image = applyKreaRealixFace(nodes, input, image, modelSource, loraTail)
+	}
 	if input.ColorTransfer {
 		if color, ok := workflowNodeInputs(nodes, "20"); ok {
 			color["image_target"] = image
@@ -692,6 +859,9 @@ func applyKrea2TextOptions(workflowID string, nodes map[string]map[string]any, i
 		}
 		image = []any{"gateway_krea_image_levels", 0}
 	}
+	if workflowID == kreaRealixDefinitionID && input.KreaRealixLUT {
+		image = applyKreaRealixLUT(nodes, image)
+	}
 	if save, ok := workflowNodeInputs(nodes, "16"); ok {
 		save["images"] = image
 	}
@@ -717,10 +887,15 @@ func (definition workflowDefinition) normalizeAndValidate(input *generationForm)
 	if input.DimensionMultiple == 0 {
 		input.DimensionMultiple = 16
 	}
+	if definition.Builder == modelFamilyMiniMaxImage {
+		input.DimensionMultiple = 32
+	}
 	if input.AspectRatio == "" {
 		input.AspectRatio = "custom"
 	}
-	if input.AspectRatio != "" && input.AspectRatio != "custom" {
+	// Photo settings may remain in the shared form after switching to video.
+	// MiniMax's canvas is resolved from its own quality and reference geometry.
+	if definition.Builder != "minimax_h3" && input.AspectRatio != "" && input.AspectRatio != "custom" {
 		var err error
 		input.Width, input.Height, err = generationDimensions(input.AspectRatio, input.OutputMegapixels, input.DimensionMultiple, input.MaxLongestSide)
 		if err != nil {
@@ -743,7 +918,11 @@ func (definition workflowDefinition) normalizeAndValidate(input *generationForm)
 	if definition.ID == "minimax-h3-video" {
 		promptMode = promptassistant.ModeTextToVideo
 	}
-	if utf8.RuneCountInString(input.Positive) > promptassistant.PromptCharacterLimit(promptMode) || utf8.RuneCountInString(input.Negative) > promptassistant.MaxImagePromptCharacters {
+	longParts := 0
+	if definition.ID == "minimax-h3-video" && input.VideoLongEnabled {
+		longParts = input.VideoLongParts
+	}
+	if utf8.RuneCountInString(input.Positive) > promptassistant.PromptCharacterLimitForVideo(promptMode, longParts) || utf8.RuneCountInString(input.Negative) > promptassistant.MaxImagePromptCharacters {
 		return errors.New("промт слишком длинный")
 	}
 	if input.AssistantRequested {
@@ -819,6 +998,38 @@ func (definition workflowDefinition) normalizeAndValidate(input *generationForm)
 
 func (definition workflowDefinition) normalizeAndValidateSpecific(input *generationForm) error {
 	switch definition.ID {
+	case "text-to-image-moss":
+		return normalizeMoss(input)
+	case miniMaxImageDefinitionID, miniMaxImageEditDefinitionID:
+		return normalizeMiniMaxImage(input)
+	case kreaUltraDefinitionID:
+		return normalizeKreaUltra(input)
+	case kreaProDefinitionID:
+		return normalizeKreaPro(input)
+	case "text-to-image-qwen21", "image-to-image-qwen21":
+		if definition.ID == "image-to-image-qwen21" && input.QwenResolution == 0 {
+			width, height, resolution := qwen21ReferenceSize(input.Width, input.Height, input.OutputMegapixels)
+			if resolution == 0 {
+				return errors.New("Qwen Image 2.1: пропорции исходного фото слишком вытянуты")
+			}
+			input.QwenResolution = resolution
+			if input.PreserveOriginalSize {
+				input.Width, input.Height = width, height
+				input.OutputMegapixels = float64(width*height) / (1024 * 1024)
+			}
+		}
+		if input.Width > 4096 || input.Height > 4096 || input.Width*input.Height > qwen21MaxOutputPixels {
+			return errors.New("Qwen Image 2.1: размер результата не должен превышать 4096 пикселей по стороне и 4,27 Мп")
+		}
+		if input.Width%32 != 0 || input.Height%32 != 0 {
+			return errors.New("для Qwen Image 2.1 ширина и высота должны быть кратны 32")
+		}
+		if input.CFG == 1 && strings.TrimSpace(input.Negative) != "" {
+			return errors.New("негативный промт Qwen Image 2.1 работает только при CFG больше 1")
+		}
+		if definition.ID == "image-to-image-qwen21" && strings.TrimSpace(input.InputImage) == "" {
+			return errors.New("для редактирования Qwen добавьте первое фото")
+		}
 	case "minimax-h3-video":
 		return normalizeMiniMaxH3(input)
 	case "image-to-image-flux2":
@@ -910,7 +1121,18 @@ func (definition workflowDefinition) normalizeAndValidateSpecific(input *generat
 		if input.imageCount() > 2 {
 			return errors.New("Krea2: фото и промт поддерживает до двух изображений")
 		}
-	case "text-to-image-krea2":
+	case "text-to-image-krea2", kreaRealixDefinitionID:
+		if definition.ID == kreaRealixDefinitionID {
+			input.KreaStage2Space = "latent"
+			if input.imageCount() > 1 {
+				return errors.New("Realix: для промпта можно добавить только один референс")
+			}
+			if len([]rune(input.KreaRealixTrigger)) > 96 || strings.ContainsAny(input.KreaRealixTrigger, "\r\n") {
+				return errors.New("Триггер LoRA: не более 96 символов, одной строкой")
+			}
+		} else {
+			input.KreaStage2Space = ""
+		}
 		normalizeKreaTextWorkflow(input)
 		if err := validateKreaTextWorkflow(*input); err != nil {
 			return err
@@ -1086,8 +1308,11 @@ func normalizeKreaTextWorkflow(input *generationForm) {
 }
 
 func validateKreaTextWorkflow(input generationForm) error {
-	if input.BaseMegapixels < 0.5 || input.BaseMegapixels > 2 {
+	if math.IsNaN(input.BaseMegapixels) || input.BaseMegapixels < 0.5 || input.BaseMegapixels > 2 {
 		return errors.New("базовое разрешение Krea2 должно быть от 0.5 до 2 мегапикселей")
+	}
+	if err := validateKreaLatentRefine(input); err != nil {
+		return err
 	}
 	if input.LoraStrength != 0 && (input.LoraStrength < 0.1 || input.LoraStrength > 2) {
 		return errors.New("сила Krea LoRA должна быть от 0.1 до 2")
@@ -1199,7 +1424,7 @@ func (definition workflowDefinition) workflowValues(input generationForm) map[st
 		values["lut_strength"] = input.LUTStrength
 		values["edit_use_custom_size"] = input.EditUseCustomSize
 		values["max_longest_side"] = input.MaxLongestSide
-	case "text-to-image-krea2":
+	case "text-to-image-krea2", kreaRealixDefinitionID:
 		values["lora"] = input.Lora
 		values["lora_strength"] = input.LoraStrength
 		values["upscale_steps"] = input.UpscaleSteps
@@ -1401,6 +1626,14 @@ func parseGenerationForm(r *http.Request) (generationForm, error) {
 	videoQuality, err := parseInt("video_quality", 0)
 	if err != nil {
 		return generationForm{}, errors.New("некорректное качество MiniMax H3")
+	}
+	videoLongParts, err := parseInt("video_long_parts", 2)
+	if err != nil {
+		return generationForm{}, errors.New("некорректное число частей MiniMax H3")
+	}
+	videoLongContext, err := parseInt("video_long_context", 39)
+	if err != nil {
+		return generationForm{}, errors.New("некорректный контекст продолжения MiniMax H3")
 	}
 	videoReferenceDuration, err := parseInt("video_reference_duration", 5)
 	if err != nil {
@@ -1695,7 +1928,7 @@ func parseGenerationForm(r *http.Request) (generationForm, error) {
 		CFG: cfg, Denoise: denoise, Sampler: strings.TrimSpace(r.Form.Get("sampler")),
 		Scheduler: strings.TrimSpace(r.Form.Get("scheduler")), Seed: seed,
 		VideoMode: strings.TrimSpace(r.Form.Get("video_mode")), VideoResolution: strings.TrimSpace(r.Form.Get("video_resolution")), VideoAspect: strings.TrimSpace(r.Form.Get("video_aspect")),
-		VideoUseSourceAspect: r.Form.Get("video_use_source_aspect") == "true", VideoSwapDimensions: r.Form.Get("video_swap_dimensions") == "true",
+		VideoUseSourceAspect: r.Form.Get("video_use_source_aspect") == "true", VideoAspectSource: strings.TrimSpace(r.Form.Get("video_aspect_source")), VideoSwapDimensions: r.Form.Get("video_swap_dimensions") == "true",
 		VideoResizeMethod: strings.TrimSpace(r.Form.Get("video_resize_method")), VideoProportion: strings.TrimSpace(r.Form.Get("video_proportion")), VideoCropLocation: strings.TrimSpace(r.Form.Get("video_crop_location")), VideoPadColor: strings.TrimSpace(r.Form.Get("video_pad_color")), VideoQuality: videoQuality,
 		VideoDurationSeconds: videoDurationSeconds, VideoReferenceSize: strings.TrimSpace(r.Form.Get("video_reference_size")), VideoReferenceStart: videoReferenceStart, VideoReferenceDuration: videoReferenceDuration, VideoReferenceAudio: r.Form.Get("video_reference_audio") == "true", VideoFilename: strings.TrimSpace(r.Form.Get("video_filename")), VideoSteps: videoSteps, VideoTurbo: r.Form.Get("video_turbo") == "true",
 		VideoSampler: strings.TrimSpace(r.Form.Get("video_sampler")), VideoScheduler: strings.TrimSpace(r.Form.Get("video_scheduler")), VideoShiftVideo: videoShiftVideo, VideoShiftAudio: videoShiftAudio,
@@ -1708,13 +1941,18 @@ func parseGenerationForm(r *http.Request) (generationForm, error) {
 		VideoAIMDOEnabled: r.Form.Get("video_aimdo_enabled") == "true", VideoAIMDOResidency: strings.TrimSpace(r.Form.Get("video_aimdo_residency")),
 		VideoSparseAttention: r.Form.Get("video_sparse_attention") == "true", VideoSparseBudget: videoSparseBudget, VideoSparseSchedule: strings.TrimSpace(r.Form.Get("video_sparse_early_schedule")), VideoSparseEarlyStep: videoSparseEarlyStep, VideoSparseEarlyKV: videoSparseEarlyKV,
 		VideoSparseLateStep: videoSparseLateStep, VideoSparseLateKV: videoSparseLateKV, VideoSparseBackend: strings.TrimSpace(r.Form.Get("video_sparse_backend")),
-		VideoRIFEEnabled: r.Form.Get("video_rife_enabled") == "true", VideoRIFECheckpoint: strings.TrimSpace(r.Form.Get("video_rife_checkpoint")), VideoRIFEMultiplier: videoRIFEMultiplier,
+		VideoRIFEEnabled: r.Form.Get("video_rife_enabled") == "true", VideoInterpolationEngine: strings.TrimSpace(r.Form.Get("video_interpolation_engine")), VideoRIFECheckpoint: strings.TrimSpace(r.Form.Get("video_rife_checkpoint")), VideoRIFEMultiplier: videoRIFEMultiplier,
 		VideoRIFEFastMode: r.Form.Get("video_rife_fast_mode") == "true", VideoRIFEEnsemble: r.Form.Get("video_rife_ensemble") == "true", VideoRIFEDtype: strings.TrimSpace(r.Form.Get("video_rife_dtype")), VideoRIFECompile: r.Form.Get("video_rife_compile") == "true", VideoRIFEBatchSize: videoRIFEBatchSize,
 		VideoRTXEnabled: r.Form.Get("video_rtx_enabled") == "true", VideoRTXScale: videoRTXScale, VideoRTXQuality: strings.TrimSpace(r.Form.Get("video_rtx_quality")),
 		VideoColorMatch: r.Form.Get("video_color_match") == "true", VideoColorMethod: strings.TrimSpace(r.Form.Get("video_color_method")), VideoColorStrength: videoColorStrength,
 		VideoSharpenEnabled: r.Form.Get("video_sharpen_enabled") == "true", VideoSharpenMethod: strings.TrimSpace(r.Form.Get("video_sharpen_method")), VideoSharpenStrength: videoSharpenStrength,
 		VideoSharpenRadius: videoSharpenRadius, VideoSharpenThreshold: videoSharpenThreshold, VideoSharpenIterations: videoSharpenIterations,
 		VideoAudioStart: videoAudioStart, VideoOutputCRF: videoOutputCRF,
+		VideoLongEnabled: r.Form.Get("video_long_enabled") == "true", VideoLongParts: videoLongParts, VideoLongContext: videoLongContext,
+		VideoLongTransition: r.Form.Get("video_long_transition"),
+		VideoPhotoMotion:    r.Form.Get("video_photo_motion") == "true", VideoPhotoMotionParts: r.Form.Get("video_photo_motion_parts") == "true",
+		VideoBFSMode: strings.TrimSpace(r.Form.Get("video_bfs_mode")), VideoBFSTurbo: r.Form.Get("video_bfs_turbo") == "true",
+		VideoBFSCanvas:     strings.TrimSpace(r.Form.Get("video_bfs_canvas")),
 		AssistantRequested: r.Form.Get("assistant_requested") == "true", AssistantApplied: r.Form.Get("assistant_applied") == "true", AssistantAction: strings.TrimSpace(r.Form.Get("assistant_action")),
 		AssistantTemplate: strings.TrimSpace(r.Form.Get("assistant_template_used")), AssistantThink: r.Form.Get("assistant_think_used") == "true",
 		AssistantOriginal: strings.TrimSpace(r.Form.Get("assistant_original_prompt")), AssistantSuggestion: strings.TrimSpace(r.Form.Get("assistant_suggestion")),
@@ -1723,8 +1961,11 @@ func parseGenerationForm(r *http.Request) (generationForm, error) {
 		BaseMegapixels: baseMegapixels, LoraNames: loraNames, LoraModel: loraModel, LoraClip: loraClip,
 		LorasConfigured: r.Form.Get("loras_configured") == "true",
 		UpscaleSteps:    upscaleSteps, UpscaleDenoise: upscaleDenoise, UpscaleAutoDenoise: r.Form.Get("upscale_auto_denoise") == "true",
-		UpscaleSampler: strings.TrimSpace(r.Form.Get("upscale_sampler")),
-		DetailSteps:    detailSteps, DetailDenoise: detailDenoise, DetailCFG: detailCFG,
+		KreaRefineSeed: strings.TrimSpace(r.Form.Get("krea_refine_seed")), KreaRealixFace: r.Form.Get("krea_realix_face") == "true",
+		KreaRealixLUT:     r.Form.Get("krea_realix_lut") == "true",
+		KreaRealixTrigger: strings.TrimSpace(r.Form.Get("krea_realix_trigger")),
+		UpscaleSampler:    strings.TrimSpace(r.Form.Get("upscale_sampler")),
+		DetailSteps:       detailSteps, DetailDenoise: detailDenoise, DetailCFG: detailCFG,
 		DetailSampler: strings.TrimSpace(r.Form.Get("detail_sampler")), DetailScheduler: strings.TrimSpace(r.Form.Get("detail_scheduler")),
 		ColorTransfer: r.Form.Get("color_transfer") == "true", ColorMethod: strings.TrimSpace(r.Form.Get("color_method")),
 		ColorMode: strings.TrimSpace(r.Form.Get("color_mode")), ColorStrength: colorStrength,
@@ -1741,11 +1982,43 @@ func parseGenerationForm(r *http.Request) (generationForm, error) {
 			strings.TrimSpace(r.Form.Get("input_image_4")),
 		},
 	}
+	if input.isAIHub() {
+		input.VideoMode = miniMaxH3ReferenceMode
+		for index := range input.AIHubExtraImages {
+			input.AIHubExtraImages[index] = strings.TrimSpace(r.Form.Get(fmt.Sprintf("input_image_%d", index+5)))
+		}
+	}
+	if input.PresetID == "qwen-image21-edit" {
+		for index := range input.QwenExtraImages {
+			input.QwenExtraImages[index] = strings.TrimSpace(r.Form.Get(fmt.Sprintf("input_image_%d", index+5)))
+		}
+	}
 	input.ReferenceMetadata = generationReferenceMetadataFromForm(r.Form, input)
+	if input.PresetID == kreaProPresetID {
+		legacy := generationForm{KreaProUpscaler: r.Form.Get("krea_pro_upscaler"), KreaProSettings: r.Form.Get("krea_pro_settings")}
+		if raw := r.Form.Get("krea_pro_upscale"); raw != "" {
+			scale, err := strconv.Atoi(raw)
+			if err != nil || scale < 1 {
+				return generationForm{}, errors.New("Ультра: некорректный масштаб апскейла")
+			}
+			legacy.KreaProUpscale = scale
+		}
+		if _, _, err := kreaProUpscaler(legacy); err != nil {
+			return generationForm{}, err
+		}
+	}
 	if manifest, ok := workflowManifestForInput(input); ok {
 		if err := applyWorkflowManifestForm(manifest, r.Form, &input); err != nil {
 			return generationForm{}, err
 		}
+	}
+	if input.TemplateID == "minimax-h3-video" && !input.isAIHub() && input.VideoTurbo && strings.TrimSpace(r.Form.Get("video_steps")) == "" {
+		// The default depends on the selected Turbo branch, not the base manifest.
+		input.VideoSteps = 0
+	}
+	if (input.TemplateID == "minimax-h3-video" || input.isAIHub()) && !r.Form.Has("video_use_source_aspect") {
+		// Requests from before the switch inherited the first photo automatically.
+		input.VideoUseSourceAspect = true
 	}
 	return input, nil
 }

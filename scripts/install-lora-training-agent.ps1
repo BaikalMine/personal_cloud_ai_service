@@ -18,6 +18,7 @@ param(
     [string]$KreaDiT = 'C:\Work\ComfyUI\models\diffusion_models\Krea2\krea2Raw_v10.safetensors',
     [string]$KreaVAE = 'C:\Work\ComfyUI\models\vae\qwen_image_vae.safetensors',
     [string]$KreaTextEncoder = 'C:\Work\ComfyUI\models\text_encoders\qwen3vl_4b_bf16.safetensors',
+    [switch]$EnableFlux2,
     [string]$FluxDiT = 'C:\Work\ComfyUI\models\diffusion_models\Flux2\pornmasterFlux2Klein_v4BaseBf16.safetensors',
     [string]$FluxVAE = 'C:\Work\ComfyUI\models\vae\flux2-vae.safetensors',
     [string]$FluxTextEncoder = 'C:\Work\ComfyUI\models\text_encoders\qwen3vl_8b_bf16.safetensors',
@@ -182,23 +183,25 @@ $config = [ordered]@{
             blocks_to_swap = 0
             fp8_base = $true
             fp8_text_encoder = $false
-        },
-        [ordered]@{
-            id = 'flux2-klein-9b-pornmaster-v4-base'
-            family = 'flux2-klein'
-            name = 'Flux.2 Klein 9B PornMaster v4 Base'
-            base_model = 'pornmasterFlux2Klein_v4BaseBf16.safetensors'
-            description = 'Trainable Flux.2 Klein 9B base profile. Distilled Klein checkpoints are not used for training.'
-            dit = $FluxDiT
-            vae = $FluxVAE
-            text_encoder = $FluxTextEncoder
-            model_version = 'klein-base-9b'
-            strip_prefix = 'model.diffusion_model.'
-            blocks_to_swap = 0
-            fp8_base = $true
-            fp8_text_encoder = $true
         }
     )
+}
+if ($EnableFlux2) {
+    $config.profiles += [ordered]@{
+        id = 'flux2-klein-9b-pornmaster-v4-base'
+        family = 'flux2-klein'
+        name = 'Flux.2 Klein 9B PornMaster v4 Base'
+        base_model = 'pornmasterFlux2Klein_v4BaseBf16.safetensors'
+        description = 'Trainable Flux.2 Klein 9B base profile. Distilled Klein checkpoints are not used for training.'
+        dit = $FluxDiT
+        vae = $FluxVAE
+        text_encoder = $FluxTextEncoder
+        model_version = 'klein-base-9b'
+        strip_prefix = 'model.diffusion_model.'
+        blocks_to_swap = 0
+        fp8_base = $true
+        fp8_text_encoder = $true
+    }
 }
 [IO.File]::WriteAllText($configPath, ($config | ConvertTo-Json -Depth 8), [Text.UTF8Encoding]::new($false))
 Set-StrictServiceDirectoryAcl -Path $InstallDirectory -AdditionalAccounts @($identity.Name)

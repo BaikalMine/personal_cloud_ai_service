@@ -1,0 +1,9 @@
+{
+  "id": "minimax-h3-motion",
+  "name": "Перенос анимации H3",
+  "description": "Фото персонажа и движения из видеореференса.",
+  "requires_image": true,
+  "allows_images": true,
+  "max_input_images": 9,
+  "builder": "aihub_minimax"
+}

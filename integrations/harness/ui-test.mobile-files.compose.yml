@@ -1,0 +1,12 @@
+services:
+  harness-web:
+    image: ai-gateway-harness-mobile-files:preview
+  gateway-fixture:
+    image: ai-gateway-ready:20261104-model-maintenance-r1
+  ui-runner:
+    entrypoint: ['node', '/fixture/files-navigation-check.cjs']
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.253.236.0/24

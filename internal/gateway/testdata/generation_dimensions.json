@@ -2,8 +2,18 @@
   {"name":"krea-portrait","kind":"image","aspect":"3:4","megapixels":1.9,"multiple":16,"baseMP":1,"width":1216,"height":1616,"baseWidth":832,"baseHeight":1152},
   {"name":"image-long-side-limit","kind":"image","aspect":"9:16","megapixels":4.7,"multiple":16,"maxLongest":2048,"baseMP":1,"width":1152,"height":2048,"baseWidth":768,"baseHeight":1344},
   {"name":"no-base-upscale","kind":"image","aspect":"1:1","megapixels":1,"multiple":64,"baseMP":1.5,"width":1024,"height":1024,"baseWidth":1024,"baseHeight":1024},
-  {"name":"video-reference","kind":"video","sourceWidth":1408,"sourceHeight":1872,"quality":480,"width":352,"height":480},
-  {"name":"video-round-before-align","kind":"video","sourceWidth":999,"sourceHeight":1500,"quality":480,"width":320,"height":480},
-  {"name":"video-small-source","kind":"video","sourceWidth":320,"sourceHeight":240,"quality":1440,"width":320,"height":224},
-  {"name":"video-wide","kind":"video","sourceWidth":1920,"sourceHeight":1080,"quality":1440,"width":1440,"height":800}
+  {"name":"video-reference","kind":"video","sourceWidth":1408,"sourceHeight":1872,"quality":480,"width":480,"height":640},
+  {"name":"video-size-rounded-to-grid","kind":"video","sourceWidth":999,"sourceHeight":1500,"quality":480,"width":480,"height":736},
+  {"name":"video-small-source-provides-aspect-only","kind":"video","sourceWidth":320,"sourceHeight":240,"quality":1440,"width":1920,"height":1440},
+  {"name":"video-wide","kind":"video","sourceWidth":1920,"sourceHeight":1080,"quality":1440,"width":2560,"height":1440},
+  {"name":"video-native-360-portrait","kind":"video","sourceWidth":1080,"sourceHeight":1920,"quality":360,"width":352,"height":640},
+  {"name":"video-native-480-landscape","kind":"video","sourceWidth":1920,"sourceHeight":1080,"quality":480,"width":864,"height":480},
+  {"name":"video-native-720-portrait","kind":"video","sourceWidth":1080,"sourceHeight":1920,"quality":720,"width":704,"height":1280},
+  {"name":"video-native-720-landscape","kind":"video","sourceWidth":1920,"sourceHeight":1080,"quality":720,"width":1280,"height":704},
+  {"name":"video-native-1080-portrait","kind":"video","sourceWidth":1080,"sourceHeight":1920,"quality":1080,"width":1056,"height":1920},
+  {"name":"video-bfs-classic-1080-portrait","kind":"video","sizing":"classic","sourceWidth":1080,"sourceHeight":1920,"quality":1080,"width":1088,"height":1920},
+  {"name":"video-bfs-classic-720-portrait","kind":"video","sizing":"classic","sourceWidth":1080,"sourceHeight":1920,"quality":720,"width":704,"height":1280},
+  {"name":"video-bfs-long-side-720-portrait","kind":"video","sizing":"long_side","sourceWidth":1080,"sourceHeight":1920,"quality":720,"width":384,"height":704},
+  {"name":"video-bfs-long-side-preserves-smaller-reference","kind":"video","sizing":"long_side","sourceWidth":768,"sourceHeight":432,"quality":1080,"width":768,"height":416},
+  {"name":"video-wide-resource-cap","kind":"video","sourceWidth":6000,"sourceHeight":2000,"quality":1440,"width":3744,"height":1248}
 ]

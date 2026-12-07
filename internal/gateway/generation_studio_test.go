@@ -13,8 +13,9 @@ func TestStudioMovedControlsKeepAdvancedPermissionBoundary(t *testing.T) {
 	}
 	for _, allowed := range []bool{false, true} {
 		for _, part := range []struct{ name, wrapper string }{
+			{"studio_image_format", `class="workflow-settings-section size-workflow-field studio-image-format"`},
 			{"studio_image_size", `class="studio-basic-settings"`},
-			{"studio_advanced", `class="ui-disclosure generation-advanced"`},
+			{"studio_advanced", `class="studio-option-fields"`},
 			{"studio_video_mode", `class="minimax-reference-field studio-audio-trim"`},
 		} {
 			var output bytes.Buffer
@@ -44,14 +45,22 @@ func TestStudioPurposeGroupsAndMainSizeHaveSingleFormOwnership(t *testing.T) {
 		t.Fatal(err)
 	}
 	html := output.String()
-	for _, name := range []string{"lora", "processing", "sampling", "frame", "memory", "export"} {
-		if strings.Count(html, `data-studio-option-group="`+name+`"`) != 1 {
-			t.Errorf("expected one %s purpose group", name)
+	for _, name := range []string{"size", "sampling", "lora", "processing", "series", "saving"} {
+		if strings.Count(html, `data-studio-settings-tab="`+name+`"`) != 1 || strings.Count(html, `data-studio-settings-panel="`+name+`"`) != 1 {
+			t.Errorf("expected one %s tab and panel", name)
 		}
 	}
-	for _, name := range []string{"base_megapixels", "output_megapixels", "dimension_multiple", "max_longest_side", "video_audio_start", "krea_sage_enabled"} {
-		if strings.Count(html, `name="`+name+`"`) != 1 {
-			t.Errorf("moved control %s is missing or duplicated", name)
+	_, form, ok := strings.Cut(html, `id="generation-form"`)
+	if !ok {
+		t.Fatal("generation form missing")
+	}
+	form, _, ok = strings.Cut(form, "</form>")
+	if !ok {
+		t.Fatal("generation form is not closed")
+	}
+	for _, name := range []string{"aspect_ratio", "base_megapixels", "output_megapixels", "dimension_multiple", "max_longest_side", "video_audio_start", "krea_sage_enabled", "video_long_enabled", "collection_id", "batch_enabled"} {
+		if strings.Count(form, `name="`+name+`"`) != 1 || strings.Count(html, `name="`+name+`"`) != 1 {
+			t.Errorf("moved control %s is missing from the generation form or duplicated", name)
 		}
 	}
 }

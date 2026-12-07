@@ -1,0 +1,9199 @@
+{
+  "source_nodes": 334,
+  "nodes": [
+    {
+      "id": "2257",
+      "type": "SetNode",
+      "title": "Set_RD Post Stop",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "link": 44289
+        }
+      ],
+      "outputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "links": [
+            52398
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3085",
+      "type": "CFGGuider",
+      "title": "CFG Guider Low",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 57907
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 44037
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 44038
+        },
+        {
+          "name": "cfg",
+          "type": "FLOAT",
+          "link": 44040
+        }
+      ],
+      "outputs": [
+        {
+          "name": "GUIDER",
+          "type": "GUIDER",
+          "links": [
+            44042
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2258",
+      "type": "SetNode",
+      "title": "Set_Rough Draft",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "link": 51833
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            44288
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3131",
+      "type": "LCNotify",
+      "title": "Notify 🔊",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "any",
+          "type": "*",
+          "link": 44892
+        }
+      ],
+      "outputs": [
+        {
+          "name": "any",
+          "type": "*",
+          "links": [
+            52763
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3087",
+      "type": "SetNode",
+      "title": "Set_Pipe",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "LC_PIPE",
+          "type": "LC_PIPE",
+          "link": 44057
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LC_PIPE",
+          "type": "LC_PIPE",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "2686",
+      "type": "CFGGuider",
+      "title": "CFG Guider High",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 44017
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 43858
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 43859
+        },
+        {
+          "name": "cfg",
+          "type": "FLOAT",
+          "link": 44039
+        }
+      ],
+      "outputs": [
+        {
+          "name": "GUIDER",
+          "type": "GUIDER",
+          "links": [
+            27915
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3014",
+      "type": "LCSamplerConfigure",
+      "title": "LC Sampler Configure ⚙️",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "total_steps",
+          "type": "INT",
+          "links": [
+            43882
+          ]
+        },
+        {
+          "name": "cfg_1",
+          "type": "FLOAT",
+          "links": [
+            43883
+          ]
+        },
+        {
+          "name": "denoise",
+          "type": "FLOAT",
+          "links": [
+            43884
+          ]
+        },
+        {
+          "name": "step_swap",
+          "type": "INT",
+          "links": [
+            43885
+          ]
+        },
+        {
+          "name": "cfg_2",
+          "type": "FLOAT",
+          "links": [
+            43886
+          ]
+        },
+        {
+          "name": "sampler_name",
+          "type": "COMBO",
+          "links": [
+            43887
+          ]
+        },
+        {
+          "name": "scheduler",
+          "type": "COMBO",
+          "links": [
+            43888
+          ]
+        },
+        {
+          "name": "detailer_steps",
+          "type": "INT",
+          "links": [
+            43889
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3071",
+      "type": "LCAnySwitch",
+      "title": "HIgh Model switch",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "any_01",
+          "type": "MODEL",
+          "link": 44013
+        },
+        {
+          "name": "any_02",
+          "type": "MODEL",
+          "link": 57908
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            44017,
+            52335
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2984",
+      "type": "SetNode",
+      "title": "Set_⚙️ pipe",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "LC_PIPE",
+          "type": "LC_PIPE",
+          "link": 43941
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LC_PIPE",
+          "type": "LC_PIPE",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "2986",
+      "type": "GetNode",
+      "title": "Get_📐 pipe",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LC_PIPE",
+          "type": "LC_PIPE",
+          "links": [
+            43930
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1275",
+      "type": "GetNode",
+      "title": "Get_Prompt Tag",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            43854
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3010",
+      "type": "LCJoinStrings",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "string_1",
+          "type": "STRING",
+          "link": 43855
+        },
+        {
+          "name": "string_2",
+          "type": "STRING",
+          "link": 43854
+        }
+      ],
+      "outputs": [
+        {
+          "name": "string",
+          "type": "STRING",
+          "links": [
+            49433
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3016",
+      "type": "LCPromptToConditioning",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 50977
+        },
+        {
+          "name": "string",
+          "type": "STRING",
+          "link": 43876
+        }
+      ],
+      "outputs": [
+        {
+          "name": "conditioning",
+          "type": "CONDITIONING",
+          "links": [
+            43877
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3053",
+      "type": "LC Groups Bypasser",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "#     📝 Img Prompt !",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "#   Moodboard 📝😁🥲😡",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "#   LC Vision 📝🪄",
+          "type": "BOOLEAN",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": [
+            43984
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3392",
+      "type": "SetNode",
+      "title": "Set_Metadata 🏷️",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "LC_SAVE_META",
+          "type": "LC_SAVE_META",
+          "link": 46340
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LC_SAVE_META",
+          "type": "LC_SAVE_META",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3094",
+      "type": "Anything Everywhere",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "anything",
+          "type": "VAE",
+          "link": 51960
+        },
+        {
+          "name": "anything12",
+          "type": "*",
+          "link": null
+        }
+      ],
+      "outputs": []
+    },
+    {
+      "id": "3072",
+      "type": "GetNode",
+      "title": "Get_Cnet Model",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            44013
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2685",
+      "type": "SamplerCustomAdvanced",
+      "title": "High Pass Sampler",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noise",
+          "type": "NOISE",
+          "link": 52351
+        },
+        {
+          "name": "guider",
+          "type": "GUIDER",
+          "link": 27915
+        },
+        {
+          "name": "sampler",
+          "type": "SAMPLER",
+          "link": 52752
+        },
+        {
+          "name": "sigmas",
+          "type": "SIGMAS",
+          "link": 52349
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 51950
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "type": "LATENT",
+          "links": [
+            44150
+          ]
+        },
+        {
+          "name": "denoised_output",
+          "type": "LATENT",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "3109",
+      "type": "LCStop",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "In",
+          "type": "IMAGE",
+          "link": 44288
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            44289
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3070",
+      "type": "SamplerCustomAdvanced",
+      "title": "Low Pass Sampler",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noise",
+          "type": "NOISE",
+          "link": 52352
+        },
+        {
+          "name": "guider",
+          "type": "GUIDER",
+          "link": 44042
+        },
+        {
+          "name": "sampler",
+          "type": "SAMPLER",
+          "link": 52750
+        },
+        {
+          "name": "sigmas",
+          "type": "SIGMAS",
+          "link": 52350
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 44150
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "type": "LATENT",
+          "links": [
+            44025
+          ]
+        },
+        {
+          "name": "denoised_output",
+          "type": "LATENT",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "2279",
+      "type": "PreviewImage",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 19613
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "173",
+      "type": "GetNode",
+      "title": "Get_Rough Draft",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            57316
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3121",
+      "type": "Bookmark (rgthree)",
+      "title": "🔖",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3120",
+      "type": "Bookmark (rgthree)",
+      "title": "🔖",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3011",
+      "type": "LCPipeOut",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "link": 44056
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "links": [
+            44057
+          ]
+        },
+        {
+          "name": "Model 1",
+          "type": "MODEL",
+          "links": [
+            52336,
+            57907,
+            57908
+          ]
+        },
+        {
+          "name": "Clip 1",
+          "type": "CLIP",
+          "links": null
+        },
+        {
+          "name": "VAE 1",
+          "type": "VAE",
+          "links": [
+            44055
+          ]
+        },
+        {
+          "name": "Model 2",
+          "type": "MODEL",
+          "links": []
+        },
+        {
+          "name": "Clip 2",
+          "type": "CLIP",
+          "links": null
+        },
+        {
+          "name": "VAE 2",
+          "type": "VAE",
+          "links": null
+        },
+        {
+          "name": "Image",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "name": "Mask",
+          "type": "MASK",
+          "links": null
+        },
+        {
+          "name": "Width",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "Height",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "Latent",
+          "type": "LATENT",
+          "links": [
+            51950,
+            52337
+          ]
+        },
+        {
+          "name": "Batch",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "Positive prompt",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "Positive conditioning",
+          "type": "CONDITIONING",
+          "links": [
+            43858,
+            44037
+          ]
+        },
+        {
+          "name": "Negative prompt",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "Negative conditioning",
+          "type": "CONDITIONING",
+          "links": [
+            43859,
+            44038
+          ]
+        },
+        {
+          "name": "Seed",
+          "type": "INT",
+          "links": [
+            52344
+          ]
+        },
+        {
+          "name": "total_steps",
+          "type": "INT",
+          "links": [
+            52341
+          ]
+        },
+        {
+          "name": "cfg_1",
+          "type": "FLOAT",
+          "links": [
+            44039
+          ]
+        },
+        {
+          "name": "denoise",
+          "type": "FLOAT",
+          "links": [
+            52343
+          ]
+        },
+        {
+          "name": "step_swap",
+          "type": "INT",
+          "links": [
+            52342
+          ]
+        },
+        {
+          "name": "cfg_2",
+          "type": "FLOAT",
+          "links": [
+            44040
+          ]
+        },
+        {
+          "name": "sampler_name",
+          "type": "COMBO",
+          "links": [
+            51967
+          ]
+        },
+        {
+          "name": "scheduler",
+          "type": "COMBO",
+          "links": [
+            52340
+          ]
+        },
+        {
+          "name": "detailer_steps",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "protect_mask",
+          "type": "MASK",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "2612",
+      "type": "ClownSamplerSelector_Beta",
+      "title": "🤡 ClownSamplerSelector",
+      "mode": 4,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "sampler_name",
+          "type": "COMBO",
+          "links": [
+            51966,
+            51973
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3480",
+      "type": "SetNode",
+      "title": "Set_Seed",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "INT",
+          "type": "INT",
+          "link": 50979
+        }
+      ],
+      "outputs": [
+        {
+          "name": "INT",
+          "type": "INT",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3481",
+      "type": "LCAspectRatioPipeOut",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 47110
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": null
+        },
+        {
+          "name": "resolution_source",
+          "type": "BOOLEAN",
+          "link": 56372
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "links": [
+            47180
+          ]
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            47124,
+            47129,
+            49974
+          ]
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": null
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "links": [
+            47178
+          ]
+        },
+        {
+          "name": "batch",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "resolution",
+          "type": "INT",
+          "links": [
+            47184
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3483",
+      "type": "PreviewImage",
+      "title": "Cropped Image & Resolution",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 49976
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [
+            47162,
+            47176,
+            47181,
+            47183
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3489",
+      "type": "LoadImage",
+      "title": "Load Image  1 🖼️",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            47110,
+            47160,
+            49621
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "3492",
+      "type": "LCPipeOut",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "link": 47121
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "links": [
+            47118
+          ]
+        },
+        {
+          "name": "Model 1",
+          "type": "MODEL",
+          "links": [
+            47123,
+            47186
+          ]
+        },
+        {
+          "name": "Clip 1",
+          "type": "CLIP",
+          "links": [
+            47192,
+            47194,
+            47198
+          ]
+        },
+        {
+          "name": "VAE 1",
+          "type": "VAE",
+          "links": [
+            47131,
+            47136,
+            47140
+          ]
+        },
+        {
+          "name": "Model 2",
+          "type": "MODEL",
+          "links": null
+        },
+        {
+          "name": "Clip 2",
+          "type": "CLIP",
+          "links": null
+        },
+        {
+          "name": "VAE 2",
+          "type": "VAE",
+          "links": []
+        },
+        {
+          "name": "Image",
+          "type": "IMAGE",
+          "links": [
+            47130,
+            47141,
+            47195,
+            47199
+          ]
+        },
+        {
+          "name": "Mask",
+          "type": "MASK",
+          "links": null
+        },
+        {
+          "name": "Width",
+          "type": "INT",
+          "links": [
+            47133
+          ]
+        },
+        {
+          "name": "Height",
+          "type": "INT",
+          "links": [
+            47134
+          ]
+        },
+        {
+          "name": "Latent",
+          "type": "LATENT",
+          "links": [
+            47143
+          ]
+        },
+        {
+          "name": "Batch",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "Positive prompt",
+          "type": "STRING",
+          "links": [
+            47193,
+            47197,
+            47201
+          ]
+        },
+        {
+          "name": "Positive conditioning",
+          "type": "CONDITIONING",
+          "links": null
+        },
+        {
+          "name": "Negative prompt",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "Negative conditioning",
+          "type": "CONDITIONING",
+          "links": null
+        },
+        {
+          "name": "Seed",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "total_steps",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "cfg_1",
+          "type": "FLOAT",
+          "links": null
+        },
+        {
+          "name": "denoise",
+          "type": "FLOAT",
+          "links": null
+        },
+        {
+          "name": "step_swap",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "cfg_2",
+          "type": "FLOAT",
+          "links": null
+        },
+        {
+          "name": "sampler_name",
+          "type": "COMBO",
+          "links": null
+        },
+        {
+          "name": "scheduler",
+          "type": "COMBO",
+          "links": null
+        },
+        {
+          "name": "detailer_steps",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "protect_mask",
+          "type": "MASK",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3497",
+      "type": "Label (rgthree)",
+      "title": "🛑 ⚠️ these will error if both are turned off",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3498",
+      "type": "Label (rgthree)",
+      "title": "Encoders 👇",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3508",
+      "type": "LCNote",
+      "title": "💡Hints:",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3517",
+      "type": "Krea2ControlLoRALoader",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 57909
+        },
+        {
+          "name": "lora_name",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "strength",
+          "type": "FLOAT",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            47213
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3518",
+      "type": "Krea2ControlImageEncode",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "control_image",
+          "type": "IMAGE",
+          "link": 47173
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 47174
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "link": 47175
+        },
+        {
+          "name": "resize",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "upscale_method",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "crop",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "channel_mode",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "normalize",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "invert",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "batch_mode",
+          "type": "COMBO",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "control_latent",
+          "type": "LATENT",
+          "links": [
+            47214
+          ]
+        },
+        {
+          "name": "encoded_control_image",
+          "type": "IMAGE",
+          "links": [
+            47187
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3520",
+      "type": "Any Switch (rgthree)",
+      "title": "Latent Switch",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "any_01",
+          "type": "LATENT",
+          "link": 47177
+        },
+        {
+          "name": "any_02",
+          "type": "LATENT",
+          "link": 47178
+        },
+        {
+          "name": "any_03",
+          "type": "LATENT",
+          "link": null
+        },
+        {
+          "name": "any_04",
+          "type": "LATENT",
+          "link": null
+        },
+        {
+          "name": "any_05",
+          "type": "LATENT",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "*",
+          "type": "LATENT",
+          "links": [
+            47182
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3524",
+      "type": "LCPipeEdit",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "link": 47180
+        },
+        {
+          "name": "model_1",
+          "type": "MODEL",
+          "link": null
+        },
+        {
+          "name": "clip_1",
+          "type": "CLIP",
+          "link": null
+        },
+        {
+          "name": "vae_1",
+          "type": "VAE",
+          "link": null
+        },
+        {
+          "name": "model_2",
+          "type": "MODEL",
+          "link": null
+        },
+        {
+          "name": "clip_2",
+          "type": "CLIP",
+          "link": null
+        },
+        {
+          "name": "vae_2",
+          "type": "VAE",
+          "link": null
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 47181
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": null
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "link": 47182
+        },
+        {
+          "name": "batch",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "positive_prompt",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": null
+        },
+        {
+          "name": "negative_prompt",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": null
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "total_steps",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "cfg_1",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "denoise",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "step_swap",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "cfg_2",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "sampler_name",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "scheduler",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "detailer_steps",
+          "type": "INT",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "links": [
+            47179
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3525",
+      "type": "AIO_Preprocessor",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 47183
+        },
+        {
+          "name": "resolution",
+          "type": "INT",
+          "link": 47184
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            47173
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3526",
+      "type": "SetNode",
+      "title": "Set_1refboost",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "link": 56377
+        }
+      ],
+      "outputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3529",
+      "type": "PreviewImage",
+      "title": "Mask Preview 🎭",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 47187
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [
+            47189
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3531",
+      "type": "LCDynamicOverlay",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image_a",
+          "type": "IMAGE",
+          "link": 47188
+        },
+        {
+          "name": "image_b",
+          "type": "IMAGE",
+          "link": 47189
+        }
+      ],
+      "outputs": [
+        {
+          "name": "blended Image",
+          "type": "IMAGE",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3533",
+      "type": "PreviewImage",
+      "title": "Image 2 reference",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 47190
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [
+            47142,
+            47200,
+            47209
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3535",
+      "type": "LoadImage",
+      "title": "Image 2",
+      "mode": 4,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            47132,
+            47207,
+            47216,
+            49632,
+            49977
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "3537",
+      "type": "LCPromptToConditioning",
+      "title": "Base Prompt Encode📝",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 47192
+        },
+        {
+          "name": "string",
+          "type": "STRING",
+          "link": 47193
+        }
+      ],
+      "outputs": [
+        {
+          "name": "conditioning",
+          "type": "CONDITIONING",
+          "links": [
+            47202,
+            47206
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3540",
+      "type": "LC Bypasser",
+      "title": "prompt selector bypass",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "Base Prompt Encode📝",
+          "type": "*",
+          "link": 47202
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "🖼️ Image Reference Edit",
+          "type": "*",
+          "link": 47203
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "",
+          "type": "*",
+          "link": null
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": [
+            47125
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3543",
+      "type": "Krea2ControlApply",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 47213
+        },
+        {
+          "name": "control_latent",
+          "type": "LATENT",
+          "link": 47214
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            47220
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3544",
+      "type": "GetNode",
+      "title": "Get_Prep Pipe",
+      "mode": 4,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LC_PIPE",
+          "type": "LC_PIPE",
+          "links": [
+            47217
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3547",
+      "type": "LCIntCompare",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "a",
+          "type": "INT",
+          "link": 47218
+        },
+        {
+          "name": "b",
+          "type": "INT",
+          "link": 47219
+        }
+      ],
+      "outputs": [
+        {
+          "name": "value",
+          "type": "INT",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "3549",
+      "type": "GetNode",
+      "title": "Get_Pro Post",
+      "mode": 4,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            47188
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3546",
+      "type": "LCPipeOut",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "link": 47217
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "links": null
+        },
+        {
+          "name": "Model 1",
+          "type": "MODEL",
+          "links": [
+            57909
+          ]
+        },
+        {
+          "name": "Clip 1",
+          "type": "CLIP",
+          "links": null
+        },
+        {
+          "name": "VAE 1",
+          "type": "VAE",
+          "links": [
+            47174
+          ]
+        },
+        {
+          "name": "Model 2",
+          "type": "MODEL",
+          "links": null
+        },
+        {
+          "name": "Clip 2",
+          "type": "CLIP",
+          "links": null
+        },
+        {
+          "name": "VAE 2",
+          "type": "VAE",
+          "links": null
+        },
+        {
+          "name": "Image",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "name": "Mask",
+          "type": "MASK",
+          "links": null
+        },
+        {
+          "name": "Width",
+          "type": "INT",
+          "links": [
+            47218
+          ]
+        },
+        {
+          "name": "Height",
+          "type": "INT",
+          "links": [
+            47219
+          ]
+        },
+        {
+          "name": "Latent",
+          "type": "LATENT",
+          "links": [
+            47175
+          ]
+        },
+        {
+          "name": "Batch",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "Positive prompt",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "Positive conditioning",
+          "type": "CONDITIONING",
+          "links": null
+        },
+        {
+          "name": "Negative prompt",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "Negative conditioning",
+          "type": "CONDITIONING",
+          "links": null
+        },
+        {
+          "name": "Seed",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "total_steps",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "cfg_1",
+          "type": "FLOAT",
+          "links": null
+        },
+        {
+          "name": "denoise",
+          "type": "FLOAT",
+          "links": null
+        },
+        {
+          "name": "step_swap",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "cfg_2",
+          "type": "FLOAT",
+          "links": null
+        },
+        {
+          "name": "sampler_name",
+          "type": "COMBO",
+          "links": null
+        },
+        {
+          "name": "scheduler",
+          "type": "COMBO",
+          "links": null
+        },
+        {
+          "name": "detailer_steps",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "protect_mask",
+          "type": "MASK",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3523",
+      "type": "SetNode",
+      "title": "Set_📐 pipe",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "LC_PIPE",
+          "type": "LC_PIPE",
+          "link": 47179
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LC_PIPE",
+          "type": "LC_PIPE",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "3509",
+      "type": "SetNode",
+      "title": "Set_Org pic",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "link": 47129
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "3548",
+      "type": "SetNode",
+      "title": "Set_Cnet Model",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "link": 47220
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3086",
+      "type": "GetNode",
+      "title": "Get_Prep Pipe",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LC_PIPE",
+          "type": "LC_PIPE",
+          "links": [
+            44056
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3556",
+      "type": "LoadImage",
+      "title": "Image 3",
+      "mode": 4,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            47258,
+            47265,
+            49633,
+            49982
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "3553",
+      "type": "PreviewImage",
+      "title": "Image 3 reference",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 47256
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [
+            47260,
+            47266
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3566",
+      "type": "LoadImage",
+      "title": "Image 4",
+      "mode": 4,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            47268,
+            47276,
+            49985
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "3563",
+      "type": "PreviewImage",
+      "title": "Image 4 reference",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 47274
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [
+            47270
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3530",
+      "type": "LCNote",
+      "title": "Notes:",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "2281",
+      "type": "VAEDecode",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 44025
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 44055
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            19613,
+            44892,
+            51833
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3588",
+      "type": "GetNode",
+      "title": "Get_Seed",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "INT",
+          "type": "INT",
+          "links": [
+            53009
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3589",
+      "type": "SetNode",
+      "title": "Set_VOSR2 Image",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "link": 48403
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "3539",
+      "type": "Krea2EditGroundedEncode",
+      "title": "🪪 Identity Edit",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 47198
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 47199
+        },
+        {
+          "name": "image_b",
+          "type": "IMAGE",
+          "link": 47200
+        },
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "link": 47201
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            47156,
+            47204
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3490",
+      "type": "SetNode",
+      "title": "Set_Prep Pipe",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "LC_PIPE",
+          "type": "LC_PIPE",
+          "link": 47117
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LC_PIPE",
+          "type": "LC_PIPE",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3513",
+      "type": "Krea2EditModelPatch",
+      "title": "🪪 Identity Edit",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 47137
+        },
+        {
+          "name": "source_latent",
+          "type": "LATENT",
+          "link": 47138
+        },
+        {
+          "name": "source_latent_b",
+          "type": "LATENT",
+          "link": 47139
+        },
+        {
+          "name": "ref_boost_mask",
+          "type": "MASK",
+          "link": null
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 47140
+        },
+        {
+          "name": "source_image",
+          "type": "IMAGE",
+          "link": 47141
+        },
+        {
+          "name": "source_image_b",
+          "type": "IMAGE",
+          "link": 47142
+        },
+        {
+          "name": "target_latent",
+          "type": "LATENT",
+          "link": 47143
+        },
+        {
+          "name": "ref_boost",
+          "type": "FLOAT",
+          "link": 47144
+        },
+        {
+          "name": "ref_boost_a",
+          "type": "FLOAT",
+          "link": 56380
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            47122,
+            47146
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3494",
+      "type": "GetNode",
+      "title": "Get_⚙️ pipe",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LC_PIPE",
+          "type": "LC_PIPE",
+          "links": [
+            47121
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3491",
+      "type": "LCPipeEdit",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "link": 47118
+        },
+        {
+          "name": "model_1",
+          "type": "MODEL",
+          "link": 47119
+        },
+        {
+          "name": "clip_1",
+          "type": "CLIP",
+          "link": null
+        },
+        {
+          "name": "vae_1",
+          "type": "VAE",
+          "link": null
+        },
+        {
+          "name": "model_2",
+          "type": "MODEL",
+          "link": null
+        },
+        {
+          "name": "clip_2",
+          "type": "CLIP",
+          "link": null
+        },
+        {
+          "name": "vae_2",
+          "type": "VAE",
+          "link": null
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": null
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "link": null
+        },
+        {
+          "name": "batch",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "positive_prompt",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 57906
+        },
+        {
+          "name": "negative_prompt",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": null
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "total_steps",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "cfg_1",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "denoise",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "step_swap",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "cfg_2",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "sampler_name",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "scheduler",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "detailer_steps",
+          "type": "INT",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "links": [
+            47117
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3493",
+      "type": "LCAnySwitch",
+      "title": "Model switch",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "any_01",
+          "type": "MODEL",
+          "link": 47122
+        },
+        {
+          "name": "any_02",
+          "type": "MODEL",
+          "link": 47123
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            47119
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3515",
+      "type": "LC Bypasser",
+      "title": "ID edit killer 🪦",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "🪪 Identity Edit",
+          "type": "*",
+          "link": 47146
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 47147
+        },
+        {
+          "name": "VAE 2",
+          "type": "*",
+          "link": 47148
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 47149
+        },
+        {
+          "name": "VAE 1",
+          "type": "*",
+          "link": 47150
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 47151
+        },
+        {
+          "name": "Identity Edit LoRA",
+          "type": "*",
+          "link": 47152
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 47153
+        },
+        {
+          "name": "2 resize",
+          "type": "*",
+          "link": 47154
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 47155
+        },
+        {
+          "name": "🪪 Identity Edit",
+          "type": "*",
+          "link": 47156
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 47157
+        },
+        {
+          "name": "Get_1refboost",
+          "type": "*",
+          "link": 47158
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 47159
+        },
+        {
+          "name": "",
+          "type": "*",
+          "link": null
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3511",
+      "type": "LCImageMaskResize",
+      "title": "2 resize",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 47132
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": null
+        },
+        {
+          "name": "custom_width",
+          "type": "INT",
+          "link": 47133
+        },
+        {
+          "name": "custom_height",
+          "type": "INT",
+          "link": 47134
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            47135,
+            47154
+          ]
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": null
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3510",
+      "type": "VAEEncode",
+      "title": "VAE 1",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "pixels",
+          "type": "IMAGE",
+          "link": 47130
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 47131
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            47138,
+            47150
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3541",
+      "type": "LCAnySwitch",
+      "title": "Conditioning Switch",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "any_01",
+          "type": "CONDITIONING",
+          "link": 47204
+        },
+        {
+          "name": "any_02",
+          "type": "CONDITIONING",
+          "link": 47205
+        },
+        {
+          "name": "any_03",
+          "type": "CONDITIONING",
+          "link": 47206
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            57906
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3538",
+      "type": "Krea2EncodeRebalance",
+      "title": "🖼️ Image Reference Edit",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 47194
+        },
+        {
+          "name": "image1",
+          "type": "IMAGE",
+          "link": 47195
+        },
+        {
+          "name": "image2",
+          "type": "IMAGE",
+          "link": 47196
+        },
+        {
+          "name": "image3",
+          "type": "IMAGE",
+          "link": 47266
+        },
+        {
+          "name": "image4",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "text",
+          "type": "STRING",
+          "link": 47197
+        }
+      ],
+      "outputs": [
+        {
+          "name": "conditioning",
+          "type": "CONDITIONING",
+          "links": [
+            47203,
+            47205
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3514",
+      "type": "GetNode",
+      "title": "Get_1refboost",
+      "mode": 4,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "links": [
+            47144,
+            47158
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3512",
+      "type": "VAEEncode",
+      "title": "VAE 2",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "pixels",
+          "type": "IMAGE",
+          "link": 47135
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 47136
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            47139,
+            47148
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3496",
+      "type": "LC Bypasser Panel",
+      "title": "Encoders",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "hub",
+          "type": "*",
+          "link": 47125
+        }
+      ],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3522",
+      "type": "Label (rgthree)",
+      "title": "🪪",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3521",
+      "type": "PrimitiveBoolean",
+      "title": "🪪 Use Identity Edit",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "BOOLEAN",
+          "type": "BOOLEAN",
+          "links": [
+            47147,
+            47149,
+            47151,
+            47153,
+            47155,
+            47157,
+            47159
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3506",
+      "type": "LC Groups Bypasser",
+      "title": "Controlnet",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "#   🥅 Controlnet",
+          "type": "BOOLEAN",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3527",
+      "type": "LoraLoaderModelOnly",
+      "title": "Identity Edit LoRA",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 47186
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            47137,
+            47152
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3495",
+      "type": "LCGetImage",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 47124
+        }
+      ],
+      "outputs": [
+        {
+          "name": "megapixels",
+          "type": "FLOAT",
+          "links": [
+            47168
+          ]
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "resolution",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "batch",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "aspect ratio",
+          "type": "STRING",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "174",
+      "type": "GetNode",
+      "title": "Get_Relay Image",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            57317,
+            59585
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3605",
+      "type": "Label (rgthree)",
+      "title": "👈",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3590",
+      "type": "LCAnySwitch",
+      "title": "Switch",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "any_01",
+          "type": "IMAGE",
+          "link": 53012
+        },
+        {
+          "name": "any_02",
+          "type": "*",
+          "link": 48402
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            48403
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3226",
+      "type": "Bookmark (rgthree)",
+      "title": "🔖",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "2719",
+      "type": "KreaMoodboardApply",
+      "title": "Apply Moodboard",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "link": 49365
+        },
+        {
+          "name": "negative_prompt",
+          "type": "STRING",
+          "link": 43410
+        },
+        {
+          "name": "moodboard_positive",
+          "type": "STRING",
+          "link": 32992
+        },
+        {
+          "name": "moodboard_negative",
+          "type": "STRING",
+          "link": 32993
+        },
+        {
+          "name": "metadata_json",
+          "type": "STRING",
+          "link": 32994
+        }
+      ],
+      "outputs": [
+        {
+          "name": "positive",
+          "type": "STRING",
+          "links": [
+            57910
+          ]
+        },
+        {
+          "name": "negative",
+          "type": "STRING",
+          "links": [
+            43876,
+            43881
+          ]
+        },
+        {
+          "name": "metadata_json",
+          "type": "STRING",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "2910",
+      "type": "LCNegative",
+      "title": "Negative (for detailers)",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "negative",
+          "type": "STRING",
+          "links": [
+            43410
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2917",
+      "type": "LCVRAMCacheClear",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "any",
+          "type": "*",
+          "link": 55973
+        }
+      ],
+      "outputs": [
+        {
+          "name": "any",
+          "type": "*",
+          "links": [
+            49365
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3132",
+      "type": "LCCivitaiStrip",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "text",
+          "type": "STRING",
+          "link": 57912
+        }
+      ],
+      "outputs": [
+        {
+          "name": "text",
+          "type": "STRING",
+          "links": [
+            46338
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3054",
+      "type": "LC Bypasser Panel",
+      "title": "Prompt 📝 Bypass",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "hub",
+          "type": "*",
+          "link": 43984
+        }
+      ],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3610",
+      "type": "LCVisionPromptEnhancer",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "vision_model",
+          "type": "LC_VISION_MODEL",
+          "link": 49432
+        },
+        {
+          "name": "image_1",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "image_2",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "prompt_text",
+          "type": "STRING",
+          "link": 49433
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": 50978
+        }
+      ],
+      "outputs": [
+        {
+          "name": "text",
+          "type": "STRING",
+          "links": [
+            55972
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3616",
+      "type": "SetNode",
+      "title": "Set_Vision Model",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "LC_VISION_MODEL",
+          "type": "LC_VISION_MODEL",
+          "link": 49598
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LC_VISION_MODEL",
+          "type": "LC_VISION_MODEL",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3615",
+      "type": "GetNode",
+      "title": "Get_Vision Model",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LC_VISION_MODEL",
+          "type": "LC_VISION_MODEL",
+          "links": [
+            49620
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3500",
+      "type": "GetNode",
+      "title": "Get_Seed",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "INT",
+          "type": "INT",
+          "links": [
+            49630
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3501",
+      "type": "LCTextRemove",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "text",
+          "type": "STRING",
+          "link": 49631
+        }
+      ],
+      "outputs": [
+        {
+          "name": "text",
+          "type": "STRING",
+          "links": [
+            49629
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3499",
+      "type": "SetNode",
+      "title": "Set_Prompt Tag",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "link": 49629
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3502",
+      "type": "LCNote",
+      "title": "Notes:",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3608",
+      "type": "LCVisionLoader",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "vision_model",
+          "type": "LC_VISION_MODEL",
+          "links": [
+            49432,
+            49598
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3628",
+      "type": "LCGetImage",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 49892
+        }
+      ],
+      "outputs": [
+        {
+          "name": "megapixels",
+          "type": "FLOAT",
+          "links": null
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "resolution",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "batch",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "aspect ratio",
+          "type": "STRING",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3647",
+      "type": "GetNode",
+      "title": "Get_Seed",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "INT",
+          "type": "INT",
+          "links": [
+            49894,
+            53017
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3519",
+      "type": "VAEEncode",
+      "title": "I2I 🖼️",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pixels",
+          "type": "IMAGE",
+          "link": 47176
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            47166,
+            47177
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3516",
+      "type": "LC Bypasser",
+      "title": "Image 1 bypass & Kill",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "Load Image  1 🖼️",
+          "type": "*",
+          "link": 47160
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 56374
+        },
+        {
+          "name": "Cropped Image & Resolution",
+          "type": "*",
+          "link": 47162
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 56375
+        },
+        {
+          "name": "Background ✂️",
+          "type": "*",
+          "link": 49975
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 56376
+        },
+        {
+          "name": "I2I 🖼️",
+          "type": "*",
+          "link": 47166
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 56370
+        },
+        {
+          "name": "LC Get Image 📐",
+          "type": "*",
+          "link": 47168
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 56379
+        },
+        {
+          "name": "LC Invert Boolean",
+          "type": "*",
+          "link": 56373
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 56378
+        },
+        {
+          "name": "",
+          "type": "*",
+          "link": null
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3680",
+      "type": "LCRemBG",
+      "title": "Background ✂️",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 49974
+        }
+      ],
+      "outputs": [
+        {
+          "name": "cutout",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": null
+        },
+        {
+          "name": "on_background",
+          "type": "IMAGE",
+          "links": [
+            49975,
+            49976
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3682",
+      "type": "LCRemBG",
+      "title": "Background ✂️",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 49982
+        }
+      ],
+      "outputs": [
+        {
+          "name": "cutout",
+          "type": "IMAGE",
+          "links": [
+            49981
+          ]
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": null
+        },
+        {
+          "name": "on_background",
+          "type": "IMAGE",
+          "links": [
+            49980
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3558",
+      "type": "LC Bypasser",
+      "title": "image 3 bypass stuff",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "Image 3",
+          "type": "*",
+          "link": 47258
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 56385
+        },
+        {
+          "name": "Image 3 reference",
+          "type": "*",
+          "link": 47260
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 56386
+        },
+        {
+          "name": "Background ✂️",
+          "type": "*",
+          "link": 49981
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 56384
+        },
+        {
+          "name": "",
+          "type": "*",
+          "link": null
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3683",
+      "type": "LCRemBG",
+      "title": "Background ✂️",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 49985
+        }
+      ],
+      "outputs": [
+        {
+          "name": "cutout",
+          "type": "IMAGE",
+          "links": [
+            49984
+          ]
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": null
+        },
+        {
+          "name": "on_background",
+          "type": "IMAGE",
+          "links": [
+            49983
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3562",
+      "type": "LC Bypasser",
+      "title": "image 4 bypass stuff",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "Image 4",
+          "type": "*",
+          "link": 47268
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 56388
+        },
+        {
+          "name": "Image 4 reference",
+          "type": "*",
+          "link": 47270
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 56389
+        },
+        {
+          "name": "Background ✂️",
+          "type": "*",
+          "link": 49984
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 56387
+        },
+        {
+          "name": "",
+          "type": "*",
+          "link": null
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3564",
+      "type": "LCAnySwitch",
+      "title": "Image 4 ref switch",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "any_01",
+          "type": "IMAGE",
+          "link": 49983
+        },
+        {
+          "name": "any_02",
+          "type": "IMAGE",
+          "link": 47276
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            47274
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3559",
+      "type": "LCAnySwitch",
+      "title": "Image 3 ref switch",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "any_01",
+          "type": "IMAGE",
+          "link": 49980
+        },
+        {
+          "name": "any_02",
+          "type": "IMAGE",
+          "link": 47265
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            47256
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3542",
+      "type": "LC Bypasser",
+      "title": "image 2 bypass stuff",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "Image 2",
+          "type": "*",
+          "link": 47207
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 56382
+        },
+        {
+          "name": "Image 2 reference",
+          "type": "*",
+          "link": 47209
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 56383
+        },
+        {
+          "name": "Background ✂️",
+          "type": "*",
+          "link": 49978
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 56381
+        },
+        {
+          "name": "",
+          "type": "*",
+          "link": null
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3545",
+      "type": "LCAnySwitch",
+      "title": "Image 2 ref switch",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "any_01",
+          "type": "IMAGE",
+          "link": 49979
+        },
+        {
+          "name": "any_02",
+          "type": "IMAGE",
+          "link": 47216
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            47190,
+            47196
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3681",
+      "type": "LCRemBG",
+      "title": "Background ✂️",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 49977
+        }
+      ],
+      "outputs": [
+        {
+          "name": "cutout",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": null
+        },
+        {
+          "name": "on_background",
+          "type": "IMAGE",
+          "links": [
+            49978,
+            49979
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3646",
+      "type": "LCColorMatch",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 51262
+        },
+        {
+          "name": "reference",
+          "type": "IMAGE",
+          "link": 49936
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            51263,
+            51635
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3645",
+      "type": "LCClarity",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 51264
+        },
+        {
+          "name": "skin_mask",
+          "type": "MASK",
+          "link": 55453
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            51265,
+            51637
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3643",
+      "type": "LCVibrance",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 51269
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            51296,
+            51640
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3642",
+      "type": "LCLiftGammaGain",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 51295
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            51269,
+            51639
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3641",
+      "type": "LCAutoWhiteBalance",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 51263
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            51264,
+            51636
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3634",
+      "type": "LCBloom",
+      "title": "LC Bloom ⬅️",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 51296
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            51275,
+            51641
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3632",
+      "type": "LCFilmStockBW",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 51664
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            51646,
+            52902
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3631",
+      "type": "LCFilmStockColor",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 52902
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            51647,
+            58484
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3621",
+      "type": "LCWatermark",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 49882
+        },
+        {
+          "name": "watermark",
+          "type": "IMAGE",
+          "link": 49883
+        },
+        {
+          "name": "watermark_mask",
+          "type": "MASK",
+          "link": 51656
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            49892,
+            49895,
+            49937,
+            53325
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3583",
+      "type": "LCImageLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3662",
+      "type": "LCPersonMask",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 49953
+        }
+      ],
+      "outputs": [
+        {
+          "name": "cutout",
+          "type": "IMAGE",
+          "links": []
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": [
+            55433,
+            55442,
+            55449
+          ]
+        },
+        {
+          "name": "raw_mask",
+          "type": "MASK",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3659",
+      "type": "LCImageDenoise",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 49950
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            49953,
+            55437,
+            55450
+          ]
+        },
+        {
+          "name": "noise_report",
+          "type": "STRING",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3674",
+      "type": "LCImageToTotalMegapixels",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 50180
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": []
+        },
+        {
+          "name": "resolution",
+          "type": "INT",
+          "links": [
+            49957,
+            49968
+          ]
+        },
+        {
+          "name": "megapixels",
+          "type": "FLOAT",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3670",
+      "type": "LCNormalBAE",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 50179
+        },
+        {
+          "name": "resolution",
+          "type": "INT",
+          "link": 49968
+        }
+      ],
+      "outputs": [
+        {
+          "name": "normal_map",
+          "type": "IMAGE",
+          "links": [
+            50174
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3664",
+      "type": "LCDepthAnythingV2",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 50178
+        },
+        {
+          "name": "resolution",
+          "type": "INT",
+          "link": 49957
+        }
+      ],
+      "outputs": [
+        {
+          "name": "depth",
+          "type": "IMAGE",
+          "links": [
+            50171
+          ]
+        },
+        {
+          "name": "depth_mask",
+          "type": "MASK",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3660",
+      "type": "LCRemBG",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 50177
+        }
+      ],
+      "outputs": [
+        {
+          "name": "cutout",
+          "type": "IMAGE",
+          "links": []
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": [
+            50170
+          ]
+        },
+        {
+          "name": "on_background",
+          "type": "IMAGE",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3715",
+      "type": "LCPreviewImage",
+      "title": "BAE Normal Map 🗺️",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 50174
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            50173
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3706",
+      "type": "LCPreviewImage",
+      "title": "Depth Map 🗺️",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 50171
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            50172
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3698",
+      "type": "LCLightingControlV2",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 50182
+        },
+        {
+          "name": "normal_map",
+          "type": "IMAGE",
+          "link": 50173
+        },
+        {
+          "name": "depth_map",
+          "type": "IMAGE",
+          "link": 50172
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 50169
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            50121
+          ]
+        },
+        {
+          "name": "shadow_mask",
+          "type": "MASK",
+          "links": [
+            50175
+          ]
+        },
+        {
+          "name": "light_layer",
+          "type": "IMAGE",
+          "links": [
+            50176
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3714",
+      "type": "LCPreviewMask",
+      "title": "Target Mask 🎭",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 50170
+        }
+      ],
+      "outputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": [
+            50169
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3717",
+      "type": "LCPreviewImage",
+      "title": "Light Layer ☀️",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 50176
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "3716",
+      "type": "LCPreviewMask",
+      "title": "Shadow Mask 🎭",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 50175
+        }
+      ],
+      "outputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "3685",
+      "type": "LCDynamicOverlay",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image_a",
+          "type": "IMAGE",
+          "link": 50181
+        },
+        {
+          "name": "image_b",
+          "type": "IMAGE",
+          "link": 50121
+        }
+      ],
+      "outputs": [
+        {
+          "name": "blended Image",
+          "type": "IMAGE",
+          "links": [
+            50184
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3719",
+      "type": "LCAnySwitch",
+      "title": "image switch",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "any_01",
+          "type": "IMAGE",
+          "link": 50184
+        },
+        {
+          "name": "any_02",
+          "type": "IMAGE",
+          "link": 50183
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            50185
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3696",
+      "type": "SetNode",
+      "title": "Set_Lighting Control 🔦",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "link": 50185
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3718",
+      "type": "LC Groups Bypasser",
+      "title": "Lighting Control",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "# Lighting Control 🔦",
+          "type": "BOOLEAN",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3695",
+      "type": "GetNode",
+      "title": "Get_Skin Realism",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            50177,
+            50178,
+            50179,
+            50180,
+            50181,
+            50182,
+            50183
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3636",
+      "type": "LCLensProfile",
+      "title": "LC Lens Profile ⬅️",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 51275
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            51276,
+            51642
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3708",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3711",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3592",
+      "type": "Fast Groups Bypasser (rgthree)",
+      "title": "VOSR2 Bypasser",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3586",
+      "type": "GetNode",
+      "title": "Get_detail image",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "links": [
+            48402,
+            53007
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3617",
+      "type": "LCShowText",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "text",
+          "type": "STRING",
+          "link": 49622
+        }
+      ],
+      "outputs": [
+        {
+          "name": "text",
+          "type": "STRING",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3618",
+      "type": "LCVisionCaption",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "vision_model",
+          "type": "LC_VISION_MODEL",
+          "link": 49620
+        },
+        {
+          "name": "reference_image_1",
+          "type": "IMAGE",
+          "link": 49621
+        },
+        {
+          "name": "reference_image_2",
+          "type": "IMAGE",
+          "link": 49632
+        },
+        {
+          "name": "reference_image_3",
+          "type": "IMAGE",
+          "link": 49633
+        },
+        {
+          "name": "reference_video",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": 49630
+        }
+      ],
+      "outputs": [
+        {
+          "name": "text",
+          "type": "STRING",
+          "links": [
+            49622,
+            49631
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2909",
+      "type": "LCPositive",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "positive",
+          "type": "STRING",
+          "links": [
+            43855
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3710",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3667",
+      "type": "GetNode",
+      "title": "Get_VOSR2 Image",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            49950,
+            52026
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3015",
+      "type": "LCPipeEdit",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "link": 43930
+        },
+        {
+          "name": "model_1",
+          "type": "MODEL",
+          "link": 57914
+        },
+        {
+          "name": "clip_1",
+          "type": "CLIP",
+          "link": 50976
+        },
+        {
+          "name": "vae_1",
+          "type": "VAE",
+          "link": 51958
+        },
+        {
+          "name": "model_2",
+          "type": "MODEL",
+          "link": null
+        },
+        {
+          "name": "clip_2",
+          "type": "CLIP",
+          "link": null
+        },
+        {
+          "name": "vae_2",
+          "type": "VAE",
+          "link": null
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": null
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "link": null
+        },
+        {
+          "name": "batch",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "positive_prompt",
+          "type": "STRING",
+          "link": 57911
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": null
+        },
+        {
+          "name": "negative_prompt",
+          "type": "STRING",
+          "link": 43881
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 43877
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": 50980
+        },
+        {
+          "name": "total_steps",
+          "type": "INT",
+          "link": 43882
+        },
+        {
+          "name": "cfg_1",
+          "type": "FLOAT",
+          "link": 43883
+        },
+        {
+          "name": "denoise",
+          "type": "FLOAT",
+          "link": 43884
+        },
+        {
+          "name": "step_swap",
+          "type": "INT",
+          "link": 43885
+        },
+        {
+          "name": "cfg_2",
+          "type": "FLOAT",
+          "link": 43886
+        },
+        {
+          "name": "sampler_name",
+          "type": "COMBO",
+          "link": 43887
+        },
+        {
+          "name": "scheduler",
+          "type": "COMBO",
+          "link": 43888
+        },
+        {
+          "name": "detailer_steps",
+          "type": "INT",
+          "link": 43889
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "links": [
+            43941,
+            46337
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3761",
+      "type": "LCSeed",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "seed",
+          "type": "INT",
+          "links": [
+            50978,
+            50979,
+            50980
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3697",
+      "type": "GetNode",
+      "title": "Get_Lighting Control 🔦",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            51261
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3652",
+      "type": "GetNode",
+      "title": "Get_Org pic",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            49936
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3686",
+      "type": "SetNode",
+      "title": "Set_Skin Realism",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "link": 55436
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3768",
+      "type": "LCImageLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "2343",
+      "type": "Fast Groups Bypasser (rgthree)",
+      "title": "Bypasser",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "3769",
+      "type": "LCImageLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3620",
+      "type": "LoadImage",
+      "title": "Load watermark",
+      "mode": 4,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            49883,
+            53326
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": [
+            51656
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3624",
+      "type": "LCApplyLUT",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 51298
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            51273,
+            51649
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3629",
+      "type": "LCFilmGrain",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 51297
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": 49894
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            51651,
+            58473
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3773",
+      "type": "LCPhoneFilters",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 51273
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            51297,
+            51650
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3774",
+      "type": "LCDirectionalBlur",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 58484
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            51298,
+            51648
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3623",
+      "type": "LCImageCrop",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 51261
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            51262,
+            51281,
+            51634
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3622",
+      "type": "LCTextOverlay",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 58474
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            49882,
+            53019
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3648",
+      "type": "LCNotify",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "any",
+          "type": "*",
+          "link": 49937
+        }
+      ],
+      "outputs": [
+        {
+          "name": "any",
+          "type": "*",
+          "links": [
+            53329
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3630",
+      "type": "SetNode",
+      "title": "Set_Pro Post",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "link": 49895
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "2720",
+      "type": "KreaMoodboardVisualBrowser",
+      "title": "Krea Moodboard 📝",
+      "mode": 4,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "positive",
+          "type": "STRING",
+          "links": [
+            32992
+          ]
+        },
+        {
+          "name": "negative",
+          "type": "STRING",
+          "links": [
+            32993
+          ]
+        },
+        {
+          "name": "title",
+          "type": "STRING",
+          "links": []
+        },
+        {
+          "name": "uuid",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "url",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "metadata_json",
+          "type": "STRING",
+          "links": [
+            32994
+          ]
+        },
+        {
+          "name": "preview",
+          "type": "STRING",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3391",
+      "type": "LCSaveImageMetadata",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "link": 46337
+        },
+        {
+          "name": "positive",
+          "type": "STRING",
+          "link": 46338
+        }
+      ],
+      "outputs": [
+        {
+          "name": "metadata",
+          "type": "LC_SAVE_META",
+          "links": [
+            46340
+          ]
+        },
+        {
+          "name": "parameters",
+          "type": "STRING",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3712",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3760",
+      "type": "LCLoraLoader",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 55761
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 51955
+        }
+      ],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": [
+            57913
+          ]
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "links": [
+            50976,
+            50977,
+            57869
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3777",
+      "type": "LCNote",
+      "title": "LC123 Settings ⚙️",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3778",
+      "type": "LCNote",
+      "title": "Instructions",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3779",
+      "type": "LCNote",
+      "title": "💡Tips & Tricks",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3781",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3782",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3783",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3784",
+      "type": "LCNote",
+      "title": "Krea Moodboard",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3785",
+      "type": "LCNote",
+      "title": "LC Vision Prompt Enhancer 📝",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3789",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3790",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3794",
+      "type": "LCNote",
+      "title": "LC Lighting Control V2 🔦",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3795",
+      "type": "LCNote",
+      "title": "LC Notify 🔊",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3799",
+      "type": "LCDepthAnythingV2",
+      "title": "LC Depth Anything V2 🗺️",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 51281
+        }
+      ],
+      "outputs": [
+        {
+          "name": "depth",
+          "type": "IMAGE",
+          "links": [
+            51282,
+            51301
+          ]
+        },
+        {
+          "name": "depth_mask",
+          "type": "MASK",
+          "links": [
+            51293
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3800",
+      "type": "LCDepthFX",
+      "title": "LC Depth FX 🌫️ ⬅️",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 51265
+        },
+        {
+          "name": "depth_map",
+          "type": "IMAGE",
+          "link": 51282
+        },
+        {
+          "name": "focus_mask",
+          "type": "MASK",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            51295,
+            51302
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3801",
+      "type": "LCBloom",
+      "title": "LC Bloom · Halation ⬅️",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 51276
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            51644,
+            51663
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3619",
+      "type": "LCNote",
+      "title": "🎨 Post Processing Suite",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3802",
+      "type": "LCPreviewMask",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 51293
+        }
+      ],
+      "outputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3804",
+      "type": "LCBypassRelay",
+      "title": "LC Depth FX 🌫️",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "any_1",
+          "type": "*",
+          "link": 51301
+        },
+        {
+          "name": "any_2",
+          "type": "*",
+          "link": 51302
+        },
+        {
+          "name": "any_3",
+          "type": "*",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": [
+            51638
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3809",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3820",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3827",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3832",
+      "type": "LCVignette",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 51663
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            51645,
+            51664
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3833",
+      "type": "LC Bypasser",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "LC Image Crop 🖼️🔪",
+          "type": "*",
+          "link": 51634
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Color Match 🎨",
+          "type": "*",
+          "link": 51635
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Auto White Balance",
+          "type": "*",
+          "link": 51636
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Sharpen Pro",
+          "type": "*",
+          "link": 51637
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Depth FX 🌫️",
+          "type": "*",
+          "link": 51638
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Lift Gamma Gain",
+          "type": "*",
+          "link": 51639
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Vibrance",
+          "type": "*",
+          "link": 51640
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Bloom ⬅️",
+          "type": "*",
+          "link": 51641
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Lens Profile ⬅️",
+          "type": "*",
+          "link": 51642
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Bloom · Halation ⬅️",
+          "type": "*",
+          "link": 51644
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Vignette",
+          "type": "*",
+          "link": 51645
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Film Stock (B&W)",
+          "type": "*",
+          "link": 51646
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Film Stock (Color)",
+          "type": "*",
+          "link": 51647
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Directional Blur",
+          "type": "*",
+          "link": 51648
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Apply LUT",
+          "type": "*",
+          "link": 51649
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Phone Filters 📱",
+          "type": "*",
+          "link": 51650
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Film Grain",
+          "type": "*",
+          "link": 51651
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Natural Look 🍃",
+          "type": "*",
+          "link": 53018
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Text Overlay",
+          "type": "*",
+          "link": 53019
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Watermark 💧",
+          "type": "*",
+          "link": 53328
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Notify 🔊",
+          "type": "*",
+          "link": 53329
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "",
+          "type": "*",
+          "link": null
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": [
+            51655
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3834",
+      "type": "LC Bypasser Panel",
+      "title": "Option Bypass",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "hub",
+          "type": "*",
+          "link": 51655
+        }
+      ],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3837",
+      "type": "LCImageLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3838",
+      "type": "LCVRAMCacheClear",
+      "title": "VRAM Cache Clear",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "any",
+          "type": "*",
+          "link": 52398
+        }
+      ],
+      "outputs": [
+        {
+          "name": "any",
+          "type": "*",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3841",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3857",
+      "type": "LCOptimizer",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": [
+            55762
+          ]
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "links": [
+            51955
+          ]
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "links": [
+            51958,
+            51960
+          ]
+        },
+        {
+          "name": "summary",
+          "type": "STRING",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3858",
+      "type": "LCAnySwitch",
+      "title": "Sampler switch",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "any_01",
+          "type": "COMBO",
+          "link": 51966
+        },
+        {
+          "name": "any_02",
+          "type": "COMBO",
+          "link": 51967
+        }
+      ],
+      "outputs": [
+        {
+          "name": "COMBO",
+          "type": "COMBO",
+          "links": [
+            52338
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3859",
+      "type": "LC Bypasser",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "🤡 ClownSamplerSelector",
+          "type": "*",
+          "link": 51973
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Speed Boost (BETA) 🚀",
+          "type": "*",
+          "link": 52761
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "LC Detail Daemon (BETA)",
+          "type": "*",
+          "link": 52762
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "Notify 🔊",
+          "type": "*",
+          "link": 52763
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "",
+          "type": "*",
+          "link": null
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": [
+            51975
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3860",
+      "type": "LC Bypasser Panel",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "hub",
+          "type": "*",
+          "link": 51975
+        }
+      ],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3861",
+      "type": "LCNote",
+      "title": "🧠 Notes",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3864",
+      "type": "LCBatchImageComparer",
+      "title": "Skin Compare",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image_a",
+          "type": "IMAGE",
+          "link": 52026
+        },
+        {
+          "name": "image_b",
+          "type": "IMAGE",
+          "link": 55451
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3867",
+      "type": "GetNode",
+      "title": "Get_Seed",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "INT",
+          "type": "INT",
+          "links": [
+            55435
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3870",
+      "type": "LCImageRotatePad",
+      "title": "Outpaint Rotate + Pad 🔄",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 52089
+        }
+      ],
+      "outputs": [
+        {
+          "name": "control_image",
+          "type": "IMAGE",
+          "links": [
+            52308
+          ]
+        },
+        {
+          "name": "control_mask",
+          "type": "MASK",
+          "links": [
+            52310
+          ]
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3878",
+      "type": "LCKrea2AnyPaint",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 52085
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 52086
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 52087
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 52306
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 52305
+        },
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "link": 52116
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": 52184
+        },
+        {
+          "name": "steps",
+          "type": "INT",
+          "link": 52185
+        },
+        {
+          "name": "sampler_name",
+          "type": "COMBO",
+          "link": 52186
+        },
+        {
+          "name": "scheduler",
+          "type": "COMBO",
+          "link": 52187
+        },
+        {
+          "name": "crop_to_mask",
+          "type": "BOOLEAN",
+          "link": 52192
+        },
+        {
+          "name": "inpaint_resolution",
+          "type": "INT",
+          "link": 52900
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            52103,
+            52107,
+            52120
+          ]
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3879",
+      "type": "GetNode",
+      "title": "Get_Pipe",
+      "mode": 4,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LC_PIPE",
+          "type": "LC_PIPE",
+          "links": [
+            52084
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3880",
+      "type": "LCPipeOut",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "link": 52084
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "links": null
+        },
+        {
+          "name": "Model 1",
+          "type": "MODEL",
+          "links": [
+            52085
+          ]
+        },
+        {
+          "name": "Clip 1",
+          "type": "CLIP",
+          "links": [
+            52086
+          ]
+        },
+        {
+          "name": "VAE 1",
+          "type": "VAE",
+          "links": [
+            52087
+          ]
+        },
+        {
+          "name": "Model 2",
+          "type": "MODEL",
+          "links": null
+        },
+        {
+          "name": "Clip 2",
+          "type": "CLIP",
+          "links": null
+        },
+        {
+          "name": "VAE 2",
+          "type": "VAE",
+          "links": null
+        },
+        {
+          "name": "Image",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "name": "Mask",
+          "type": "MASK",
+          "links": null
+        },
+        {
+          "name": "Width",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "Height",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "Latent",
+          "type": "LATENT",
+          "links": null
+        },
+        {
+          "name": "Batch",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "Positive prompt",
+          "type": "STRING",
+          "links": [
+            52115
+          ]
+        },
+        {
+          "name": "Positive conditioning",
+          "type": "CONDITIONING",
+          "links": null
+        },
+        {
+          "name": "Negative prompt",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "Negative conditioning",
+          "type": "CONDITIONING",
+          "links": null
+        },
+        {
+          "name": "Seed",
+          "type": "INT",
+          "links": [
+            52184
+          ]
+        },
+        {
+          "name": "total_steps",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "cfg_1",
+          "type": "FLOAT",
+          "links": null
+        },
+        {
+          "name": "denoise",
+          "type": "FLOAT",
+          "links": null
+        },
+        {
+          "name": "step_swap",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "cfg_2",
+          "type": "FLOAT",
+          "links": null
+        },
+        {
+          "name": "sampler_name",
+          "type": "COMBO",
+          "links": [
+            52186
+          ]
+        },
+        {
+          "name": "scheduler",
+          "type": "COMBO",
+          "links": [
+            52187
+          ]
+        },
+        {
+          "name": "detailer_steps",
+          "type": "INT",
+          "links": [
+            52185
+          ]
+        },
+        {
+          "name": "protect_mask",
+          "type": "MASK",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3881",
+      "type": "GetNode",
+      "title": "Get_RD Post Stop",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "links": [
+            52089,
+            52104,
+            52108,
+            52901,
+            55393
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3888",
+      "type": "LCBatchImageComparer",
+      "title": "Anypaint Compare",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image_a",
+          "type": "IMAGE",
+          "link": 52104
+        },
+        {
+          "name": "image_b",
+          "type": "IMAGE",
+          "link": 52103
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "3889",
+      "type": "SetNode",
+      "title": "Set_Anypaint image",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "link": 52105
+        }
+      ],
+      "outputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3890",
+      "type": "LCAnySwitch",
+      "title": "image bypass switch",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "any_01",
+          "type": "IMAGE",
+          "link": 52107
+        },
+        {
+          "name": "any_02",
+          "type": "*",
+          "link": 52108
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            52105
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3892",
+      "type": "LCPositive",
+      "title": "Anypaint prompt",
+      "mode": 4,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "positive",
+          "type": "STRING",
+          "links": [
+            52114
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3893",
+      "type": "LCNote",
+      "title": "How to use",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3894",
+      "type": "LCBooleanSwitch",
+      "title": "Prompt Selector ✍🏼",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "on_true",
+          "type": "*",
+          "link": 52114
+        },
+        {
+          "name": "on_false",
+          "type": "*",
+          "link": 52115
+        }
+      ],
+      "outputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "links": [
+            52116
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3896",
+      "type": "LCPreviewMask",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 52312
+        }
+      ],
+      "outputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3897",
+      "type": "LCVRAMCacheClear",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "any",
+          "type": "*",
+          "link": 52120
+        }
+      ],
+      "outputs": [
+        {
+          "name": "any",
+          "type": "*",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3898",
+      "type": "Fast Groups Bypasser (rgthree)",
+      "title": "Anypaint 🖌️ Bypasser",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "3899",
+      "type": "Label (rgthree)",
+      "title": "👈",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3900",
+      "type": "Label (rgthree)",
+      "title": "👈",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3901",
+      "type": "Label (rgthree)",
+      "title": "👈",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3903",
+      "type": "Bookmark (rgthree)",
+      "title": "🔖",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3905",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3907",
+      "type": "LCDetailDaemon",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "sampler",
+          "type": "SAMPLER",
+          "link": 52354
+        },
+        {
+          "name": "sigmas",
+          "type": "SIGMAS",
+          "link": 52751
+        }
+      ],
+      "outputs": [
+        {
+          "name": "SAMPLER",
+          "type": "SAMPLER",
+          "links": [
+            52750,
+            52762
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3908",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3914",
+      "type": "PrimitiveBoolean",
+      "title": "Inpaint or Outpaint?",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "value",
+          "type": "BOOLEAN",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "BOOLEAN",
+          "type": "BOOLEAN",
+          "links": [
+            52192,
+            52303,
+            52304,
+            52887,
+            52888
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3923",
+      "type": "LCBooleanSwitch",
+      "title": "Image boolean",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "on_true",
+          "type": "*",
+          "link": 55394
+        },
+        {
+          "name": "on_false",
+          "type": "*",
+          "link": 52308
+        },
+        {
+          "name": "state",
+          "type": "BOOLEAN",
+          "link": 52303
+        }
+      ],
+      "outputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "links": [
+            52306,
+            52326
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3924",
+      "type": "LCBooleanSwitch",
+      "title": "Mask boolean",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "on_true",
+          "type": "*",
+          "link": 55395
+        },
+        {
+          "name": "on_false",
+          "type": "*",
+          "link": 52310
+        },
+        {
+          "name": "state",
+          "type": "BOOLEAN",
+          "link": 52304
+        }
+      ],
+      "outputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "links": [
+            52305,
+            52312
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3925",
+      "type": "LCPreviewImage",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 52326
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3927",
+      "type": "LCSigmas",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 52335
+        },
+        {
+          "name": "model_2",
+          "type": "MODEL",
+          "link": 52336
+        },
+        {
+          "name": "image_size_latent",
+          "type": "LATENT",
+          "link": 52337
+        },
+        {
+          "name": "sampler",
+          "type": "COMBO",
+          "link": 52338
+        },
+        {
+          "name": "base_scheduler",
+          "type": "COMBO",
+          "link": 52340
+        },
+        {
+          "name": "steps",
+          "type": "INT",
+          "link": 52341
+        },
+        {
+          "name": "step_swap",
+          "type": "INT",
+          "link": 52342
+        },
+        {
+          "name": "denoise",
+          "type": "FLOAT",
+          "link": 52343
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": 52344
+        }
+      ],
+      "outputs": [
+        {
+          "name": "sigmas_high",
+          "type": "SIGMAS",
+          "links": [
+            52349
+          ]
+        },
+        {
+          "name": "sigmas_low",
+          "type": "SIGMAS",
+          "links": [
+            52350,
+            52751
+          ]
+        },
+        {
+          "name": "noise_high",
+          "type": "NOISE",
+          "links": [
+            52351
+          ]
+        },
+        {
+          "name": "noise_low",
+          "type": "NOISE",
+          "links": [
+            52352
+          ]
+        },
+        {
+          "name": "info",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "sigmas_full",
+          "type": "SIGMAS",
+          "links": null
+        },
+        {
+          "name": "sampler",
+          "type": "SAMPLER",
+          "links": [
+            52354,
+            52759
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3980",
+      "type": "LCNote",
+      "title": "Realism 💵💎🪙🤑",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3981",
+      "type": "LCSpeedBoost",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "sampler",
+          "type": "SAMPLER",
+          "link": 52759
+        }
+      ],
+      "outputs": [
+        {
+          "name": "SAMPLER",
+          "type": "SAMPLER",
+          "links": [
+            52752,
+            52761
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3987",
+      "type": "Bookmark (rgthree)",
+      "title": "🔖",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3988",
+      "type": "LCTimer",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "3989",
+      "type": "LCLight",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "value",
+          "type": "BOOLEAN",
+          "link": 52888
+        }
+      ],
+      "outputs": []
+    },
+    {
+      "id": "3990",
+      "type": "LCLight",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "value",
+          "type": "BOOLEAN",
+          "link": 52887
+        }
+      ],
+      "outputs": []
+    },
+    {
+      "id": "3993",
+      "type": "LCGetImage",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 52901
+        }
+      ],
+      "outputs": [
+        {
+          "name": "megapixels",
+          "type": "FLOAT",
+          "links": null
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "resolution",
+          "type": "INT",
+          "links": [
+            52900
+          ]
+        },
+        {
+          "name": "batch",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "aspect ratio",
+          "type": "STRING",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "3995",
+      "type": "LCNaturalLook",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 58473
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": 53017
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            53018,
+            58474
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4007",
+      "type": "Fast Groups Bypasser (rgthree)",
+      "title": "pssst....over here 🤫",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "4008",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4009",
+      "type": "LCBatchImageComparer",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image_a",
+          "type": "IMAGE",
+          "link": 52957
+        },
+        {
+          "name": "image_b",
+          "type": "IMAGE",
+          "link": 52958
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "4010",
+      "type": "LCControlPanel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "value_1",
+          "type": "*",
+          "links": [
+            52970
+          ]
+        },
+        {
+          "name": "value_2",
+          "type": "*",
+          "links": [
+            52972
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4011",
+      "type": "LCControlPanel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "value_1",
+          "type": "*",
+          "links": [
+            52963
+          ]
+        },
+        {
+          "name": "value_2",
+          "type": "*",
+          "links": [
+            52965
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4012",
+      "type": "LCControlPanel",
+      "title": "",
+      "mode": 4,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "value_1",
+          "type": "*",
+          "links": [
+            52977
+          ]
+        },
+        {
+          "name": "value_2",
+          "type": "*",
+          "links": [
+            52979
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4013",
+      "type": "LCSmartInpaintPipe",
+      "title": "Face Detailer",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "link": 52959
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 52960
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 52961
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": null
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": null
+        },
+        {
+          "name": "inpaint_positive",
+          "type": "CONDITIONING",
+          "link": 52962
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": null
+        },
+        {
+          "name": "feather",
+          "type": "FLOAT",
+          "link": 52963
+        },
+        {
+          "name": "inpaint_resolution",
+          "type": "INT",
+          "link": 52964
+        },
+        {
+          "name": "denoise",
+          "type": "FLOAT",
+          "link": 52965
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "links": [
+            52966
+          ]
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            52967,
+            52996
+          ]
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": [
+            52984
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4014",
+      "type": "LCSmartInpaintPipe",
+      "title": "Eyes Detailer",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "link": 52966
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 52967
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 52968
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": null
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": null
+        },
+        {
+          "name": "inpaint_positive",
+          "type": "CONDITIONING",
+          "link": 52969
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": null
+        },
+        {
+          "name": "feather",
+          "type": "FLOAT",
+          "link": 52970
+        },
+        {
+          "name": "inpaint_resolution",
+          "type": "INT",
+          "link": 52971
+        },
+        {
+          "name": "denoise",
+          "type": "FLOAT",
+          "link": 52972
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "links": [
+            52973
+          ]
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            52974,
+            52994
+          ]
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": [
+            52983
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4015",
+      "type": "LCSmartInpaintPipe",
+      "title": "Hand Detailer",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "link": 52973
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 52974
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 52975
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": null
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": null
+        },
+        {
+          "name": "inpaint_positive",
+          "type": "CONDITIONING",
+          "link": 52976
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": null
+        },
+        {
+          "name": "feather",
+          "type": "FLOAT",
+          "link": 52977
+        },
+        {
+          "name": "inpaint_resolution",
+          "type": "INT",
+          "link": 52978
+        },
+        {
+          "name": "denoise",
+          "type": "FLOAT",
+          "link": 52979
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "links": [
+            52999
+          ]
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            52958,
+            52987,
+            52995
+          ]
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": [
+            52982
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4016",
+      "type": "LCPositive",
+      "title": "Detailer Positive",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "positive",
+          "type": "STRING",
+          "links": [
+            52998
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4017",
+      "type": "LCPositive",
+      "title": "Detailer Positive",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "positive",
+          "type": "STRING",
+          "links": [
+            52991
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4018",
+      "type": "LCPositive",
+      "title": "Detailer Positive",
+      "mode": 4,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "positive",
+          "type": "STRING",
+          "links": [
+            52993
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4019",
+      "type": "LCSlider",
+      "title": "Inpaint Resolution",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "links": [
+            52964,
+            52971,
+            52978
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4020",
+      "type": "LCLoraLoader",
+      "title": "character or detailer LoRA (optional)",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 52980
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 52981
+        }
+      ],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": [
+            52985
+          ]
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "links": [
+            52990,
+            52992,
+            52997
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4021",
+      "type": "LCPreviewMask",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 52982
+        }
+      ],
+      "outputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "4022",
+      "type": "LCPreviewMask",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 52983
+        }
+      ],
+      "outputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "4023",
+      "type": "LCPreviewMask",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 52984
+        }
+      ],
+      "outputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "4024",
+      "type": "ModelSamplingAuraFlow",
+      "title": "ModelSamplingAuraFloFromProgressive",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 52985
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            52961,
+            52968,
+            52975
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4025",
+      "type": "GetNode",
+      "title": "Get_Anypaint image",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "links": [
+            52957,
+            52960,
+            52988
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4026",
+      "type": "LCDetailPipeOut",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "link": 52986
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "links": []
+        },
+        {
+          "name": "Model 1",
+          "type": "MODEL",
+          "links": [
+            52980
+          ]
+        },
+        {
+          "name": "Clip 1",
+          "type": "CLIP",
+          "links": [
+            52981
+          ]
+        },
+        {
+          "name": "VAE 1",
+          "type": "VAE",
+          "links": []
+        },
+        {
+          "name": "Positive prompt",
+          "type": "STRING",
+          "links": []
+        },
+        {
+          "name": "Positive conditioning",
+          "type": "CONDITIONING",
+          "links": []
+        },
+        {
+          "name": "Negative prompt",
+          "type": "STRING",
+          "links": []
+        },
+        {
+          "name": "Negative conditioning",
+          "type": "CONDITIONING",
+          "links": []
+        },
+        {
+          "name": "Seed",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "cfg_1",
+          "type": "FLOAT",
+          "links": []
+        },
+        {
+          "name": "sampler_name",
+          "type": "COMBO",
+          "links": []
+        },
+        {
+          "name": "scheduler",
+          "type": "COMBO",
+          "links": []
+        },
+        {
+          "name": "detailer_steps",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "protect_mask",
+          "type": "MASK",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "4027",
+      "type": "GetNode",
+      "title": "Get_Pipe",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LC_PIPE",
+          "type": "LC_PIPE",
+          "links": [
+            52959,
+            52986
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4028",
+      "type": "LCAnySwitch",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "any_01",
+          "type": "IMAGE",
+          "link": 52987
+        },
+        {
+          "name": "any_02",
+          "type": "*",
+          "link": 52988
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            52989
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4029",
+      "type": "SetNode",
+      "title": "Set_detail image",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "link": 52989
+        }
+      ],
+      "outputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "4032",
+      "type": "LCPromptToConditioning",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 52990
+        },
+        {
+          "name": "string",
+          "type": "STRING",
+          "link": 52991
+        }
+      ],
+      "outputs": [
+        {
+          "name": "conditioning",
+          "type": "CONDITIONING",
+          "links": [
+            52969
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4033",
+      "type": "LCPromptToConditioning",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 52992
+        },
+        {
+          "name": "string",
+          "type": "STRING",
+          "link": 52993
+        }
+      ],
+      "outputs": [
+        {
+          "name": "conditioning",
+          "type": "CONDITIONING",
+          "links": [
+            52976
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4034",
+      "type": "LCVRAMCacheClear",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "any",
+          "type": "*",
+          "link": 52994
+        }
+      ],
+      "outputs": [
+        {
+          "name": "any",
+          "type": "*",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "4035",
+      "type": "LCVRAMCacheClear",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "any",
+          "type": "*",
+          "link": 52995
+        }
+      ],
+      "outputs": [
+        {
+          "name": "any",
+          "type": "*",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "4036",
+      "type": "LCVRAMCacheClear",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "any",
+          "type": "*",
+          "link": 52996
+        }
+      ],
+      "outputs": [
+        {
+          "name": "any",
+          "type": "*",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "4037",
+      "type": "LCPromptToConditioning",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 52997
+        },
+        {
+          "name": "string",
+          "type": "STRING",
+          "link": 52998
+        }
+      ],
+      "outputs": [
+        {
+          "name": "conditioning",
+          "type": "CONDITIONING",
+          "links": [
+            52962
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4038",
+      "type": "SetNode",
+      "title": "Set_Detailer Pipe",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "LC_PIPE",
+          "type": "LC_PIPE",
+          "link": 52999
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LC_PIPE",
+          "type": "LC_PIPE",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "4041",
+      "type": "LCNote",
+      "title": "LC VOSR2 Upscale🧩",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4042",
+      "type": "LCNote",
+      "title": "**LC Smart Detailer 🩹**",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4043",
+      "type": "GetNode",
+      "title": "Get_Detailer Pipe",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LC_PIPE",
+          "type": "LC_PIPE",
+          "links": [
+            53011
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4046",
+      "type": "LCVOSRUpscalePipe",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "link": 53011
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 53007
+        },
+        {
+          "name": "upscale_by",
+          "type": "COMBO",
+          "link": 53008
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": 53009
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "LC_PIPE",
+          "links": [
+            53013
+          ]
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            53012
+          ]
+        },
+        {
+          "name": "protected",
+          "type": "MASK",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "4047",
+      "type": "LCComboSelector",
+      "title": "Upscale Size",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "value",
+          "type": "COMBO",
+          "links": [
+            53008
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4048",
+      "type": "SetNode",
+      "title": "Set_VOSR2 Pipe",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "LC_PIPE",
+          "type": "LC_PIPE",
+          "link": 53013
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LC_PIPE",
+          "type": "LC_PIPE",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "4052",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4054",
+      "type": "LCNote",
+      "title": "LC Natural Look 🍃",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4059",
+      "type": "LCNote",
+      "title": "Hands 🤲🏼",
+      "mode": 4,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4060",
+      "type": "LCBypassRelay",
+      "title": "LC Watermark 💧",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "any_1",
+          "type": "*",
+          "link": 53325
+        },
+        {
+          "name": "any_2",
+          "type": "*",
+          "link": 53326
+        },
+        {
+          "name": "any_3",
+          "type": "*",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": [
+            53328
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4062",
+      "type": "LCNote",
+      "title": "LC Model Optimizer ⚡",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4064",
+      "type": "PrimitiveString",
+      "title": "Prefix",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            54466,
+            54467
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4065",
+      "type": "GetNode",
+      "title": "Get_Relay Image",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            54470
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4066",
+      "type": "LCEasyFolder",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "prefix",
+          "type": "STRING",
+          "link": 54466
+        }
+      ],
+      "outputs": [
+        {
+          "name": "filename_prefix",
+          "type": "STRING",
+          "links": [
+            54469
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4067",
+      "type": "GetNode",
+      "title": "Get_Metadata 🏷️",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LC_SAVE_META",
+          "type": "LC_SAVE_META",
+          "links": [
+            54471
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4068",
+      "type": "LCAdvancedFolder",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "prefix",
+          "type": "STRING",
+          "link": 54467
+        }
+      ],
+      "outputs": [
+        {
+          "name": "filename",
+          "type": "STRING",
+          "links": [
+            54472
+          ]
+        },
+        {
+          "name": "path",
+          "type": "STRING",
+          "links": [
+            54473
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4069",
+      "type": "GetNode",
+      "title": "Get_Rough Draft",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            54468
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4070",
+      "type": "SaveImage",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 54468
+        },
+        {
+          "name": "filename_prefix",
+          "type": "STRING",
+          "link": 54469
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "4071",
+      "type": "LCSaveImage",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 54470
+        },
+        {
+          "name": "metadata",
+          "type": "LC_SAVE_META",
+          "link": 54471
+        },
+        {
+          "name": "filename",
+          "type": "STRING",
+          "link": 54472
+        },
+        {
+          "name": "path",
+          "type": "STRING",
+          "link": 54473
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": []
+        },
+        {
+          "name": "saved_as",
+          "type": "STRING",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "4072",
+      "type": "LCNote",
+      "title": "💾 Save & 📂 Folder Notes:",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4073",
+      "type": "Fast Groups Bypasser (rgthree)",
+      "title": "Save selcetor",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "4075",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4076",
+      "type": "LCNote",
+      "title": "Last Image holder",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4077",
+      "type": "GetNode",
+      "title": "Get_Rough Draft",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            55357
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4078",
+      "type": "GetNode",
+      "title": "Get_Pro Post",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            55358
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4079",
+      "type": "GetNode",
+      "title": "Get_Seed",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "INT",
+          "type": "INT",
+          "links": [
+            55362
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4080",
+      "type": "LCBooleanSwitch",
+      "title": "Hold at Draft (off for Final)",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "on_true",
+          "type": "*",
+          "link": 55357
+        },
+        {
+          "name": "on_false",
+          "type": "*",
+          "link": 55358
+        }
+      ],
+      "outputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "links": [
+            55359,
+            55361
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4081",
+      "type": "LCBatchImageComparer",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image_a",
+          "type": "IMAGE",
+          "link": 55359
+        },
+        {
+          "name": "image_b",
+          "type": "IMAGE",
+          "link": 55360
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "4082",
+      "type": "LCLastImageHolder",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "new_image",
+          "type": "IMAGE",
+          "link": 55361
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": 55362
+        }
+      ],
+      "outputs": [
+        {
+          "name": "held image",
+          "type": "IMAGE",
+          "links": [
+            55360
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4089",
+      "type": "LCTouchMask",
+      "title": "",
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 55393
+        }
+      ],
+      "outputs": [
+        {
+          "name": "control_image",
+          "type": "IMAGE",
+          "links": [
+            55394
+          ]
+        },
+        {
+          "name": "control_mask",
+          "type": "MASK",
+          "links": [
+            55395
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4094",
+      "type": "LCNote",
+      "title": "Skins stuffs",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4095",
+      "type": "LCPreviewMask",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 55433
+        }
+      ],
+      "outputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": [
+            55443
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4096",
+      "type": "LCSkinMaster",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 55450
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 55449
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": 55435
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            55436,
+            55444,
+            55451
+          ]
+        },
+        {
+          "name": "skin_mask",
+          "type": "MASK",
+          "links": [
+            55452
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4097",
+      "type": "LC Bypasser",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "LC Image Denoise",
+          "type": "*",
+          "link": 55437
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 55445
+        },
+        {
+          "name": "LC Person Mask 🧍",
+          "type": "*",
+          "link": 55442
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 55446
+        },
+        {
+          "name": "LC Preview Mask 🎭",
+          "type": "*",
+          "link": 55443
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 55447
+        },
+        {
+          "name": "LC Skin Master ✨ (BETA)",
+          "type": "*",
+          "link": 55444
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": 55448
+        },
+        {
+          "name": "",
+          "type": "*",
+          "link": null
+        },
+        {
+          "name": "enable",
+          "type": "BOOLEAN",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "4098",
+      "type": "LCControlPanel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "value_1",
+          "type": "*",
+          "links": [
+            55445
+          ]
+        },
+        {
+          "name": "value_2",
+          "type": "*",
+          "links": [
+            55446,
+            55447
+          ]
+        },
+        {
+          "name": "value_3",
+          "type": "*",
+          "links": [
+            55448
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4099",
+      "type": "SetNode",
+      "title": "Set_Skin Mask",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "link": 55452
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "4100",
+      "type": "GetNode",
+      "title": "Get_Skin Mask",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": [
+            55453
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4101",
+      "type": "LCNote",
+      "title": "Changes:",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4102",
+      "type": "ModelSamplingAuraFlow",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 55762
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            55761
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4105",
+      "type": "LCShowText",
+      "title": "Final Prompt",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "text",
+          "type": "STRING",
+          "link": 55972
+        }
+      ],
+      "outputs": [
+        {
+          "name": "text",
+          "type": "STRING",
+          "links": [
+            55973
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4106",
+      "type": "LCControlPanel",
+      "title": "Image 2 Controller",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "value_1",
+          "type": "*",
+          "links": [
+            56382,
+            56383
+          ]
+        },
+        {
+          "name": "value_2",
+          "type": "*",
+          "links": [
+            56381
+          ]
+        },
+        {
+          "name": "value_3",
+          "type": "*",
+          "links": [
+            56380
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4107",
+      "type": "LCControlPanel",
+      "title": "Image 3 controller",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "value_1",
+          "type": "*",
+          "links": [
+            56385,
+            56386
+          ]
+        },
+        {
+          "name": "value_2",
+          "type": "*",
+          "links": [
+            56384
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4108",
+      "type": "LCControlPanel",
+      "title": "Image 4 controller",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "value_1",
+          "type": "*",
+          "links": [
+            56388,
+            56389
+          ]
+        },
+        {
+          "name": "value_2",
+          "type": "*",
+          "links": [
+            56387
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4109",
+      "type": "LCControlPanel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "value_1",
+          "type": "*",
+          "links": [
+            56374,
+            56375,
+            56378,
+            56379
+          ]
+        },
+        {
+          "name": "value_2",
+          "type": "*",
+          "links": [
+            56371
+          ]
+        },
+        {
+          "name": "value_3",
+          "type": "*",
+          "links": [
+            56376
+          ]
+        },
+        {
+          "name": "value_4",
+          "type": "*",
+          "links": [
+            56377
+          ]
+        },
+        {
+          "name": "value_5",
+          "type": "*",
+          "links": [
+            56370
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4110",
+      "type": "LCInvertBoolean",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "value",
+          "type": "*",
+          "link": 56371
+        }
+      ],
+      "outputs": [
+        {
+          "name": "BOOLEAN",
+          "type": "BOOLEAN",
+          "links": [
+            56372,
+            56373
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4113",
+      "type": "LCBatchImageComparer",
+      "title": "Rough Draft vs. final",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image_a",
+          "type": "IMAGE",
+          "link": 57316
+        },
+        {
+          "name": "image_b",
+          "type": "IMAGE",
+          "link": 57317
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "4114",
+      "type": "LCWeightedPrompt",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 57869
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 57913
+        },
+        {
+          "name": "edit_conditioning",
+          "type": "CONDITIONING",
+          "link": null
+        },
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "link": 57910
+        }
+      ],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": [
+            57914
+          ]
+        },
+        {
+          "name": "conditioning",
+          "type": "CONDITIONING",
+          "links": []
+        },
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "links": [
+            57911,
+            57912
+          ]
+        },
+        {
+          "name": "weighted_prompt",
+          "type": "STRING",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "4126",
+      "type": "LCImageLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4127",
+      "type": "LCNote",
+      "title": "Weighted Prompt",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4130",
+      "type": "LCNote",
+      "title": "Total Nodes (Busy work)",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4131",
+      "type": "LCImageLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4136",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4149",
+      "type": "Fast Groups Bypasser (rgthree)",
+      "title": "Relay Bypasser",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "4150",
+      "type": "LCRelayVSRUpscale",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 59544
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": 59545
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            59546,
+            59548
+          ]
+        },
+        {
+          "name": "relay",
+          "type": "LC_RELAY",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "4151",
+      "type": "GetNode",
+      "title": "Get_Seed",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "INT",
+          "type": "INT",
+          "links": [
+            59545
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4152",
+      "type": "GetNode",
+      "title": "Get_Pro Post",
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            59544,
+            59547
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4153",
+      "type": "SetNode",
+      "title": "Set_Relay Image",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "link": 59546
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "4154",
+      "type": "LCBatchImageComparer",
+      "title": "",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image_a",
+          "type": "IMAGE",
+          "link": 59547
+        },
+        {
+          "name": "image_b",
+          "type": "IMAGE",
+          "link": 59548
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": []
+        }
+      ]
+    },
+    {
+      "id": "4155",
+      "type": "LCNote",
+      "title": "Relay Notes",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4156",
+      "type": "Label (rgthree)",
+      "title": "👈",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4157",
+      "type": "Label (rgthree)",
+      "title": "👈",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4158",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4159",
+      "type": "LCLabel",
+      "title": "",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "4160",
+      "type": "LCGetImage",
+      "title": "The \"How disgustingly large did I make this?\" Node",
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 59585
+        }
+      ],
+      "outputs": [
+        {
+          "name": "megapixels",
+          "type": "FLOAT",
+          "links": null
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "resolution",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "batch",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "aspect ratio",
+          "type": "STRING",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": "4161",
+      "type": "LCNote",
+      "title": "Final image. 🖼️",
+      "mode": 0,
+      "inputs": [],
+      "outputs": []
+    }
+  ]
+}

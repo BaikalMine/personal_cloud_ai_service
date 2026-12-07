@@ -1,0 +1,16 @@
+services:
+  gateway-fixture:
+    image: ${HARNESS_FIXTURE_BASE_IMAGE:?Set local Gateway image for the mounted test binary}
+  harness-fixture:
+    image: ${HARNESS_SOURCE_IMAGE:?Set verified Harness baseline image}
+  harness-web:
+    image: ${HARNESS_MIGRATION_IMAGE:?Set the image for this phase}
+  ui-runner:
+    entrypoint: ['node', '/fixture/rc5-migration-check.cjs']
+    environment:
+      HARNESS_UI_TEST_URL: http://gateway-fixture:3089/harness/
+      MIGRATION_STATE_PATH: /qa/rc4-synthetic.json
+    volumes:
+      - rc4-test-results:/qa
+volumes:
+  rc4-test-results:

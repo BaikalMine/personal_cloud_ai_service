@@ -1,7 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { test, expect } = require("@playwright/test");
-const { settlePage, assertNoViewportOverflow } = require("./helpers.cjs");
+const { settlePage, assertNoViewportOverflow, openStudioOptions, closeStudioOptions } = require("./helpers.cjs");
 
 async function open(page) {
   await page.goto("/preview/generate");
@@ -10,36 +10,67 @@ async function open(page) {
 }
 test.beforeEach(async ({ page }) => page.on("dialog", d => d.type() === "beforeunload" ? d.accept() : d.dismiss()));
 
-test("primary image dimensions and profile feedback remain outside optional groups", async ({ page }) => {
+test("image dimensions in Size still clear profile feedback when edited", async ({ page }) => {
   await open(page);
+  await openStudioOptions(page, "size");
   await expect(page.locator('.studio-basic-settings [name="output_megapixels"]')).toBeVisible();
   await expect(page.locator('.studio-basic-settings [name="base_megapixels"]')).toBeVisible();
   const base = await page.locator('[name="base_megapixels"]').boundingBox();
   const output = await page.locator('[name="output_megapixels"]').boundingBox();
   expect(Math.abs(base.y - output.y)).toBeLessThanOrEqual(1);
+  await closeStudioOptions(page, { mobileOnly: true });
   await page.locator('[data-generation-profile="maximum"]').click();
   await expect(page.locator("#studio-profile-changes")).toBeVisible();
   await page.locator("#studio-profile-changes > summary").click();
   await expect(page.locator("#studio-profile-changes")).toContainText("4.7");
+  await openStudioOptions(page, "size");
   await page.locator('[name="output_megapixels"]').fill("2.5");
+  await closeStudioOptions(page, { mobileOnly: true });
   await expect(page.locator("#studio-profile-changes")).toBeHidden();
   await expect(page.locator("[data-generation-profile].is-active")).toHaveCount(0);
   await assertNoViewportOverflow(page, "primary image dimensions");
 });
 
-test("closed purpose groups retain the same submitted values and independent Sage option", async ({ page }) => {
+test("custom aspect keeps its proportions when target megapixels change", async ({ page }) => {
   await open(page);
-  await page.locator('[data-studio-settings-target="lora"]').click();
-  await expect(page.locator('[data-studio-option-group="lora"]')).toHaveAttribute("open", "");
-  await expect(page.locator('[data-studio-option-group="processing"]')).not.toHaveAttribute("open", "");
+  await page.locator("#generation-aspect").selectOption("custom");
+  await expect(page.locator("#studio-settings-tab-size")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#studio-settings-size")).toBeVisible();
+  await page.locator("#generation-width").fill("3024");
+  await page.locator("#generation-width").dispatchEvent("change");
+  await page.locator("#generation-height").fill("4032");
+  await page.locator("#generation-height").dispatchEvent("change");
+  await expect(page.locator("#generation-resolution-preview")).toContainText("11,63 Мп");
+
+  const megapixels = page.locator("#generation-output-megapixels");
+  await megapixels.fill("");
+  await expect(page.locator("#generation-width")).toHaveValue("3024");
+  await megapixels.fill("1.9");
+  const dimensions = await page.locator("#generation-form").evaluate(form => {
+    const data = new FormData(form);
+    return { width: Number(data.get("width")), height: Number(data.get("height")), megapixels: Number(data.get("output_megapixels")) };
+  });
+  expect(dimensions.width / dimensions.height).toBeCloseTo(3 / 4, 1);
+  expect(dimensions.width * dimensions.height / (1024 * 1024)).toBeCloseTo(1.9, 1);
+  expect(dimensions.megapixels).toBe(1.9);
+  await expect(page.locator("#generation-resolution-preview")).not.toContainText("11,63 Мп");
+  await assertNoViewportOverflow(page, "custom resolution");
+});
+
+test("inactive settings tabs retain the same submitted values and independent Sage option", async ({ page }) => {
+  await open(page);
+  await openStudioOptions(page, "lora");
+  await expect(page.locator("#studio-settings-lora")).toBeVisible();
+  await expect(page.locator("#studio-settings-processing")).toBeHidden();
   await page.locator('.krea-lora-row [name="lora_1"]').selectOption("Krea2-realism-V2.safetensors");
   await page.locator('.krea-lora-row [name="lora_model_strength_1"]').fill("0.65");
-  await page.locator('[data-studio-option-group="memory"] > summary').click();
+  await openStudioOptions(page, "sampling");
+  await page.locator('[data-studio-settings-more] > summary').click();
   await page.locator('[name="krea_sage_enabled"]').check();
-  await page.locator('[data-studio-option-group="sampling"] > summary').click();
   await page.locator('[name="steps"]:enabled').fill("9");
-  while (await page.locator('[data-studio-option-group][open]').count()) await page.locator('[data-studio-option-group][open] > summary').first().click();
-  await page.keyboard.press("Escape");
+  await openStudioOptions(page, "processing");
+  await expect(page.locator("#studio-settings-sampling")).toBeHidden();
+  await closeStudioOptions(page, { mobileOnly: true });
   let body;
   await page.route("**/generate/preflight", route => {
     body = new URLSearchParams(route.request().postData());
@@ -51,7 +82,6 @@ test("closed purpose groups retain the same submitted values and independent Sag
   expect(body.get("lora_1")).toBe("Krea2-realism-V2.safetensors");
   expect(body.get("lora_model_strength_1")).toBe("0.65");
   expect(body.get("krea_sage_enabled")).toBe("true");
-  await page.locator('[data-studio-settings-target="processing"]').click();
   await expect(page.locator('[name="detail_enabled"]')).toBeChecked();
   await expect(page.locator('[name="color_transfer"]')).toBeChecked();
 });
@@ -103,7 +133,8 @@ test("video reference has native playback, fragment bounds and recoverable codec
     canvas.width = 160; canvas.height = 120;
     const ctx = canvas.getContext("2d");
     const stream = canvas.captureStream(10);
-    const recorder = new MediaRecorder(stream, { mimeType: "video/mp4" });
+    const mimeType = MediaRecorder.isTypeSupported("video/mp4") ? "video/mp4" : "video/webm";
+    const recorder = new MediaRecorder(stream, { mimeType });
     const chunks = [];
     recorder.addEventListener("dataavailable", event => chunks.push(event.data));
     const done = new Promise(resolve => recorder.addEventListener("stop", resolve, { once: true }));
@@ -116,12 +147,12 @@ test("video reference has native playback, fragment bounds and recoverable codec
     recorder.stop();
     await done;
     stream.getTracks().forEach(track => track.stop());
-    const bytes = new Uint8Array(await new Blob(chunks, { type: "video/mp4" }).arrayBuffer());
-    return btoa(String.fromCharCode(...bytes));
+    const bytes = new Uint8Array(await new Blob(chunks, { type: mimeType }).arrayBuffer());
+    return { mimeType, base64: btoa(String.fromCharCode(...bytes)) };
   });
   await page.locator('[data-workflow-id="minimax-h3-video"]').click();
   await page.locator('[name="video_mode"][value="references"]').check();
-  await page.locator("#minimax-video-file").setInputFiles({ name: "motion.mp4", mimeType: "video/mp4", buffer: Buffer.from(encoded, "base64") });
+  await page.locator("#minimax-video-file").setInputFiles({ name: "motion." + encoded.mimeType.split("/")[1], mimeType: encoded.mimeType, buffer: Buffer.from(encoded.base64, "base64") });
   await expect(page.locator("#minimax-video-play")).toBeEnabled();
   await page.locator('[name="video_reference_start"]').fill("0.5");
   await page.locator('[name="video_reference_duration"]').fill("1");
@@ -132,9 +163,13 @@ test("video reference has native playback, fragment bounds and recoverable codec
   await assertNoViewportOverflow(page, "video player");
   expect((await page.locator("#minimax-video-name").boundingBox()).width).toBeGreaterThan(100);
   await page.screenshot({ path: info.outputPath("reference-video.png") });
+  let fallbackRequests = 0;
+  await page.route("**/generate/preview/video", route => { fallbackRequests++; return route.fulfill({ status: 415 }); });
   await page.locator("#minimax-video-file").setInputFiles({ name: "unsupported.mkv", mimeType: "video/x-matroska", buffer: Buffer.from("invalid") });
-  await expect(page.locator("#minimax-video-playback-status")).toContainText("Браузер не воспроизводит");
-  await expect(page.locator("#minimax-video-play")).toBeDisabled();
+  await expect(page.locator("#minimax-video-playback-status")).toHaveText("Предпросмотр недоступен");
+  await expect(page.locator("#minimax-video-play")).toBeEnabled();
+  await page.locator("#minimax-video-play").click();
+  await expect.poll(() => fallbackRequests).toBe(2);
   await expect(page.locator("#minimax-video-name")).toHaveText("unsupported.mkv");
   await page.locator("#minimax-video-remove").click();
   await expect(page.locator("#minimax-video-preview")).toBeHidden();

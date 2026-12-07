@@ -10,10 +10,12 @@ import (
 )
 
 const (
-	modelFamilyCheckpoint = "checkpoint"
-	modelFamilyKrea2      = "krea2"
-	modelFamilyFlux2      = "flux2"
-	modelFamilyMiniMaxH3  = "minimax_h3"
+	modelFamilyCheckpoint     = "checkpoint"
+	modelFamilyKrea2          = "krea2"
+	modelFamilyFlux2          = "flux2"
+	modelFamilyQwen21         = "qwen21"
+	modelFamilyMiniMaxH3      = "minimax_h3"
+	miniMaxH3ReferenceWeights = "MiniMax\\MiniMax_H3_Ref2VA_pruned_int8_convrot.safetensors"
 )
 
 type generationModel struct {
@@ -30,9 +32,16 @@ type generationModel struct {
 	Lora                 string
 	LoraStrength         float64
 	IdentityLora         string
+	IdentityLoraV2       string
 	SupportsImage        bool
 	VideoIntegratedTurbo bool
 	VideoReferenceOnly   bool
+	AIHubOnly            bool
+	AIHubMinSteps        int
+	AIHubMaxSteps        int
+	AIHubCarouselSteps   int
+	AIHubMotionGuide     bool
+	AIHubPoseTransfer    bool
 	DefaultSteps         int
 	DefaultCFG           float64
 	DefaultSampler       string
@@ -53,6 +62,8 @@ type generationModelCatalog struct {
 	LoraGroups        []generationLoraGroup
 	FluxLoraGroups    []generationLoraGroup
 	MiniMaxLoraGroups []generationLoraGroup
+	MossLoraGroups    []generationLoraGroup
+	QwenLoraGroups    []generationLoraGroup
 	byID              map[string]generationModel
 	ObjectInfo        comfyObjectInfoSnapshot
 }
@@ -107,6 +118,19 @@ type comfyNodeInfo struct {
 	Category     string            `json:"category"`
 }
 
+func isQwen21ModelPath(name string) bool {
+	folder, _, found := strings.Cut(strings.ReplaceAll(strings.ToLower(name), "\\", "/"), "/")
+	if !found {
+		return false
+	}
+	switch folder {
+	case "qwen 2.1", "qwen2.1", "qwenimage2.1", "base_qwen_2_1":
+		return true
+	default:
+		return false
+	}
+}
+
 func (a *App) comfyGenerationModels(ctx context.Context) generationModelCatalog {
 	catalog := generationModelCatalog{byID: make(map[string]generationModel)}
 	snapshot, err := a.comfyObjectInfo(ctx, false)
@@ -125,15 +149,20 @@ func buildGenerationModelCatalog(info map[string]comfyNodeInfo) generationModelC
 	checkpoints := comfyChoiceStrings(info, "CheckpointLoaderSimple", "ckpt_name")
 	diffusion := comfyChoiceStrings(info, "UNETLoader", "unet_name")
 	encoders := comfyChoiceStrings(info, "CLIPLoader", "clip_name")
-	ggufEncoders := comfyChoiceStrings(info, "ClipLoaderGGUF", "clip_name")
 	vaes := comfyChoiceStrings(info, "VAELoader", "vae_name")
 	loras := comfyChoiceStrings(info, "LoraLoader", "lora_name")
 	catalog.LoraGroups = buildGenerationLoraGroups(loras)
 	catalog.FluxLoraGroups = buildFlux2LoraGroups(loras)
+	modelOnlyLoras := comfyChoiceStrings(info, "LoraLoaderModelOnly", "lora_name")
+	qwenLoras := append(append([]string{}, loras...), modelOnlyLoras...)
+	catalog.QwenLoraGroups = buildQwen21LoraGroups(qwenLoras)
 	catalog.MiniMaxLoraGroups = buildMiniMaxH3LoraGroups(loras)
 
 	checkpointModels := make([]generationModel, 0, len(checkpoints))
 	for _, name := range checkpoints {
+		if isFlux2ModelReference(name) {
+			continue
+		}
 		checkpointModels = append(checkpointModels, generationModel{
 			ID: generationModelID(modelFamilyCheckpoint, name), Name: name, DisplayName: generationModelDisplayName(name), Family: modelFamilyCheckpoint,
 			Available: true, SupportsImage: false, DefaultSteps: 25, DefaultCFG: 7, DefaultSampler: "euler", DefaultScheduler: "normal",
@@ -143,35 +172,19 @@ func buildGenerationModelCatalog(info map[string]comfyNodeInfo) generationModelC
 		catalog.Groups = append(catalog.Groups, generationModelGroup{Name: "Обычные checkpoint", Models: checkpointModels})
 	}
 
-	kreaEncoder := firstMatchingModel(encoders,
-		func(name string) bool { return strings.EqualFold(name, "qwen3vl_4b_fp8_scaled.safetensors") },
-		func(name string) bool {
-			value := strings.ToLower(name)
-			return strings.Contains(value, "qwen3vl") && strings.Contains(value, "4b") && strings.Contains(value, "heretic")
-		},
-		func(name string) bool {
-			value := strings.ToLower(name)
-			return strings.Contains(value, "qwen3-vl-4b") && strings.Contains(value, "fp8")
-		},
-		func(name string) bool {
-			value := strings.ToLower(name)
-			return strings.Contains(value, "qwen3vl") && strings.Contains(value, "4b")
-		},
-	)
-	kreaVAE := exactModel(vaes, "qwen_image_vae.safetensors")
+	kreaEncoder, kreaVAE := kreaCompanionAssets(encoders, vaes)
 	kreaLora := exactModel(loras, "lenovo_krea2.safetensors")
-	// The installed production edit workflow uses the original v1.2 identity
-	// LoRA. Keep this exact name so a similarly named user LoRA cannot be
-	// selected as the workflow's required identity adapter.
-	kreaIdentityLora := exactModel(loras, "krea2_identity_edit_v1_2.safetensors")
-	fluxEncoder := firstMatchingModel(append(encoders, ggufEncoders...), func(name string) bool {
-		value := strings.ToLower(name)
-		return strings.Contains(value, "qwen_3_8b") || strings.Contains(value, "qwen3_8b") || strings.Contains(value, "qwen3-8b") || strings.Contains(value, "qwen3 8b")
-	})
-	fluxVAE := firstMatchingModel(vaes,
-		func(name string) bool { return strings.EqualFold(name, "full_encoder_small_decoder.safetensors") },
-		func(name string) bool { return strings.EqualFold(name, "flux2-vae.safetensors") },
-	)
+	identityChoices := modelOnlyLoras
+	if len(identityChoices) == 0 {
+		identityChoices = loras
+	}
+	kreaIdentityLora := exactModel(identityChoices, "krea2_identity_edit_v1_2.safetensors")
+	kreaIdentityLoraV2 := uniqueModelBasename(identityChoices, "krea2_identity_edit_v2.safetensors")
+	if kreaIdentityLora == "" {
+		kreaIdentityLora = kreaIdentityLoraV2
+	}
+	qwenEncoder := exactModel(encoders, "QwenImage2.1\\qwen3vl_8b_int8_convrot.safetensors")
+	qwenVAE := exactModel(vaes, "QwenImage2.1\\qwen_image_2.1_vae_bf16.safetensors")
 	miniMaxEncoder := firstMatchingModel(encoders,
 		func(name string) bool {
 			return strings.EqualFold(name, "MiniMax\\qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors")
@@ -183,16 +196,29 @@ func buildGenerationModelCatalog(info map[string]comfyNodeInfo) generationModelC
 	)
 	miniMaxVideoVAE := exactModel(vaes, "MiniMax\\minimax_h3_video_vae_fp16.safetensors")
 	miniMaxAudioVAE := exactModel(vaes, "MiniMax\\minimax_h3_audio_vae_fp32.safetensors")
-	miniMaxReferenceModel := exactModel(diffusion, "MiniMax\\MiniMax_H3_Ref2VA_pruned_int8_convrot.safetensors")
+	miniMaxReferenceModel := exactModel(diffusion, miniMaxH3ReferenceWeights)
 
-	var kreaModels, fluxModels, miniMaxModels []generationModel
+	var kreaModels, qwenModels, miniMaxModels []generationModel
 	for _, name := range diffusion {
+		if isFlux2ModelReference(name) {
+			continue
+		}
 		lower := strings.ToLower(name)
 		switch {
+		case isQwen21ModelPath(name):
+			model := generationModel{
+				ID: generationModelID(modelFamilyQwen21, name), Name: name, DisplayName: generationModelDisplayName(name), Family: modelFamilyQwen21,
+				TextEncoder: qwenEncoder, VAE: qwenVAE, SupportsImage: true, DefaultSteps: 25, DefaultCFG: 1, DefaultSampler: "euler", DefaultScheduler: "simple",
+			}
+			model.Available = qwenEncoder != "" && qwenVAE != "" && hasGenerationNodes(info, "TextEncodeQwenImage21", "UNETLoader", "CLIPLoader", "VAELoader", "LoadImage", "EmptyLatentImage", "KSampler", "VAEDecode", "SaveImage")
+			if !model.Available {
+				model.Reason = "Для Qwen Image 2.1 нужны совместимый энкодер, VAE и ноды ComfyUI"
+			}
+			qwenModels = append(qwenModels, model)
 		case strings.Contains(lower, "krea2") || strings.Contains(lower, "krea 2"):
 			model := generationModel{
 				ID: generationModelID(modelFamilyKrea2, name), Name: name, DisplayName: generationModelDisplayName(name), Family: modelFamilyKrea2,
-				TextEncoder: kreaEncoder, VAE: kreaVAE, Lora: kreaLora, LoraStrength: 0.8, IdentityLora: kreaIdentityLora,
+				TextEncoder: kreaEncoder, VAE: kreaVAE, Lora: kreaLora, LoraStrength: 0.8, IdentityLora: kreaIdentityLora, IdentityLoraV2: kreaIdentityLoraV2,
 				DefaultSteps: 8, DefaultCFG: 1, DefaultSampler: "euler", DefaultScheduler: "simple",
 			}
 			if strings.Contains(lower, "turbo") {
@@ -204,16 +230,6 @@ func buildGenerationModelCatalog(info map[string]comfyNodeInfo) generationModelC
 			}
 			model.SupportsImage = model.Available && kreaIdentityLora != "" && hasGenerationNodes(info, "Krea2EditModelPatch", "Krea2EditGroundedEncode", "AspectRatioSimplifier", "UltimateSDUpscale")
 			kreaModels = append(kreaModels, model)
-		case strings.Contains(lower, "flux2") || strings.Contains(lower, "flux.2"):
-			model := generationModel{
-				ID: generationModelID(modelFamilyFlux2, name), Name: name, DisplayName: generationModelDisplayName(name), Family: modelFamilyFlux2,
-				TextEncoder: fluxEncoder, VAE: fluxVAE, SupportsImage: true, DefaultSteps: 25, DefaultCFG: 1, DefaultSampler: "euler", DefaultScheduler: "normal",
-			}
-			model.Available = fluxEncoder != "" && fluxVAE != "" && hasGenerationNodes(info, "ClipLoaderGGUF", "LCAspectRatioPipeOut", "LCReferenceLatent", "LCPipeEdit", "LCSamplerConfigureSimplePipeOut", "Power Lora Loader (rgthree)")
-			if !model.Available {
-				model.Reason = missingGenerationDependencies(fluxEncoder, fluxVAE, "Qwen3 8B text encoder", "Flux 2 VAE")
-			}
-			fluxModels = append(fluxModels, model)
 		case strings.Contains(lower, "minimax_h3_fl2va"):
 			model := generationModel{
 				ID: generationModelID(modelFamilyMiniMaxH3, name), Name: name, DisplayName: "MiniMax H3 v5 · FL2VA + REF2VA", Family: modelFamilyMiniMaxH3,
@@ -227,12 +243,53 @@ func buildGenerationModelCatalog(info map[string]comfyNodeInfo) generationModelC
 				model.Reason = missingMiniMaxH3Dependencies(miniMaxEncoder, miniMaxVideoVAE, miniMaxAudioVAE, miniMaxReferenceModel)
 			}
 			miniMaxModels = append(miniMaxModels, model)
-		case strings.Contains(lower, "h3erosmax_beta4") || strings.Contains(lower, "h3erosmax-beta4"):
+		case aiHubSamplingModelInCatalog(name):
+			profile, _ := aiHubSamplingForModel(name)
+			model := generationModel{
+				ID: generationModelID(modelFamilyMiniMaxH3, name), Name: name, Family: modelFamilyMiniMaxH3,
+				TextEncoder: miniMaxEncoder, VAE: miniMaxVideoVAE, AudioVAE: miniMaxAudioVAE, ReferenceModel: name,
+			}
+			profile.applyToModel(&model)
+			switch profile.id {
+			case "eros-v1":
+				model.DisplayName = "10Eros Max v1.0 INT8 · Turbo"
+			case "eros-beta7":
+				model.DisplayName = "10Eros Max beta7 INT8 · Turbo"
+			case "eros-beta5":
+				model.DisplayName = "10Eros Max H3 beta5 · Turbo"
+			default:
+				model.DisplayName = "MiniMax H3 Ref2VA · без Turbo"
+			}
+			model.Available = aiHubModelAvailable(model, profile, info)
+			if !model.Available {
+				model.Reason = "Для AIHUB отсутствуют обязательные модели H3 или ноды ComfyUI"
+			}
+			miniMaxModels = append(miniMaxModels, model)
+			if profile.id == "eros-beta5" {
+				// Separate workflow profile; both entries load the same installed weights.
+				standard := model
+				standard.ID += ":standard"
+				standard.AIHubOnly = false
+				standard.AIHubMinSteps, standard.AIHubMaxSteps = 0, 0
+				standard.AIHubCarouselSteps = 0
+				standard.Available = miniMaxEncoder != "" && miniMaxVideoVAE != "" && miniMaxAudioVAE != "" && hasGenerationNodes(info,
+					"MiniMaxH3ReferenceToVideo", "KSamplerSelect", "BasicScheduler", "BasicGuider", "SamplerCustomAdvanced", "VAEDecode", "VAEDecodeAudio", "VHS_LoadVideo", "VHS_VideoCombine", "CR LoRA Stack", "CR Apply LoRA Stack")
+				standard.Reason = ""
+				if !standard.Available {
+					standard.Reason = "Для MiniMax H3 отсутствуют обязательные модели или ноды ComfyUI"
+				}
+				miniMaxModels = append(miniMaxModels, standard)
+			}
+		case miniMaxErosVersion(name) == 4 || miniMaxErosBeta6(name):
 			model := generationModel{
 				ID: generationModelID(modelFamilyMiniMaxH3, name), Name: name, DisplayName: "H3 Eros Max beta4 · встроенный Turbo", Family: modelFamilyMiniMaxH3,
 				TextEncoder: miniMaxEncoder, VAE: miniMaxVideoVAE, AudioVAE: miniMaxAudioVAE, ReferenceModel: name,
 				VideoIntegratedTurbo: true, VideoReferenceOnly: true,
 				DefaultSteps: 8, DefaultCFG: 1, DefaultSampler: "euler", DefaultScheduler: "simple", DefaultVideoShift: 12, DefaultAudioShift: 7,
+			}
+			if miniMaxErosBeta6(name) {
+				model.DisplayName = "H3 Eros Max beta6 · встроенный Turbo"
+				model.DefaultSteps, model.DefaultVideoShift, model.DefaultAudioShift = 10, 10, 3
 			}
 			model.Available = miniMaxEncoder != "" && miniMaxVideoVAE != "" && miniMaxAudioVAE != "" && hasGenerationNodes(info,
 				"MiniMaxH3ReferenceToVideo", "MiniMaxH3SigmaShift", "MiniMaxH3MemoryEfficientSageAttentionPatch",
@@ -241,16 +298,34 @@ func buildGenerationModelCatalog(info map[string]comfyNodeInfo) generationModelC
 				model.Reason = missingMiniMaxH3Dependencies(miniMaxEncoder, miniMaxVideoVAE, miniMaxAudioVAE, name)
 			}
 			miniMaxModels = append(miniMaxModels, model)
+			if miniMaxErosBeta6(name) {
+				// AIHUB and ordinary MiniMax use separate profiles of the same weights.
+				aiHub := model
+				aiHub.ID += ":aihub"
+				profile, _ := aiHubSamplingForModel(name)
+				profile.applyToModel(&aiHub)
+				aiHub.DisplayName = "H3 Eros Max beta6 · Turbo"
+				aiHub.Available = aiHubModelAvailable(aiHub, profile, info)
+				aiHub.Reason = ""
+				if !aiHub.Available {
+					aiHub.Reason = "Для AIHUB отсутствуют обязательные модели H3 или ноды ComfyUI"
+				}
+				miniMaxModels = append(miniMaxModels, aiHub)
+			}
 		}
 	}
 	if len(kreaModels) > 0 {
 		catalog.Groups = append(catalog.Groups, generationModelGroup{Name: "Krea 2", Models: kreaModels})
 	}
-	if len(fluxModels) > 0 {
-		catalog.Groups = append(catalog.Groups, generationModelGroup{Name: "Flux 2", Models: fluxModels})
+	if len(qwenModels) > 0 {
+		catalog.Groups = append(catalog.Groups, generationModelGroup{Name: "Qwen Image 2.1", Models: qwenModels})
 	}
 	if len(miniMaxModels) > 0 {
 		catalog.Groups = append(catalog.Groups, generationModelGroup{Name: "MiniMax H3", Models: miniMaxModels})
+	}
+	appendMossModels(&catalog, info, diffusion, encoders, vaes, loras)
+	if models := miniMaxImageModels(info, diffusion, encoders, vaes); len(models) > 0 {
+		catalog.Groups = append(catalog.Groups, generationModelGroup{Name: "MiniMax H3 Image", Models: models})
 	}
 	for _, group := range catalog.Groups {
 		for _, model := range group.Models {
@@ -328,7 +403,7 @@ func buildMiniMaxH3LoraGroups(values []string) []generationLoraGroup {
 		if !strings.HasPrefix(lower, strings.ToLower(miniMaxH3LoraDirectory)) {
 			continue
 		}
-		if strings.EqualFold(name, miniMaxH3TurboLoraName) {
+		if lower == strings.ToLower(miniMaxH3TurboLoraName) || lower == strings.ToLower(miniMaxH3ReferenceTurboLoraName) {
 			continue
 		}
 		loras = append(loras, generationLora{
@@ -404,12 +479,17 @@ func generationLoraAllowed(groups []generationLoraGroup, name string) bool {
 }
 
 func buildGenerationPresets(catalog generationModelCatalog) []generationPreset {
-	var krea, kreaEdit, flux *generationModel
-	kreaCount, fluxCount := 0, 0
+	var krea, kreaEdit, qwen *generationModel
+	kreaCount := 0
 	for _, group := range catalog.Groups {
 		for index := range group.Models {
 			model := group.Models[index]
 			switch model.Family {
+			case modelFamilyQwen21:
+				if qwen == nil || generationModelPreference(model) > generationModelPreference(*qwen) {
+					copy := model
+					qwen = &copy
+				}
 			case modelFamilyKrea2:
 				if model.Available {
 					kreaCount++
@@ -418,17 +498,9 @@ func buildGenerationPresets(catalog generationModelCatalog) []generationPreset {
 					copy := model
 					krea = &copy
 				}
-				if model.SupportsImage && (kreaEdit == nil || kreaEditModelPreference(model) > kreaEditModelPreference(*kreaEdit)) {
+				if preference := kreaEditModelPreference(model); preference >= 0 && (kreaEdit == nil || preference > kreaEditModelPreference(*kreaEdit)) {
 					copy := model
 					kreaEdit = &copy
-				}
-			case modelFamilyFlux2:
-				if model.Available {
-					fluxCount++
-				}
-				if flux == nil || generationModelPreference(model) > generationModelPreference(*flux) {
-					copy := model
-					flux = &copy
 				}
 			}
 		}
@@ -439,6 +511,42 @@ func buildGenerationPresets(catalog generationModelCatalog) []generationPreset {
 		preset := presetFromModel(manifest.ID, manifest.TemplateID, manifest.Name, manifest.Description, *krea, manifest.requiresInput("image"))
 		preset.ModelCount = kreaCount
 		presets = append(presets, preset)
+		ultraManifest := kreaUltraWorkflowManifest()
+		ultraModel := *krea
+		for _, group := range catalog.Groups {
+			for _, candidate := range group.Models {
+				if candidate.Family == modelFamilyKrea2 && candidate.Available && strings.Contains(strings.ToLower(candidate.Name), "krea2turbo") {
+					ultraModel = candidate
+				}
+			}
+		}
+		ultra := presetFromModel(ultraManifest.ID, ultraManifest.TemplateID, ultraManifest.Name, ultraManifest.Description, ultraModel, false)
+		ultra.DefaultSteps, ultra.DefaultCFG, ultra.DefaultSampler, ultra.DefaultScheduler = 10, 2, "euler", "simple"
+		ultra.LoraStrength = 0
+		ultra.ModelCount = kreaCount
+		if !hasGenerationNodes(catalog.ObjectInfo.Info, "GatewayKreaUltraSampler") || exactModel(comfyChoiceStrings(catalog.ObjectInfo.Info, "CLIPLoader", "clip_name"), "qwen3vl_4b_bf16.safetensors") == "" {
+			ultra.Available = false
+			ultra.Reason = "Для Ультра качества нужны пакет Krea2 Ultra и Qwen3VL 4B BF16"
+		}
+		presets = append(presets, ultra)
+		realixManifest := kreaRealixWorkflowManifest()
+		realix := presetFromModel(realixManifest.ID, realixManifest.TemplateID, realixManifest.Name, realixManifest.Description, ultraModel, false)
+		realix.DefaultSteps, realix.DefaultCFG, realix.DefaultSampler, realix.DefaultScheduler = 8, 1, "euler", "simple"
+		realix.LoraStrength, realix.ModelCount = 0, kreaCount
+		realix.AllowsImages, realix.MaxInputImages = true, 1
+		if !hasGenerationNodes(catalog.ObjectInfo.Info, "LatentUpscale") {
+			realix.Available, realix.Reason = false, "Realix: нода LatentUpscale недоступна"
+		}
+		presets = append(presets, realix)
+		fullManifest := quickKreaProWorkflowManifest()
+		full := presetFromModel(fullManifest.ID, fullManifest.TemplateID, fullManifest.Name, fullManifest.Description, ultraModel, false)
+		full.DefaultSteps, full.DefaultCFG, full.DefaultSampler, full.DefaultScheduler = 10, 2, "euler", "simple"
+		full.LoraStrength, full.ModelCount, full.MaxInputImages, full.AllowsImages = 0, kreaCount, 4, true
+		if !hasGenerationNodes(catalog.ObjectInfo.Info, fullManifest.RequiredClasses...) || exactModel(comfyChoiceStrings(catalog.ObjectInfo.Info, "GatewayKreaProOptimizer", "assets"), "ready") == "" {
+			full.Available = false
+			full.Reason = "Полный Lonecat: ноды или вспомогательные модели ещё не установлены"
+		}
+		presets = append(presets, full)
 		if kreaEdit != nil {
 			editManifest := krea2EditWorkflowManifest()
 			edit := presetFromModel(editManifest.ID, editManifest.TemplateID, editManifest.Name, editManifest.Description, *kreaEdit, editManifest.requiresInput("image"))
@@ -454,20 +562,74 @@ func buildGenerationPresets(catalog generationModelCatalog) []generationPreset {
 			presets = append(presets, edit)
 		}
 	}
-	if flux != nil {
-		manifest := flux2EditWorkflowManifest()
-		preset := presetFromModel(manifest.ID, manifest.TemplateID, manifest.Name, manifest.Description, *flux, manifest.requiresInput("image"))
-		preset.ModelCount = fluxCount
-		preset.MaxInputImages = manifest.maximumInput("image")
-		preset.AllowsImages = preset.MaxInputImages > 0
+	if qwen != nil {
+		manifest := qwen21TextWorkflowManifest()
+		preset := presetFromModel(manifest.ID, manifest.TemplateID, manifest.Name, manifest.Description, *qwen, false)
+		presets = append(presets, preset)
+		editManifest := qwen21EditWorkflowManifest()
+		edit := presetFromModel(editManifest.ID, editManifest.TemplateID, editManifest.Name, editManifest.Description, *qwen, true)
+		edit.MaxInputImages = editManifest.maximumInput("image")
+		edit.AllowsImages = true
+		presets = append(presets, edit)
+	}
+	var moss *generationModel
+	mossCount := 0
+	for _, group := range catalog.Groups {
+		for _, candidate := range group.Models {
+			if candidate.Family != modelFamilyMoss {
+				continue
+			}
+			if candidate.Available {
+				mossCount++
+			}
+			if moss == nil || !moss.Available && candidate.Available {
+				copy := candidate
+				moss = &copy
+			}
+		}
+	}
+	if moss != nil {
+		manifest := mossWorkflowManifest()
+		preset := presetFromModel(manifest.ID, manifest.TemplateID, manifest.Name, manifest.Description, *moss, false)
+		preset.ModelCount = mossCount
 		presets = append(presets, preset)
 	}
-	var miniMax *generationModel
-	miniMaxCount := 0
+	for _, group := range catalog.Groups {
+		for _, model := range group.Models {
+			if model.Family == modelFamilyMiniMaxImage {
+				manifest := miniMaxImageWorkflowManifest()
+				presets = append(presets, presetFromModel(manifest.ID, manifest.TemplateID, manifest.Name, manifest.Description, model, false))
+				editManifest := miniMaxImageEditWorkflowManifest()
+				edit := presetFromModel(editManifest.ID, editManifest.TemplateID, editManifest.Name, editManifest.Description, model, true)
+				edit.Available = model.SupportsImage
+				edit.AllowsImages, edit.MaxInputImages = true, miniMaxImageEditMaxImages
+				presets = append(presets, edit)
+				break
+			}
+		}
+	}
+	var miniMax, aiHub, nativeMotion *generationModel
+	miniMaxCount, aiHubCount := 0, 0
 	for _, group := range catalog.Groups {
 		for index := range group.Models {
 			model := group.Models[index]
 			if model.Family != modelFamilyMiniMaxH3 {
+				continue
+			}
+			if model.AIHubOnly && preferAIHubModel(model, aiHub) {
+				copy := model
+				aiHub = &copy
+			}
+			if model.AIHubOnly {
+				profile, _ := aiHubSamplingForModel(model.Name)
+				if model.Available && profile.id == "ref2va" &&
+					(nativeMotion == nil || strings.EqualFold(strings.ReplaceAll(model.Name, "/", "\\"), miniMaxH3ReferenceWeights)) {
+					copy := model
+					nativeMotion = &copy
+				}
+				if model.Available {
+					aiHubCount++
+				}
 				continue
 			}
 			if model.Available {
@@ -487,6 +649,21 @@ func buildGenerationPresets(catalog generationModelCatalog) []generationPreset {
 		preset.AllowsImages = preset.MaxInputImages > 0
 		presets = append(presets, preset)
 	}
+	if aiHub != nil {
+		manifest := aiHubWorkflowManifest()
+		preset := presetFromModel(manifest.ID, manifest.TemplateID, manifest.Name, manifest.Description, *aiHub, false)
+		preset.ModelCount = aiHubCount
+		preset.MaxInputImages = 9
+		preset.AllowsImages = true
+		presets = append(presets, preset)
+		motion := aiHubMotionWorkflowManifest()
+		preset.ID, preset.Name, preset.Description, preset.RequiresImage = motion.ID, motion.Name, motion.Description, motion.requiresInput("image")
+		if nativeMotion != nil {
+			preset = presetFromModel(motion.ID, motion.TemplateID, motion.Name, motion.Description, *nativeMotion, motion.requiresInput("image"))
+			preset.ModelCount, preset.MaxInputImages, preset.AllowsImages = aiHubCount, 9, true
+		}
+		presets = append(presets, preset)
+	}
 	return presets
 }
 
@@ -503,7 +680,7 @@ func quickGenerationModels(catalog generationModelCatalog) []generationModel {
 	var models []generationModel
 	for _, group := range catalog.Groups {
 		for _, model := range group.Models {
-			if model.Available && (model.Family == modelFamilyKrea2 || model.Family == modelFamilyFlux2 || model.Family == modelFamilyMiniMaxH3) {
+			if model.Available && (model.Family == modelFamilyKrea2 || model.Family == modelFamilyQwen21 || model.Family == modelFamilyMiniMaxH3 || model.Family == modelFamilyMoss || model.Family == modelFamilyMiniMaxImage) {
 				models = append(models, model)
 			}
 		}
@@ -541,18 +718,15 @@ func kreaEditModelPreference(model generationModel) int {
 	if !model.Available || !model.SupportsImage {
 		return -1
 	}
-	value := strings.ToLower(model.Name)
-	score := 1000
-	if strings.EqualFold(model.Name, "Krea2\\krea2TurboOfficialComfy_krea2TurboBf16.safetensors") {
-		return score + 10000
+	basename := strings.ToLower(model.Name[strings.LastIndexAny(model.Name, "/\\")+1:])
+	switch basename {
+	case "krea2turboofficialcomfy_krea2turbobf16.safetensors", "krea2_turbo_bf16.safetensors":
+		return 300
+	case "krea2_turbo_fp8_scaled.safetensors", "krea2turbofp8_krea2turbo.safetensors":
+		return 200
+	default:
+		return -1
 	}
-	if strings.Contains(value, "krea2_turbo_fp8_scaled") {
-		return score + 9000
-	}
-	if strings.Contains(value, "turbo") {
-		return score + 100
-	}
-	return score
 }
 
 func findGenerationPreset(presets []generationPreset, id, templateID string) (generationPreset, bool) {
@@ -593,7 +767,14 @@ func comfyChoiceStrings(info map[string]comfyNodeInfo, nodeName, inputName strin
 	}
 	var values []string
 	if json.Unmarshal(choices[0], &values) != nil {
-		return nil
+		var kind string
+		var options struct {
+			Options []string `json:"options"`
+		}
+		if json.Unmarshal(choices[0], &kind) != nil || kind != "COMBO" || len(choices) < 2 || json.Unmarshal(choices[1], &options) != nil {
+			return nil
+		}
+		values = options.Options
 	}
 	values = uniqueNonEmptyStrings(values)
 	sort.Strings(values)
@@ -639,6 +820,21 @@ func firstMatchingModel(values []string, matches ...func(string) bool) string {
 
 func exactModel(values []string, wanted string) string {
 	return firstMatchingModel(values, func(value string) bool { return strings.EqualFold(value, wanted) })
+}
+
+func uniqueModelBasename(values []string, wanted string) string {
+	var found string
+	for _, value := range values {
+		basename := value[strings.LastIndexAny(value, "/\\")+1:]
+		if !strings.EqualFold(basename, wanted) {
+			continue
+		}
+		if found != "" && found != value {
+			return ""
+		}
+		found = value
+	}
+	return found
 }
 
 func missingGenerationDependencies(encoder, vae, encoderName, vaeName string) string {

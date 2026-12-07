@@ -1,0 +1,33 @@
+services:
+  harness:
+    environment:
+      http_proxy: http://harness-egress:3128
+      https_proxy: http://harness-egress:3128
+      no_proxy: localhost,127.0.0.1,::1,gateway-harness,harness,harness-egress
+  harness-egress:
+    image: ai-gateway-harness-egress:20261011-r1
+    container_name: ai-gateway-harness-egress
+    init: true
+    environment:
+      HARNESS_EGRESS_CLIENT_SUBNET: ${HARNESS_EGRESS_CLIENT_SUBNET:?required}
+    networks: [harness-private, harness-egress-public]
+    read_only: true
+    tmpfs: ['/tmp:rw,nosuid,nodev,size=32m,mode=1777']
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 64
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, node, -e, "const s=require('net').connect(3128,'127.0.0.1',()=>{s.end();process.exit(0)});s.setTimeout(2000,()=>process.exit(1));s.on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    logging:
+      driver: json-file
+      options: {max-size: 5m, max-file: '2'}
+networks:
+  harness-egress-public:
+    internal: false

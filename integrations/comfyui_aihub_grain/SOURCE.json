@@ -1,0 +1,9 @@
+{
+  "project": "https://github.com/vrgamegirl19/comfyui-vrgamedevgirl",
+  "commit": "8c49237bb37b3cc30d7de0465f1b2698c481a172",
+  "file": "nodes.py",
+  "class": "FastFilmGrain",
+  "copyright": "2026 Jean Thompson (VRGameDevGirl)",
+  "license": "VRGameDevGirl Community and Commercial License 1.0",
+  "modifications": "Isolated class registration, explicit model_management import and cancellation check between batches. No unrelated model loaders or HTTP routes."
+}

@@ -1,0 +1,7 @@
+ARG BASE=local/harness-chat-memory-neighbors:qa
+FROM ${BASE}
+USER root
+COPY story-m1/checkpoint.mjs story-m1/profile.mjs story-m1/profile-admin.mjs story-m1/patch-agent-loop.mjs story-m1/install-admin-overlay.mjs /opt/harness/story-m1/
+RUN --network=none node /opt/harness/story-m1/install-admin-overlay.mjs
+LABEL ai-gateway.story-m1-opt-in="admin-v2"
+USER node

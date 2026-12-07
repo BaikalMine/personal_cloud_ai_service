@@ -1,0 +1,15 @@
+services:
+  harness-web:
+    image: ${HARNESS_022_MIGRATION_IMAGE:-ai-gateway-harness-admin:20261109-long-stream-r1}
+  harness-fixture:
+    entrypoint: ['node', '/fixture/fixture.mjs']
+  ui-runner:
+    entrypoint: ['node', '/fixture/rc5-migration-check.cjs']
+    environment:
+      HARNESS_UI_TEST_URL: http://gateway-fixture:3089/harness/
+      MIGRATION_STATE_PATH: /qa/022-migration-synthetic.json
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.253.232.0/24

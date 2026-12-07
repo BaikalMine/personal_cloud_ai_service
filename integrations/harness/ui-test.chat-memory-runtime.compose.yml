@@ -1,0 +1,16 @@
+services:
+  harness-web:
+    image: local/harness-chat-memory-runtime:qa
+    entrypoint: ['/bin/sh','-ec','umask 077; mkdir -p /data/dsh; chmod 0700 /data/dsh; exec node /opt/harness/mnemon-entry.mjs']
+    environment:
+      HARNESS_MODELS: '[{"id":"fixture-model","name":"Fixture Model","supportsTools":true}]'
+  gateway-fixture:
+    image: ai-gateway-ready:20261118-lora-library-r1
+  ui-runner:
+    entrypoint: ['node', '/fixture/chat-memory-runtime-ui.cjs']
+    volumes: !override
+      - './:/fixture:ro'
+      - '../../artifacts/harness-chat-memory-runtime-qa:/qa'
+networks:
+  default:
+    ipam: !reset null
