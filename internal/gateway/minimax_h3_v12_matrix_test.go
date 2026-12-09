@@ -29,12 +29,12 @@ func TestMiniMaxH3V12TimingMatrix(t *testing.T) {
 	}
 	base := generationForm{
 		TemplateID: def.ID, PresetID: def.ID, VideoMode: miniMaxH3FrameMode,
-		ModelName: `MiniMax\MiniMax_H3_FL2VA_pruned_int8_convrot.safetensors`,
+		ModelName:   `MiniMax\MiniMax_H3_FL2VA_pruned_int8_convrot.safetensors`,
 		TextEncoder: `MiniMax\qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`,
-		VAE: `MiniMax\minimax_h3_video_vae_fp16.safetensors`, AudioVAE: `MiniMax\minimax_h3_audio_vae_fp32.safetensors`,
+		VAE:         `MiniMax\minimax_h3_video_vae_fp16.safetensors`, AudioVAE: `MiniMax\minimax_h3_audio_vae_fp32.safetensors`,
 		InputImage: prefix + "/first.png", Width: 832, Height: 480,
 		Positive: "A 24-year-old Japanese woman wearing a white summer dress and a straw sun hat sits in a green summer garden. Fixed camera, natural expressions, details of summer flowers, gentle wind, no cuts.",
-		Seed: 378492051, VideoAspect: "16:9", VideoQuality: 480,
+		Seed:     378492051, VideoAspect: "16:9", VideoQuality: 480,
 		Steps: 25, VideoSteps: 25, CFG: 1, Denoise: 1, Sampler: "euler", Scheduler: "simple",
 		VideoMemoryOptimize: true, VideoSageAttention: true, VideoAIMDOEnabled: true, VideoClearVRAM: true,
 	}
