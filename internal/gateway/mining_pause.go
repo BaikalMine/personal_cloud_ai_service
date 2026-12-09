@@ -75,6 +75,9 @@ func (a *App) reserveMiningForGPUWork(ctx context.Context, user *User, generatio
 
 	existing, err := a.store.ActiveQuickGenerationMiningLease(ctx)
 	if err == nil {
+		if existing.ResumeStartClaimed {
+			return nil, "", errors.New("предыдущий запуск майнера не подтверждён; резервирование сохранено")
+		}
 		overview := a.miningOverview(ctx, true, false)
 		if miningUncontrolled(overview) {
 			return nil, "", errors.New("работает внешний майнер или несколько майнеров; сначала добавьте точный BAT в профиль и выберите один запуск")
@@ -279,19 +282,30 @@ func (a *App) releaseMiningPause(ctx context.Context, leaseID string) bool {
 			return false
 		}
 	}
-	remove := func() bool {
-		_, _, err := a.store.DeleteQuickGenerationMiningLease(ctx, leaseID)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			log.Printf("remove completed mining-pause lease %s: %v", leaseID, err)
+	remove := func(confirmed, expectedClaim bool) bool {
+		var err error
+		if confirmed {
+			_, _, err = a.store.CompleteConfirmedMiningResume(ctx, leaseID, expectedClaim)
+		} else {
+			_, _, err = a.store.CompleteSharedMiningPause(ctx, leaseID)
+		}
+		if err != nil {
+			if !errors.Is(err, sql.ErrNoRows) {
+				log.Printf("remove mining lease %s: %v", leaseID, err)
+			}
 			return false
 		}
 		return true
 	}
-	if len(leases) > 1 || !lease.ResumeMining {
-		return remove()
+	if (len(leases) > 1 || !lease.ResumeMining) && !lease.ResumeStartClaimed {
+		return remove(false, false)
 	}
 	resume := func() bool {
-		if a.gpuCoordinator != nil {
+		overview := a.miningOverview(ctx, true, false)
+		ready := func() bool {
+			if a.gpuCoordinator == nil {
+				return true
+			}
 			if _, err := a.store.ActiveGPUWork(ctx, domain.GPUPrimaryResource); !errors.Is(err, sql.ErrNoRows) {
 				return false
 			}
@@ -299,33 +313,19 @@ func (a *App) releaseMiningPause(ctx context.Context, leaseID string) bool {
 				return false
 			}
 			resource, err := a.store.GPUResource(ctx, domain.GPUPrimaryResource)
-			if err != nil || resource.Observation != "idle" || !resource.ValidUntil.After(time.Now()) {
-				return false
-			}
+			return err == nil && resource.Observation == "idle" && resource.ValidUntil.After(time.Now())
 		}
-		// Keep the final durable lease until Start is confirmed. A process exit
-		// during network I/O must leave a retryable resume request in PostgreSQL.
-		overview := a.miningOverview(ctx, true, false)
-		if !overview.Available {
-			log.Printf("resume mining after quick generation: %s", overview.Message)
-			return false
-		}
-		if overview.Running {
-			return remove()
-		}
-		state, err := a.resumeMiningCommand(ctx, mining.Request{ScriptPath: lease.ScriptPath, ProcessName: lease.ProcessName})
-		if err != nil || !state.Running {
-			if err != nil {
-				log.Printf("resume mining after quick generation: %v", err)
-			} else {
-				log.Printf("resume mining after quick generation: miner did not start")
-			}
-			return false
-		}
-		a.audit(ctx, &lease.UserID, "mining_resumed_after_quick_generation", "miner", &lease.MinerID, "", "", map[string]any{
-			"lease_id": lease.ID, "prompt_id": lease.PromptID, "process_name": lease.ProcessName,
+		confirmed := reconcileMiningResume(lease, overview, ready, func() (bool, error) { return a.store.ClaimMiningResumeStart(ctx, lease.ID) }, func() (mining.State, error) {
+			return a.resumeMiningCommand(ctx, mining.Request{ScriptPath: lease.ScriptPath, ProcessName: lease.ProcessName})
 		})
-		return remove()
+		if !confirmed {
+			return false
+		}
+		if !remove(true, lease.ResumeStartClaimed || !overview.Running) {
+			return false
+		}
+		a.audit(ctx, &lease.UserID, "mining_resumed_after_quick_generation", "miner", &lease.MinerID, "", "", map[string]any{"lease_id": lease.ID, "prompt_id": lease.PromptID, "process_name": lease.ProcessName})
+		return true
 	}
 	if a.gpuCoordinator == nil {
 		return resume()
@@ -336,6 +336,43 @@ func (a *App) releaseMiningPause(ctx context.Context, leaseID string) bool {
 		return nil
 	})
 	return err == nil && resumed
+}
+
+// A claimed attempt is observation-only, even across a process restart. A lost
+// acknowledgement cannot be distinguished from a live, delayed Start.
+func reconcileMiningResume(lease domain.QuickGenerationMiningLease, overview MiningOverview, ready func() bool, claim func() (bool, error), start func() (mining.State, error)) bool {
+	if !overview.Available {
+		return false
+	}
+	matches := func(s mining.State) bool {
+		return s.Available && s.Running && sameMiningScript(lease.ScriptPath, s.ScriptPath) && strings.EqualFold(lease.ProcessName, s.ProcessName)
+	}
+	if overview.Running {
+		return overview.InventoryKnown && len(overview.External) == 0 && overview.Active != nil && overview.Active.ID == lease.MinerID && matches(overview.Active.State)
+	}
+	if lease.ResumeStartClaimed {
+		return false
+	}
+	found := false
+	for _, m := range overview.Miners {
+		if m.ID == lease.MinerID && m.Enabled && sameMiningScript(m.ScriptPath, lease.ScriptPath) && strings.EqualFold(m.ProcessName, lease.ProcessName) {
+			found = true
+			break
+		}
+	}
+	if !found || !ready() {
+		return false
+	}
+	won, err := claim()
+	if err != nil || !won {
+		return false
+	}
+	state, err := start()
+	if err != nil || !matches(state) {
+		log.Printf("mining resume %s unconfirmed; automatic replay blocked", lease.ID)
+		return false
+	}
+	return true
 }
 
 func (a *App) finishInferenceMiningPause(lease *domain.QuickGenerationMiningLease, execution promptassistant.ExecutionOutcome) {
