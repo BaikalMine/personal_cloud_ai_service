@@ -12,9 +12,26 @@ and will not reproduce that original binary.
 Production R5 has the original manual verification routes and an enabled,
 admin-gated checkpoint comparison pilot on an agent profile that advertises
 support. Authorization, eligible held-out references and request-time GPU
-checks remain enforced. The broader saved-version comparison helper in
-this tree is not wired to a quote/enqueue route. Do not equate it with the
-existing pilot or present it as a new available feature.
+checks remain enforced.
+
+The result page now previews a comparison plan for at least two verified
+intermediate checkpoints from the same completed run. The server uses
+owner-scoped inventory, rejects changed, stale or duplicate checkpoint
+content, and constructs the same prompt and seed for each chosen version
+plus a baseline without LoRA. The route is CSRF-protected and returns
+metadata only; it creates no generation job and yields no file paths.
+
+Independent generation from saved intermediate checkpoints is not enabled.
+The training agent verifies file identity but does not publish an executable
+reference for private checkpoints. Do not construct one from the displayed
+filename or mount them into a shared model library. To add execution safely,
+first implement an owner-scoped adapter reference or an equivalent isolated
+training-agent execution path that rechecks the exact digest at dispatch.
+Then bind each result to the verified adapter, frozen generation settings
+and owner in the durable batch, with no-duplicate quote/enqueue, cancellation
+and cleanup tests. Verified installed final adapters can use the existing
+inspection and generation APIs, but cross-version batches still need durable
+per-member adapter binding.
 
 Automatic final-LoRA scoring and private selection are separate,
 opt-in development workflows. Synthetic tests use local disposable
