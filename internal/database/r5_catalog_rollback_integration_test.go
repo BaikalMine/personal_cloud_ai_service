@@ -4,11 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"github.com/lib/pq"
 	"os"
 	"strings"
 	"testing"
 	"time"
+
+	"ai-access-gateway/internal/testdb"
+	"github.com/lib/pq"
 )
 
 // A frozen migration identity from the byte-verified R5 source, not a second
@@ -18,6 +20,11 @@ const releasedR5Migration106Checksum = "70bef0d37a3b349ae976271b5564b3d3c0ee1410
 func TestR5CatalogRollbackRequiresDatabaseRestore(t *testing.T) {
 	// Non-parallel: run the unchanged migration/startup gates with R5's exact
 	// prefix in this test process; an actual older binary uses that prefix.
+	if dsn := os.Getenv("TEST_DATABASE_URL"); dsn != "" {
+		if _, err := testdb.DisposableURL(dsn); err != nil {
+			t.Fatal(err)
+		}
+	}
 	db, dsn := runtimeTestDatabase(t, false)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()

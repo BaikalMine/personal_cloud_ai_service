@@ -20,10 +20,16 @@ import (
 	"ai-access-gateway/internal/mining"
 	"ai-access-gateway/internal/miningagent"
 	"ai-access-gateway/internal/store"
+	"ai-access-gateway/internal/testdb"
 )
 
 // A real PostgreSQL lease and HTTP protocols with fake executors; no GPU usage.
 func TestCheckpointComparisonRetainsGPUAndResumesMiningIntegration(t *testing.T) {
+	if dsn := os.Getenv("TEST_DATABASE_URL"); dsn != "" {
+		if _, err := testdb.DisposableURL(dsn); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, tc := range []struct {
 		name            string
 		guarded, cancel bool
