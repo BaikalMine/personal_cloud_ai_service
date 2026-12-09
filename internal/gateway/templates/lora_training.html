@@ -179,6 +179,24 @@
         <header><div><h3 id="lora-checkpoint-versions-title">Промежуточные версии</h3><p data-checkpoint-status role="status"></p></div><button type="button" class="ghost" data-checkpoint-refresh><i data-lucide="refresh-cw" aria-hidden="true"></i><span>Обновить</span></button></header>
         <ul class="lora-checkpoint-inventory" data-checkpoint-list></ul>
         <div data-checkpoint-assessments></div>
+        <details class="lora-checkpoint-case" data-version-plan hidden>
+          <summary>План сравнения сохранённых версий</summary>
+          <p class="muted">Предпросмотр условий: генерации не запускаются.</p>
+          <form data-version-plan-form>
+            <fieldset class="lora-form-section">
+              <legend>Выберите от двух проверенных чекпойнтов</legend>
+              <div data-version-plan-versions></div>
+            </fieldset>
+            <label class="ui-field"><span>Сцены, по одной на строку</span><textarea rows="3" maxlength="16000" data-version-plan-prompts required></textarea></label>
+            <div class="ui-field-grid">
+              <label class="ui-field"><span>Сиды по порядку, через запятую</span><input type="text" inputmode="numeric" maxlength="180" value="42" data-version-plan-seeds required></label>
+              <label class="ui-field"><span>Вес LoRA</span><input type="number" step="0.05" min="0.05" max="2" value="1" data-version-plan-weight required></label>
+            </div>
+            <button type="submit" class="ghost">Проверить план</button>
+          </form>
+          <p class="muted" role="status" data-version-plan-status></p>
+          <div data-version-plan-output></div>
+        </details>
       </section>
       <section class="lora-auto-verification" data-auto-verification hidden aria-labelledby="auto-verification-title">
         <header><div><h3 id="auto-verification-title">Совместимость с моделями</h3><p data-auto-status role="status" aria-live="polite"></p></div><button type="button" class="ghost" data-auto-refresh><i data-lucide="refresh-cw" aria-hidden="true"></i><span>Обновить</span></button></header>

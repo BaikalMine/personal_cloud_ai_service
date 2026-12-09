@@ -138,6 +138,7 @@ func (a *App) registerLoraTrainingRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/lora-training/repeats/", a.handleLoraTrainingRepeat)
 	mux.HandleFunc("/api/lora-training/passports/", a.handleLoraTrainingPassport)
 	mux.HandleFunc("/api/lora-training/checkpoint-versions/", a.handleLoraCheckpointVersions)
+	mux.HandleFunc(loraComparisonPreviewPrefix, a.handleLoraVersionComparisonPreview)
 	mux.HandleFunc("/api/lora-training/usage/", a.handleLoraUsage)
 	mux.HandleFunc("/api/lora-training/source/", a.handleLoraUsage)
 	mux.HandleFunc("/api/lora-training/verifications", a.handleLoraVerificationRead)

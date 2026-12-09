@@ -68,6 +68,100 @@
   const refresh = panel.querySelector('[data-checkpoint-refresh]');
   const labels = { verified: 'Файл проверен', missing: 'Файл не найден', changed: 'Файл изменён', unavailable: 'Не удалось подтвердить файл' };
   let run = '', pending, renderedKey = '', nextRead = 0, jobState = '';
+  const planner = panel.querySelector('[data-version-plan]');
+  const planForm = planner?.querySelector('[data-version-plan-form]');
+  const planStatus = planner?.querySelector('[data-version-plan-status]');
+  const planOutput = planner?.querySelector('[data-version-plan-output]');
+  const planVersions = planner?.querySelector('[data-version-plan-versions]');
+  let planRequest, planInventory = '';
+  const planEl = (tag, text) => { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; return el; };
+  function invalidatePlan() {
+    planRequest?.abort();
+    planRequest = null;
+    planOutput?.replaceChildren();
+    if (planStatus) planStatus.textContent = '';
+    if (planForm) planForm.querySelector('button').disabled = false;
+  }
+  function showPlanOptions(data) {
+    if (!planner) return;
+    const steps = jobState === 'completed'
+      ? [...new Set(data.versions.filter(version => version.state === 'verified').map(version => version.step))].sort((a, b) => a - b)
+      : [];
+    const key = steps.join(',');
+    if (key !== planInventory) {
+      invalidatePlan();
+      const selected = new Set([...planVersions.querySelectorAll('input:checked')].map(input => input.value));
+      planVersions.replaceChildren(...steps.map(step => {
+        const label = planEl('label');
+        label.className = 'ui-choice';
+        const choice = planEl('input');
+        choice.type = 'checkbox';
+        choice.name = 'version_id';
+        choice.value = 'step' + step;
+        choice.checked = selected.has(choice.value);
+        label.append(choice, planEl('span', 'Шаг ' + step));
+        return label;
+      }));
+      planInventory = key;
+    }
+    planner.hidden = steps.length < 2;
+  }
+  planForm?.addEventListener('input', invalidatePlan);
+  planForm?.addEventListener('submit', async event => {
+    event.preventDefault();
+    invalidatePlan();
+    if (planner.hidden || !run || jobState !== 'completed') return;
+    const body = new URLSearchParams(new FormData(planForm));
+    const selected = body.getAll('version_id');
+    const prompts = planForm.querySelector('[data-version-plan-prompts]').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    const seeds = planForm.querySelector('[data-version-plan-seeds]').value.split(',').map(x => x.trim());
+    if (selected.length < 2 || !prompts.length || prompts.length !== seeds.length ||
+        (selected.length + 1) * prompts.length > 20 || seeds.some(seed => !/^(?:0|[1-9]\d{0,15})$/.test(seed) || Number(seed) > 2 ** 50)) {
+      planStatus.textContent = 'Выберите хотя бы два шага, укажите по одному сиду на сцену и не более 20 кадров в плане.';
+      return;
+    }
+    body.set('csrf', page.dataset.csrf || '');
+    body.set('weight', planForm.querySelector('[data-version-plan-weight]').value);
+    prompts.forEach((prompt, index) => { body.append('prompt', prompt); body.append('seed', seeds[index]); });
+    const request = new AbortController(), id = run;
+    planRequest = request;
+    planStatus.textContent = 'Проверяем доступность выбранных чекпойнтов…';
+    const submit = planForm.querySelector('button');
+    submit.disabled = true;
+    try {
+      const response = await fetch('/api/lora-training/version-comparison-preview/' + encodeURIComponent(id), {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store', body,
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(35000)]),
+      });
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (planRequest !== request || run !== id) return;
+      const cases = data.plan?.cases, ids = data.plan?.version_ids, members = data.members;
+      if (data.mode !== 'preview_only' || typeof data.plan?.weight !== 'string' || Number(data.plan.weight) !== Number(body.get('weight')) || !Array.isArray(cases) || cases.length !== prompts.length ||
+          !Array.isArray(ids) || ids.join(',') !== selected.join(',') || !Array.isArray(members) ||
+          data.count !== members.length || data.count !== prompts.length * (selected.length + 1)) throw new Error();
+      const groups = cases.map((item, index) => {
+        if (item?.prompt !== prompts[index] || item.seed !== seeds[index]) throw new Error();
+        const section = planEl('section');
+        section.className = 'lora-checkpoint-assessment';
+        const variants = members.filter(member => member?.case_index === index);
+        if (variants.length !== ids.length + 1 || variants[0].baseline !== true ||
+            variants.slice(1).some((member, n) => member.baseline !== false || member.version_id !== ids[n])) throw new Error();
+        section.append(planEl('h4', 'Сцена ' + (index + 1) + ' · сид ' + item.seed), planEl('p', item.prompt));
+        const variantsList = planEl('ul');
+        variantsList.append(planEl('li', 'Без LoRA'), ...ids.map(step => planEl('li', 'Шаг ' + step.slice(4) + ' · вес ' + data.plan.weight)));
+        section.append(variantsList);
+        return section;
+      });
+      planOutput.replaceChildren(...groups);
+      planStatus.textContent = 'Кадров в плане: ' + data.count + '. Ни одно задание не запущено.';
+    } catch {
+      if (planRequest === request) planStatus.textContent = 'Не удалось проверить план. Обновите список версий и попробуйте ещё раз.';
+    } finally {
+      if (planRequest === request) { planRequest = null; submit.disabled = false; }
+    }
+  });
   function reset() {
     pending?.abort();
     pending = null;
@@ -76,6 +170,14 @@
     nextRead = 0;
     jobState = '';
     panel.hidden = true;
+    if (planner) {
+      invalidatePlan();
+      planner.hidden = true;
+      planner.open = false;
+      planInventory = '';
+      planForm.reset();
+      planVersions.replaceChildren();
+    }
     list.replaceChildren();
     assessments.replaceChildren();
   }
@@ -178,9 +280,13 @@
         renderComparison(data);
         renderedKey = key;
       }
+      showPlanOptions(data);
       status.textContent = data.versions.length ? '' : 'В этом запуске промежуточные версии не сохранены.';
     } catch {
-      if (pending === request) status.textContent = 'Не удалось получить версии. Попробуйте обновить.';
+      if (pending === request) {
+        showPlanOptions({ versions: [] });
+        status.textContent = 'Не удалось получить версии. Попробуйте обновить.';
+      }
     } finally {
       if (pending === request) { pending = null; refresh.disabled = false; nextRead = Date.now() + 8000; }
     }
@@ -193,6 +299,7 @@
     if (!run && state !== 'completed' && !comparing) return;
     const changed = state !== jobState;
     jobState = state;
+    if (state !== 'completed') showPlanOptions({ versions: [] });
     run = id;
     panel.hidden = false;
     if (changed && pending) { pending.abort(); pending = null; }

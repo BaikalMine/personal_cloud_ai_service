@@ -31,3 +31,8 @@
 .lora-checkpoint-axes dt { font-weight: 600; }
 .lora-checkpoint-axes dd { margin: 4px 0 0; color: var(--muted); overflow-wrap: anywhere; }
 @media (max-width: 620px) { .lora-checkpoint-axes { grid-template-columns: minmax(0, 1fr); } }
+[data-version-plan-form] { display: grid; gap: 12px; }
+[data-version-plan-form] > button { justify-self: start; }
+[data-version-plan-versions] { display: flex; flex-wrap: wrap; gap: 8px; }
+[data-version-plan-output] p { overflow-wrap: anywhere; }
+[data-version-plan-status]:empty { display: none; }

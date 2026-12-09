@@ -172,3 +172,54 @@ test('in-progress comparison shows frames before training job completes', async 
   await expect(panel.getByText('Тестовые кадры: 1 из 4')).toBeVisible();
   await expect(panel.getByRole('img', { name: 'Тест 1 · Шаг 26' })).toBeVisible();
 });
+
+test('saved versions build a read-only comparison plan with matched seeds', async ({ page }) => {
+  const id = 'lora-preview-complete';
+  let planRequests = 0, dispatchRequests = 0;
+  let changed = false;
+  await page.route('**/api/lora-training/checkpoint-versions/' + id, route => route.fulfill({
+    json: { job_id: id, versions: [
+      { step: 701, state: 'verified' },
+      { step: 1402, state: changed ? 'changed' : 'verified' },
+      { step: 2103, state: 'missing' },
+    ] },
+  }));
+  await page.route('**/api/lora-training/version-comparison-preview/' + id, async route => {
+    planRequests++;
+    const form = new URLSearchParams(route.request().postData());
+    expect(route.request().method()).toBe('POST');
+    expect(form.get('csrf')).toBeTruthy();
+    expect(form.getAll('version_id')).toEqual(['step701', 'step1402']);
+    const cases = form.getAll('prompt').map((prompt, index) => ({ prompt, seed: form.getAll('seed')[index] }));
+    expect(cases).toEqual([{ prompt: 'Window light', seed: '42' }, { prompt: 'Evening studio', seed: '43' }]);
+    const version_ids = form.getAll('version_id');
+    const members = cases.flatMap((_, case_index) => [
+      { case_index, baseline: true },
+      ...version_ids.map(version_id => ({ case_index, version_id, baseline: false })),
+    ]);
+    await route.fulfill({ json: { mode: 'preview_only', plan: { version: 1, cases, version_ids, weight: '1' }, members, count: members.length } });
+  });
+  page.on('request', request => {
+    if (request.method() === 'POST' && /\/enqueue(?:\?|$)|\/generate(?:\?|$)/.test(request.url())) dispatchRequests++;
+  });
+  await page.goto('/preview/lora-training?run=' + id);
+  const planner = page.locator('[data-version-plan]');
+  await planner.locator('summary').click();
+  await planner.getByRole('checkbox', { name: 'Шаг 701', exact: true }).check();
+  await planner.getByRole('checkbox', { name: 'Шаг 1402', exact: true }).check();
+  await expect(planner.getByRole('checkbox', { name: 'Шаг 2103' })).toHaveCount(0);
+  await planner.getByLabel('Сцены, по одной на строку').fill('Window light\nEvening studio');
+  await planner.getByRole('button', { name: 'Проверить план' }).click();
+  await expect(planner.getByRole('status')).toContainText('по одному сиду на сцену');
+  expect(planRequests).toBe(0);
+  await planner.getByLabel('Сиды по порядку, через запятую').fill('42, 43');
+  await planner.getByRole('button', { name: 'Проверить план' }).click();
+  await expect(planner.getByRole('status')).toContainText('Кадров в плане: 6. Ни одно задание не запущено.');
+  await expect(planner.getByRole('heading', { name: 'Сцена 2 · сид 43' })).toBeVisible();
+  expect(planRequests).toBe(1);
+  expect(dispatchRequests).toBe(0);
+  changed = true;
+  await page.locator('[data-checkpoint-refresh]').click();
+  await expect(planner).toBeHidden();
+  await expect(planner.locator('[data-version-plan-output]')).toBeEmpty();
+});
