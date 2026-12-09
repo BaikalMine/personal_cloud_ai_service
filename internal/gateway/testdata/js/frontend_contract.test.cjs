@@ -254,6 +254,7 @@ test("video quality limits the base render without constraining RTX upscale", ()
   const nativePresets = generateTemplate.match(/<select name="video_quality"[^>]*>([^]*?)<\/select>/)?.[1] || "";
   assert.deepEqual([...nativePresets.matchAll(/<option value="(\d+)"/g)].map(([, preset]) => preset), ["360", "480", "720"]);
   assert.match(generateTemplate, /Лимит: \{\{\.MaxVideoGenerationQuality\}\}p/);
+  assert.match(generateTemplate, /RTX-апскейл не входит в лимит\./);
   assert.match(generateTemplate, /name="video_rtx_scale" type="number" min="1" max="2"/);
   for (const file of ["_invite_composer.html", "_admin_profile_access.html"]) {
     const source = fs.readFileSync(path.join(templateRoot, file), "utf8");
