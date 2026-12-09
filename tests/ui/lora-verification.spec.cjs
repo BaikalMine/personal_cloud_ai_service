@@ -144,8 +144,14 @@ test("lost enqueue response recovers by request ID without replay", async ({ pag
   await expect(page.locator("#lora-verification-comparison")).toBeVisible();
   expect(sends).toBe(1); expect(requests).toHaveLength(1);
   await expect(page.locator("#generation-draft-bar")).toHaveAttribute("data-state", "saved");
-  await page.reload(); await expect(page.locator("#lora-verification-comparison")).toBeVisible(); expect(sends).toBe(1);
+  await page.reload();
+  const comparison = page.locator("#lora-verification-comparison");
+  await expect(comparison).toBeVisible();
+  expect(sends).toBe(1);
+  await comparison.getByRole("button", { name: "Закрыть сравнение" }).click();
+  await expect(comparison).toBeHidden();
   await openStudioOptions(page, "lora");
+  expect(sends).toBe(1);
 });
 
 test("history opens a saved comparison and access loss clears its images", async ({ page }) => {
