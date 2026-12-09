@@ -23,6 +23,25 @@ func TestMigrationCatalogIsValid(t *testing.T) {
 	}
 }
 
+func TestPublishedDatasetAccessMigrationIsNotReusedByLoRA(t *testing.T) {
+	var installed106 *migration
+	for i := range migrationCatalog {
+		registered := &migrationCatalog[i]
+		if registered.version == 106 {
+			installed106 = registered
+		}
+		if registered.name == loraAutoVerificationInferenceMigration.name {
+			t.Fatal("draft LoRA inference migration is not cleared for registration")
+		}
+	}
+	if installed106 == nil || installed106.name != "character_dataset_access" {
+		t.Fatalf("published migration 106 must remain character_dataset_access: %v", installed106)
+	}
+	if migrationChecksum(*installed106) != migrationChecksum(characterDatasetAccessMigration) {
+		t.Fatal("published migration 106 definition changed in registration")
+	}
+}
+
 func TestValidateMigrationsRejectsInvalidCatalogs(t *testing.T) {
 	tests := []struct {
 		name       string

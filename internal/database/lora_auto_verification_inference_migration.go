@@ -1,8 +1,15 @@
 package database
 
-// Intentionally not registered until the inference executor enforces the
-// AutoVerification source and permission fences at claim and cancellation.
-var loraAutoVerificationInferenceMigration = migration{version: 106, name: "lora_auto_verification_inference", statements: []string{
+// A draft is intentionally not assignable to the registered migration catalog.
+// Assign the next unused version only when the inference executor enforces
+// the AutoVerification source and permission fences at claim and cancellation,
+// and after checking the exact deployed migration history and dependent drafts.
+type migrationDraft struct {
+	name       string
+	statements []string
+}
+
+var loraAutoVerificationInferenceMigration = migrationDraft{name: "lora_auto_verification_inference", statements: []string{
 	`ALTER TABLE gpu_work DROP CONSTRAINT gpu_work_kind_check,
 	 ADD CONSTRAINT gpu_work_kind_check CHECK(kind IN ('generation','lora_training','lora_caption','prompt_assistant','harness_ultra','lora_auto_verification'))`,
 	`CREATE TABLE lora_auto_verification_inferences (
