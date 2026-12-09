@@ -157,6 +157,14 @@ try {
     docker run --rm --network ai-gateway-e2e_default `
         -e "TEST_DATABASE_URL=$testDatabaseURL" `
         -v "${projectRoot}:/src:ro" -w /src $goImage `
+        go test -p 1 -count=1 -timeout 240s -run '^(TestR5CatalogRollbackRequiresDatabaseRestore|TestMigration107MiningResumeBackfill|TestOrdinaryMiningResumePostgres)$' ./internal/database ./internal/store
+    if ($LASTEXITCODE -ne 0) {
+        throw 'R5 schema rollback or durable mining resume checks failed.'
+    }
+
+    docker run --rm --network ai-gateway-e2e_default `
+        -e "TEST_DATABASE_URL=$testDatabaseURL" `
+        -v "${projectRoot}:/src:ro" -w /src $goImage `
         go test -p 1 -count=1 -run 'MediaMeasurement|GenerationOutputMeasurement' ./internal/database ./internal/gateway
     if ($LASTEXITCODE -ne 0) {
         throw 'Completed-media measurement migration and access checks failed.'
