@@ -27,7 +27,7 @@ func TestCheckpointComparisonRetainsGPUAndResumesMiningIntegration(t *testing.T)
 	for _, tc := range []struct {
 		name            string
 		guarded, cancel bool
-	}{{"legacy_miner", false, false}, {"permit_backed_miner", true, false}, {"cancel_after_lost_stop", true, true}} {
+	}{{"admin_pilot_legacy_miner", false, false}, {"permit_backed_miner", true, false}, {"cancel_after_lost_stop", true, true}} {
 		t.Run(tc.name, func(t *testing.T) { testCheckpointComparisonMining(t, tc.guarded, tc.cancel) })
 	}
 }
@@ -52,7 +52,7 @@ func testCheckpointComparisonMining(t *testing.T, guarded, cancelAfterStop bool)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var stopPosts, resumePosts atomic.Int32
+	var stopPosts, resumePosts, pilotObservations atomic.Int32
 	var hideStopReceipt atomic.Bool
 	if guarded {
 		applyVisionMiningPermitTestMigration(t, f.db)
@@ -85,6 +85,15 @@ func testCheckpointComparisonMining(t *testing.T, guarded, cancelAfterStop bool)
 	}
 	handler := miningAgent.Handler()
 	miningServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !guarded && r.URL.Path == "/v1/system" {
+			pilotObservations.Add(1)
+			percent := 0.0
+			if miner.running.Load() {
+				percent = 100
+			}
+			writeJSON(w, http.StatusOK, mining.SystemMetrics{GPUAvailable: true, GPUPercent: percent, CollectedAt: time.Now().UTC()})
+			return
+		}
 		if hideStopReceipt.Load() && r.URL.Path == "/v3/receipt" {
 			http.Error(w, "receipt temporarily unavailable", http.StatusServiceUnavailable)
 			return
@@ -106,6 +115,13 @@ func testCheckpointComparisonMining(t *testing.T, guarded, cancelAfterStop bool)
 	defer miningServer.Close()
 	miningURL, _ := url.Parse(miningServer.URL)
 	a.mining = mining.NewClient(miningURL, token)
+	if !guarded {
+		t.Setenv("LORA_CHECKPOINT_COMPARISON_ADMIN_PILOT", "1")
+		a.systemMonitor = a.mining
+		if !a.checkpointComparisonAvailable(&f.user) || a.trainingMiningStopEnabled() {
+			t.Fatal("expected the admin pilot without the draft mining-stop path")
+		}
+	}
 	if guarded {
 		if err := a.gpuCoordinator.observe(ctx); err != nil {
 			t.Fatal(err)
@@ -120,9 +136,7 @@ func testCheckpointComparisonMining(t *testing.T, guarded, cancelAfterStop bool)
 	manifest := domain.LoraDatasetManifest{Version: 1, Settings: domain.LoraDatasetSettings{
 		SaveCheckpoints: true,
 	}}
-	if guarded {
-		manifest.Settings.CheckpointCases = []domain.LoraVerificationCase{{Prompt: "Studio portrait", Seed: "42"}, {Prompt: "Studio portrait", Seed: "43"}}
-	}
+	manifest.Settings.CheckpointCases = []domain.LoraVerificationCase{{Prompt: "Studio portrait", Seed: "42"}, {Prompt: "Studio portrait", Seed: "43"}}
 	cipher, hash, err := a.encryptLoraDatasetManifest(manifest)
 	if err != nil {
 		t.Fatal(err)
@@ -155,7 +169,7 @@ func testCheckpointComparisonMining(t *testing.T, guarded, cancelAfterStop bool)
 				http.Error(w, "bad plan", 400)
 				return
 			}
-			if guarded && (spec.CheckpointComparison == nil || len(spec.CheckpointComparison.Cases) != 2 || spec.CheckpointComparison.Cases[0].Seed != "42" || spec.CheckpointComparison.Cases[1].Seed != "43") || !guarded && spec.CheckpointComparison != nil {
+			if spec.CheckpointComparison == nil || len(spec.CheckpointComparison.Cases) != 2 || spec.CheckpointComparison.Cases[0].Seed != "42" || spec.CheckpointComparison.Cases[1].Seed != "43" {
 				t.Error("frozen comparison plan did not reach agent")
 				http.Error(w, "bad plan", 400)
 				return
@@ -229,6 +243,9 @@ func testCheckpointComparisonMining(t *testing.T, guarded, cancelAfterStop bool)
 		if stopPosts.Load() != 1 {
 			t.Fatal("stop was sent again instead of recovering its receipt")
 		}
+	}
+	if !guarded && pilotObservations.Load() == 0 {
+		t.Fatal("checkpoint pilot dispatched without checking the Windows monitor")
 	}
 	work, err := a.store.ActiveGPUWork(ctx, domain.GPUPrimaryResource)
 	if err != nil || work.State != domain.GPUWorkHeld || work.Kind != domain.GPUWorkTraining || work.JobKey != publicID || outcome.Load() != 1 {
