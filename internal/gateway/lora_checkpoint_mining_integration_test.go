@@ -256,6 +256,16 @@ func testCheckpointComparisonMining(t *testing.T, guarded, cancelAfterStop bool)
 		if _, err := a.refreshQuickGenerationMiningLeases(ctx); err != nil || resumePosts.Load() != 1 {
 			t.Fatalf("resume receipt recovery retried the start: %v", err)
 		}
+	} else {
+		// The legacy fixture returns Running without the miner identity.
+		// Preserve the claim until fresh inventory identifies that exact process.
+		lease, err := a.store.QuickGenerationMiningLeaseByLoraTrainingJobID(ctx, job.ID)
+		if err != nil || !lease.ResumeStartClaimed || miner.starts.Load() != 1 {
+			t.Fatalf("unidentified legacy reply did not preserve the start claim: %v", err)
+		}
+		if _, err := a.refreshQuickGenerationMiningLeases(ctx); err != nil || miner.starts.Load() != 1 {
+			t.Fatalf("observation-only legacy recovery retried the start: %v", err)
+		}
 	}
 	if _, err = a.store.ActiveGPUWork(ctx, domain.GPUPrimaryResource); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("GPU reservation was not released: %v", err)
