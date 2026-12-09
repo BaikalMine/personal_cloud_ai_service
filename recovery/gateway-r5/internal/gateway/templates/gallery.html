@@ -1,0 +1,156 @@
+{{define "gallery"}}
+{{template "head" .}}
+{{template "generation_repeat_assets" .}}
+{{template "generation_postprocess_assets" .}}
+{{template "collection_assets" .}}
+<link rel="stylesheet" href="/static/gallery.css?v={{.AssetVersion}}">
+<link rel="stylesheet" href="/static/image-comparison.css?v={{.AssetVersion}}">
+<script src="/static/image-comparison.js?v={{.AssetVersion}}" defer></script>
+<script src="/static/gallery-state.js?v={{.AssetVersion}}" defer></script>
+<script src="/static/postprocess-view.js?v={{.AssetVersion}}" defer></script>
+<script src="/static/gallery-viewport.js?v={{.AssetVersion}}" defer></script>
+<script src="/static/gallery-viewer.js?v={{.AssetVersion}}" defer></script>
+<script src="/static/gallery-use.js?v={{.AssetVersion}}" defer></script>
+<script src="/static/gallery.js?v={{.AssetVersion}}" defer></script>
+{{template "nav" .}}
+<main class="page user-gallery-page" id="main-content" data-user-gallery data-owner="{{.CurrentUser.ID}}" data-csrf="{{.CSRF}}" data-media-retention="{{.Retention.GenerationMediaLabel}}" data-pinned-retention="{{.Retention.PinnedMediaLabel}}" data-can-train="{{if .CanTrainImageLora}}true{{else}}false{{end}}">
+  <header class="gallery-page-heading">
+    <h1>Результаты</h1>
+    <a class="button" href="/generate"><i data-lucide="plus" aria-hidden="true"></i>Создать</a>
+  </header>
+
+  {{if .Items}}
+  <section class="media-library-controls" aria-label="Поиск и фильтры">
+    <label class="media-library-search ui-field"><span class="sr-only">Поиск результатов</span><input type="search" data-gallery-search placeholder="Поиск по описанию, модели или тегу" autocomplete="off"></label>
+    <div class="media-library-type-filter ui-segmented ui-segmented--compact" role="group" aria-label="Тип результата">
+      <button class="ui-segment is-active" type="button" data-gallery-filter="all" aria-pressed="true">Все <span>{{len .Items}}</span></button>
+      <button class="ui-segment" type="button" data-gallery-filter="image" aria-pressed="false"><i data-lucide="image" aria-hidden="true"></i><span class="gallery-filter-name">Фото</span> <span>{{.ImageCount}}</span></button>
+      <button class="ui-segment" type="button" data-gallery-filter="video" aria-pressed="false"><i data-lucide="film" aria-hidden="true"></i><span class="gallery-filter-name">Видео</span> <span>{{.VideoCount}}</span></button>
+    </div>
+    <details class="gallery-filter-details">
+      <summary class="button ghost"><i data-lucide="sliders-horizontal" aria-hidden="true"></i>Фильтры <span data-gallery-filter-count hidden></span></summary>
+      <div class="gallery-filter-panel">
+        <div class="ui-field-grid media-library-date-range">
+          <label class="ui-field"><span class="ui-field-label">С даты</span><input type="date" data-gallery-date-from></label>
+          <label class="ui-field"><span class="ui-field-label">По дату</span><input type="date" data-gallery-date-to></label>
+        </div>
+        <div class="media-library-flag-filter" role="group" aria-label="Дополнительные фильтры">
+          <button class="ghost" type="button" data-gallery-flag="favorite" aria-pressed="false"><i data-lucide="star" aria-hidden="true"></i>Избранное <span>{{.FavoriteCount}}</span></button>
+          <button class="ghost" type="button" data-gallery-flag="pinned" aria-pressed="false"><i data-lucide="pin" aria-hidden="true"></i>Закреплённые <span>{{.PinnedCount}}</span></button>
+          <button class="ghost" type="button" data-gallery-flag="sensitive" aria-pressed="false">18+</button>
+          <button class="ghost" type="button" data-gallery-flag="error" aria-pressed="false"><i data-lucide="circle-alert" aria-hidden="true"></i>Ошибки <span>{{.ErrorCount}}</span></button>
+        </div>
+      </div>
+    </details>
+  </section>
+  <div class="gallery-active-filters" data-gallery-active-filters hidden aria-label="Активные фильтры"></div>
+  {{end}}
+  <p class="media-library-status" data-gallery-status hidden aria-live="polite"></p>
+
+  <div class="media-library-layout">
+    <aside aria-label="Коллекции">
+      <details class="media-library-collections" open>
+        <summary class="media-library-collections-heading"><strong>Коллекции</strong><span>{{len .Collections}}</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+        <div class="gallery-collections-body">
+          <nav class="media-library-collection-list" aria-label="Фильтр по коллекции">
+            <button class="is-active" type="button" data-gallery-collection-filter="" aria-pressed="true"><span>Все результаты</span><b>{{len .Items}}</b></button>
+            {{range .Collections}}<div class="media-library-collection-row" data-gallery-collection-row="{{.ID}}">
+              <button type="button" data-gallery-collection-filter="{{.ID}}" aria-pressed="false"><span>{{.Name}}</span><b>{{.ItemCount}}</b></button>
+              <button class="media-library-collection-delete icon-button ghost" type="button" data-gallery-collection-delete="{{.ID}}" data-collection-name="{{.Name}}" aria-label="Удалить коллекцию {{.Name}}" title="Удалить коллекцию"><i data-lucide="x" aria-hidden="true"></i></button>
+            </div>{{end}}
+          </nav>
+          <form class="media-library-collection-create" action="/generate/library/collections" method="post" data-gallery-collection-create>
+            <input type="hidden" name="csrf" value="{{.CSRF}}">
+            <label class="ui-field"><span class="ui-field-label">Новая коллекция</span><input name="name" type="text" maxlength="80" placeholder="Название" required></label>
+            <button class="ghost" type="submit">Создать коллекцию</button>
+          </form>
+        </div>
+      </details>
+    </aside>
+    <section class="media-library-results" aria-labelledby="media-library-results-title">
+      {{template "gallery_collection" .}}
+      <header class="media-library-results-heading">
+        <h2 id="media-library-results-title"><strong data-gallery-visible-count>{{len .Items}}</strong> <span data-gallery-visible-label>результатов</span></h2>
+        <button class="ghost media-library-select-all" type="button" data-gallery-select-all {{if not .Items}}hidden{{end}}>Выбрать все видимые</button>
+      </header>
+      <div class="media-library-grid">
+        {{range .Items}}
+        <article class="media-library-card ui-media-card{{if and .HasMedia .Media.Sensitive}} sensitive-media{{end}}{{if and .HasMedia .Media.Pinned}} is-pinned{{end}}{{if not .HasMedia}} has-error{{end}}"
+          data-gallery-item data-media-type="{{if .HasMedia}}{{.Media.MediaType}}{{else}}error{{end}}" data-state="{{.State}}"
+          data-sensitive="{{if and .HasMedia .Media.Sensitive}}true{{else}}false{{end}}" data-pinned="{{if and .HasMedia .Media.Pinned}}true{{else}}false{{end}}"
+          data-favorite="{{if and .HasMedia .Media.Favorite}}true{{else}}false{{end}}" data-variant-id="{{.VariantID}}" data-job-id="{{.JobID}}"
+          data-template-id="{{.TemplateID}}" data-workflow-id="{{.WorkflowID}}" data-operation="{{if .Postprocess}}postprocess{{else}}generation{{end}}" data-created="{{.CreatedAt.Format "2006-01-02T15:04:05Z07:00"}}"
+          data-postprocess="{{.PostprocessJSON}}" data-search="{{.WorkflowName}} {{.Scenario}} {{.ModelName}} {{.Prompt}} {{range .Media.Tags}}{{.}} {{end}}">
+          {{if .HasMedia}}
+          <div class="media-library-preview-wrap">
+            <label class="media-library-select"><input type="checkbox" value="{{.Media.ID}}" data-gallery-select aria-label="Выбрать {{.Media.Filename}}"></label>
+            <button class="media-library-preview" type="button" data-gallery-open data-url="{{.Media.URL}}" data-filename="{{.Media.Filename}}" data-media-type="{{.Media.MediaType}}" data-expires="{{.Media.ExpiresUnix}}" data-size="{{.Media.SizeBytes}}" aria-label="Открыть {{.Media.Filename}}">
+              {{if eq .Media.MediaType "video"}}<video muted playsinline preload="metadata" data-gallery-preview-src="{{.Media.URL}}"></video><i class="media-library-play" data-lucide="play" aria-hidden="true"></i>
+              {{else}}<img loading="lazy" data-gallery-preview-src="{{.Media.URL}}" alt="">{{end}}
+              {{if .Media.Sensitive}}<span class="sensitive-media-cover"><b>Контент 18+</b><small>Показать</small></span>{{end}}
+              <span class="gallery-preview-message" data-gallery-preview-message hidden></span>
+            </button>
+          </div>
+          <div class="media-library-card-body" data-media-id="{{.Media.ID}}">
+            <div class="media-library-card-heading"><strong class="media-library-model" title="{{.ModelName}}">{{.ModelName}}</strong><time datetime="{{.CreatedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{.CreatedAt.Format "02.01 · 15:04"}}</time></div>
+            <div class="gallery-card-actions">
+              {{if eq .Media.MediaType "image"}}{{if $.CanReuseImages}}<button class="button" type="button" data-gallery-use-open aria-label="Использовать" title="Использовать"><i data-lucide="arrow-up-right" aria-hidden="true"></i><span>Использовать</span></button>{{else}}<a class="button ghost" href="{{.Media.URL}}?download=1" download="{{.Media.Filename}}" aria-label="Скачать" title="Скачать"><i data-lucide="download" aria-hidden="true"></i><span>Скачать</span></a>{{end}}
+              {{else}}<a class="button ghost" href="{{.Media.URL}}?download=1" download="{{.Media.Filename}}" aria-label="Скачать" title="Скачать"><i data-lucide="download" aria-hidden="true"></i><span>Скачать</span></a>{{end}}
+              <button class="icon-button ghost gallery-favorite" type="button" data-gallery-favorite aria-pressed="{{if .Media.Favorite}}true{{else}}false{{end}}" aria-label="Избранное" title="Избранное"><i data-lucide="star" aria-hidden="true"></i></button>
+              <details class="gallery-card-menu">
+                <summary class="icon-button ghost" aria-label="Другие действия с {{.Media.Filename}}" title="Другие действия"><i data-lucide="ellipsis" aria-hidden="true"></i></summary>
+                <div class="gallery-card-menu-actions">
+                  <button class="ghost" type="button" data-gallery-inspect><i data-lucide="panel-right" aria-hidden="true"></i>Паспорт результата</button>
+                  {{if .JobID}}<button class="ghost" type="button" data-gallery-postprocess><i data-lucide="sliders-horizontal" aria-hidden="true"></i>Улучшить результат</button>{{end}}
+                  {{if not .Postprocess}}{{if .JobID}}<button class="ghost" type="button" data-gallery-repeat><i data-lucide="repeat-2" aria-hidden="true"></i>Повторить</button><button class="ghost" type="button" data-gallery-repeat-now><i data-lucide="play" aria-hidden="true"></i>Повторить сразу</button>{{end}}
+                  <a class="button ghost" href="/generate?{{if .JobID}}edit_job={{.JobID}}{{else}}variant={{.VariantID}}{{end}}"><i data-lucide="pencil" aria-hidden="true"></i>Редактировать параметры</a>{{end}}
+                  <a class="button ghost" href="{{.Media.URL}}?download=1" download="{{.Media.Filename}}"><i data-lucide="download" aria-hidden="true"></i>Скачать оригинал</a>
+                  <button class="ghost" type="button" data-gallery-compare><i data-lucide="columns-2" aria-hidden="true"></i>Сравнить</button>
+                  <button class="ghost" type="button" data-gallery-pin aria-pressed="{{if .Media.Pinned}}true{{else}}false{{end}}"><i data-lucide="pin" aria-hidden="true"></i><span data-action-label>{{if .Media.Pinned}}Обычное хранение{{else}}Продлить хранение{{end}}</span></button>
+                  <p class="gallery-menu-retention" data-gallery-menu-retention></p>
+                  <button class="ghost" type="button" data-gallery-metadata-open><i data-lucide="folder-pen" aria-hidden="true"></i>Теги и коллекции</button>
+                  <form method="post" action="/generate/library/hide" data-gallery-hide-form><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="media_id" value="{{.Media.ID}}"><button class="danger" type="submit"><i data-lucide="eye-off" aria-hidden="true"></i>Скрыть результат</button></form>
+                </div>
+              </details>
+            </div>
+            <div class="gallery-card-record" hidden>
+              <span data-gallery-workflow-name>{{.WorkflowName}}</span><span data-gallery-scenario>{{.Scenario}}</span>{{if not .Postprocess}}<span data-gallery-seed>{{.Seed}}</span>{{end}}
+              <p class="media-library-prompt">{{.Prompt}}</p>
+              <div data-gallery-tags>{{range .Media.Tags}}<span data-gallery-tag="{{.}}">{{.}}</span>{{end}}</div>
+              <div class="media-library-collection-markers">{{range .Media.Collections}}<span data-gallery-collection-id="{{.ID}}">{{.Name}}</span>{{end}}</div>
+              <span data-generation-expiry="{{.Media.ExpiresUnix}}"></span>
+              <div data-gallery-reference-uses>{{range .Media.ReferenceUses}}<span data-reference-job="{{.JobPublicID}}" data-reference-number="{{.Number}}" data-reference-role="{{.Role}}"></span>{{end}}</div>
+            </div>
+          </div>
+          {{else}}
+          <div class="media-library-error-preview"><i data-lucide="circle-alert" aria-hidden="true"></i><strong>{{if eq .State "cancelled"}}Отменено{{else}}Результат не создан{{end}}</strong></div>
+          <div class="media-library-card-body">
+            <div class="media-library-card-heading"><strong class="media-library-model">{{.ModelName}}</strong><time datetime="{{.CreatedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{.CreatedAt.Format "02.01 · 15:04"}}</time></div>
+            <p class="media-library-error-message">{{if .ErrorMessage}}{{.ErrorMessage}}{{else}}Параметры сохранены.{{end}}</p>
+            {{if .Postprocess}}{{if .JobID}}<a class="button ghost" href="/tasks?task=generation:{{.JobID}}">Открыть задачу</a>{{end}}{{else}}<a class="button ghost" href="/generate?variant={{.VariantID}}">Открыть параметры</a>{{end}}
+          </div>
+          {{end}}
+        </article>
+        {{end}}
+      </div>
+      <div class="media-library-filter-empty ui-empty-state" data-gallery-filter-empty hidden><strong>Ничего не найдено</strong><p>Нет результатов с выбранными условиями.</p><button class="ghost" type="button" data-gallery-reset>Сбросить фильтры</button></div>
+      {{if not .Items}}<section class="media-library-empty ui-empty-state"><strong>Пока нет результатов</strong><a class="button" href="/generate">Создать изображение или видео</a></section>{{end}}
+    </section>
+  </div>
+  <section class="media-library-selection-bar" data-gallery-selection-bar hidden aria-label="Действия с выбранными результатами">
+    <strong><span data-gallery-selection-count>0</span> выбрано</strong>
+    <div>
+      <button class="icon-button ghost" type="button" data-gallery-bulk-compare title="Сравнить два результата" aria-label="Сравнить два результата"><i data-lucide="columns-2" aria-hidden="true"></i></button>
+      <button class="icon-button ghost" type="button" data-gallery-bulk-export title="Скачать ZIP" aria-label="Скачать ZIP"><i data-lucide="download" aria-hidden="true"></i></button>
+      <button class="icon-button danger" type="button" data-gallery-bulk-hide title="Скрыть выбранные результаты" aria-label="Скрыть выбранные результаты"><i data-lucide="eye-off" aria-hidden="true"></i></button>
+      <button class="icon-button ghost" type="button" data-gallery-selection-clear title="Снять выбор" aria-label="Снять выбор"><i data-lucide="x" aria-hidden="true"></i></button>
+    </div>
+  </section>
+  {{template "gallery_actions" .}}
+  {{template "gallery_viewer" .}}
+  {{template "generation_repeat_dialog" .}}
+  {{template "generation_postprocess_dialog" .}}
+  {{template "collection_dialog" .}}
+</main>
+</body></html>
+{{end}}

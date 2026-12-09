@@ -1,0 +1,12 @@
+{{define "admin_media_viewer"}}
+{{template "head" .}}
+<link rel="stylesheet" href="/static/admin-content.css?v={{.AssetVersion}}">
+<main class="admin-media-viewer" id="main-content">
+  <div class="ui-toolbar ui-toolbar--plain"><a class="button ghost admin-media-back" href="/admin/content"><i data-lucide="arrow-left" aria-hidden="true"></i>AI-контент</a>{{template "theme_picker" .}}</div>
+  <section class="admin-media-frame">
+    <header><h1>{{.Filename}}</h1><a class="button ghost icon-button" href="/admin/content/media/{{.MediaID}}?raw=1&amp;download=1" download aria-label="Скачать оригинал" title="Скачать оригинал"><i data-lucide="download" aria-hidden="true"></i></a></header>
+    {{if eq .MediaType "video"}}<video controls playsinline preload="auto" src="/admin/content/media/{{.MediaID}}?raw=1"></video>{{else}}<img src="/admin/content/media/{{.MediaID}}?raw=1" alt="Результат AI-генерации">{{end}}
+  </section>
+</main>
+</body></html>
+{{end}}

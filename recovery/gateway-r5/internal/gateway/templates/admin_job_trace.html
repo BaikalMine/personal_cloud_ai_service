@@ -1,0 +1,64 @@
+{{define "admin_job_trace"}}
+{{template "head" .}}
+{{template "admin_nav" .}}
+<link rel="stylesheet" href="/static/admin-metrics.css?v={{.AssetVersion}}">
+<main class="page trace-page" id="main-content">
+  <header class="page-heading trace-heading">
+    <div><a class="back-link" href="/admin/metrics"><i data-lucide="arrow-left" aria-hidden="true"></i>Метрики</a><h1>Трасса генерации</h1><p>{{if .Trace.Job.UsernameSnapshot}}{{.Trace.Job.UsernameSnapshot}}{{else}}Пользователь удалён{{end}} · {{formatTime .Trace.Job.CreatedAt}}</p></div>
+    <span class="trace-state is-{{.Trace.Job.State}}">{{generationStateLabel .Trace.Job.State}}</span>
+  </header>
+
+  {{if .Trace.Job.ErrorCode}}<section class="trace-error" role="alert"><div><strong>{{if .Trace.Job.ErrorMessage}}{{.Trace.Job.ErrorMessage}}{{else if .Trace.Job.StatusMessage}}{{.Trace.Job.StatusMessage}}{{else}}Задание завершилось с ошибкой{{end}}</strong><p><code>{{.Trace.Job.ErrorCode}}</code></p></div><span>{{formatTime .Trace.Job.FinishedAt}}</span></section>{{else if .Trace.Job.StatusMessage}}<p>{{.Trace.Job.StatusMessage}}</p>{{end}}
+  <dl class="trace-facts" aria-label="Сводка задания">
+    <div><dt>Workflow</dt><dd>{{if .Trace.Job.WorkflowID}}{{.Trace.Job.WorkflowID}}{{else}}Не указан{{end}}<small>{{if .Trace.Job.TemplateID}}{{.Trace.Job.TemplateID}}{{else}}Без шаблона{{end}}</small></dd></div>
+    <div><dt>Модель</dt><dd>{{if .Trace.Job.ModelName}}{{.Trace.Job.ModelName}}{{else}}Не указана{{end}}<small>Seed: {{.Trace.Job.Seed}}</small></dd></div>
+    <div><dt>Входные файлы</dt><dd>{{formatNumber .Trace.Job.InputCount}}<small>Попытка: {{.Trace.Job.Attempt}}</small></dd></div>
+  </dl>
+
+  <details class="trace-identifiers metrics-details">
+    <summary>Идентификаторы задания</summary>
+    <dl class="trace-id-grid">
+      <div><dt>Job ID</dt><dd><code>{{.Trace.Job.PublicID}}</code></dd></div>
+      <div><dt>Correlation ID</dt><dd><code>{{.Trace.Job.CorrelationID}}</code></dd></div>
+      <div><dt>Request ID</dt><dd><code>{{.Trace.Job.RequestID}}</code></dd></div>
+      <div><dt>ComfyUI prompt</dt><dd><code>{{if .Trace.Job.PromptID}}{{.Trace.Job.PromptID}}{{else}}Не назначен{{end}}</code></dd></div>
+    </dl>
+  </details>
+
+  <section class="panel trace-timeline-panel">
+    <div class="panel-heading"><h2>Этапы задания</h2><span class="muted">Событий: {{len .Trace.Transitions}}</span></div>
+    <ol class="trace-timeline">
+      {{range .Trace.Transitions}}<li class="is-{{.ToState}}"><span class="trace-timeline-marker"></span><div class="trace-timeline-main"><span><strong>{{generationStateLabel .ToState}}</strong><time>{{formatTime .CreatedAt}}</time></span><p>{{.Message}}</p>{{if .ErrorCode}}<small>{{.ErrorCode}}{{if .ErrorMessage}} · {{.ErrorMessage}}{{end}}</small>{{end}}</div><b>{{if .FromState}}{{formatDuration .DurationMS}}{{else}}Старт{{end}}</b></li>{{end}}
+    </ol>
+  </section>
+
+  <section class="panel observability-table-panel">
+    <div class="panel-heading"><div><p class="section-kicker">Зависимости</p><h2>Вызовы сервисов</h2></div></div>
+    <div class="table-scroll"><table class="observability-table"><thead><tr><th>Время</th><th>Компонент</th><th>Операция</th><th>Результат</th><th>Задержка</th><th>Подробности</th></tr></thead><tbody>
+      {{range .Trace.ServiceObservations}}<tr><td data-label="Время">{{formatTime .ObservedAt}}</td><td data-label="Компонент"><strong>{{componentLabel .Component}}</strong></td><td data-label="Операция">{{operationLabel .Operation}}</td><td data-label="Результат"><span class="observation-outcome is-{{.Outcome}}">{{observationOutcome .Outcome}}</span></td><td data-label="Задержка">{{formatDuration .LatencyMS}}</td><td data-label="Подробности"><span class="table-secondary">{{if .Detail}}{{.Detail}}{{else}}-{{end}}</span></td></tr>
+      {{else}}<tr><td colspan="6" class="empty-cell">Для этого задания нет отдельных вызовов сервисов.</td></tr>{{end}}
+    </tbody></table></div>
+  </section>
+
+  <section class="trace-record-grid">
+    <article class="panel trace-record-panel">
+      <div class="panel-heading"><div><p class="section-kicker">HTTP</p><h2>Прокси-запросы</h2></div><b>{{len .Trace.ProxyRequests}}</b></div>
+      <div class="trace-record-list">{{range .Trace.ProxyRequests}}<div><span><strong>{{.Method}} {{.Service}}</strong><small>{{.Path}}</small></span><span><b class="{{if ge .Status 400}}is-negative{{else}}is-positive{{end}}">HTTP {{.Status}}</b><small>{{formatDuration .DurationMS}} · {{formatTime .CreatedAt}}</small></span></div>{{else}}<p class="empty-state">Связанных прокси-запросов нет.</p>{{end}}</div>
+    </article>
+    <article class="panel trace-record-panel">
+      <div class="panel-heading"><div><p class="section-kicker">Контроль</p><h2>Аудит</h2></div><b>{{len .Trace.AuditEvents}}</b></div>
+      <div class="trace-record-list">{{range .Trace.AuditEvents}}<div><span><strong>{{.Action}}</strong><small>{{.TargetType}}</small></span><span><small>{{formatTime .CreatedAt}}</small></span></div>{{else}}<p class="empty-state">Связанных событий аудита нет.</p>{{end}}</div>
+    </article>
+    <article class="panel trace-record-panel">
+      <div class="panel-heading"><div><p class="section-kicker">AI-контент</p><h2>Сохранённые записи</h2></div><b>{{len .Trace.ContentEvents}}</b></div>
+      <div class="trace-record-list">{{range .Trace.ContentEvents}}<div><span><strong>{{.Kind}}</strong><small>{{if .Model}}{{.Model}}{{else}}{{.Service}}{{end}}</small></span><span><b>{{.GenerationState}}</b><small>{{formatNumber .MediaCount}} медиа · {{formatTime .CreatedAt}}</small></span></div>{{else}}<p class="empty-state">Связанных записей контента нет.</p>{{end}}</div>
+    </article>
+  </section>
+
+  <section class="panel trace-resource-panel">
+    <div class="panel-heading"><h2>Резервирование ресурсов майнинга</h2>{{if .Trace.MiningLease}}<span class="dependency-state stale">Активно</span>{{else}}<span class="badge neutral">Нет активного</span>{{end}}</div>
+    {{with .Trace.MiningLease}}<dl class="trace-id-grid"><div><dt>Lease ID</dt><dd><code>{{.ID}}</code></dd></div><div><dt>Miner ID</dt><dd>{{.MinerID}}</dd></div><div><dt>Создан</dt><dd>{{formatTime .CreatedAt}}</dd></div><div><dt>Возобновить майнинг</dt><dd>{{if .ResumeMining}}Да{{else}}Нет{{end}}</dd></div></dl>{{else}}<p class="empty-state">Активной аренды ресурсов у задания нет.</p>{{end}}
+  </section>
+</main>
+</body></html>
+{{end}}

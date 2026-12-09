@@ -1,0 +1,219 @@
+{{define "admin_dashboard"}}
+{{template "head" .}}
+{{template "admin_nav" .}}
+<link rel="stylesheet" href="/static/admin-metrics.css?v={{.AssetVersion}}">
+<script src="/static/operations.js?v={{.AssetVersion}}" defer></script>
+<main class="page operations-page" id="main-content" data-system-monitoring data-operations-page>
+  <header class="page-heading operations-heading">
+    <div>
+      <h1>Операции</h1>
+    </div>
+    <div class="operations-refresh" data-ops-controls hidden>
+      <span data-ops-live-status role="status">Сводка загружена</span>
+      <button type="button" class="icon-button" data-ops-refresh aria-label="Обновить сводку" title="Обновить сводку"><i data-lucide="refresh-cw" aria-hidden="true"></i></button>
+    </div>
+  </header>
+  <div class="ui-status-banner" data-ops-error role="status" hidden><span data-ops-error-message></span><a href="/login?next=%2Fadmin" data-ops-login hidden>Войти снова</a></div>
+  {{template "admin_operations_host_now" .}}
+  {{template "admin_operations_snapshot" .}}
+  {{template "admin_operations_host" .}}
+</main>
+</body></html>
+{{end}}
+
+{{define "admin_operations_snapshot"}}
+<div class="operations-snapshot" data-ops-snapshot>
+  {{template "admin_host_gpu_owner" .System.GPUOwner}}
+
+    <div class="operations-overall is-{{.Operations.OverallState}}" role="status">
+      <i aria-hidden="true"></i>
+      <span><strong>{{.Operations.OverallLabel}}</strong><small>{{.Operations.OverallDetail}}</small></span>
+      <time data-ops-snapshot-time datetime="{{.Operations.GeneratedAt.Format "2006-01-02T15:04:05.000Z07:00"}}">Снимок {{formatTime .Operations.GeneratedAt}}</time>
+    </div>
+
+  <section class="operations-attention is-{{.Operations.OverallState}}" aria-labelledby="operations-attention-title" data-ops-attention>
+    <header>
+      <span><h2 id="operations-attention-title">Требует внимания</h2></span>
+      {{if .Operations.Attention}}<b>{{len .Operations.Attention}}</b>{{else}}<b class="is-clear">0</b>{{end}}
+    </header>
+    <div class="operations-attention-list">
+      {{range .Operations.Attention}}
+      <a class="operations-attention-row is-{{.Severity}}" href="{{.Href}}" data-attention-key="{{.Key}}">
+        <i aria-hidden="true"></i>
+        <span><strong>{{.Title}}</strong><small>{{.Detail}}</small></span>
+        {{if gt .Count 0}}<b>{{formatNumber .Count}}</b>{{end}}
+        <em>{{.Action}} <span aria-hidden="true">›</span></em>
+      </a>
+      {{else}}
+      <div class="operations-attention-empty"><i aria-hidden="true"></i><span><strong>Отклонений нет</strong><small>Все контролируемые компоненты отвечают штатно.</small></span></div>
+      {{end}}
+    </div>
+  </section>
+
+  <section class="operations-section operations-gpu-work" id="operations-gpu-work" aria-labelledby="operations-gpu-title">
+    <div class="panel-heading operations-section-heading"><h2 id="operations-gpu-title">Задания GPU</h2><a class="text-link" href="/admin/lora-training">Обучение LoRA</a></div>
+    <div class="operations-gpu-groups">
+    {{range .Operations.GPU}}
+      <article data-ops-gpu-kind="{{.Kind}}">
+        <h3>{{.Title}}</h3>
+        <dl><div><dt>Выполняется</dt><dd>{{.Running}}</dd></div><div><dt>Резерв</dt><dd>{{.Reserved}}</dd></div><div><dt>В очереди</dt><dd>{{.Waiting}}</dd></div></dl>
+        {{if .Unconfirmed}}<p class="is-negative">Не подтверждено завершение: {{.Unconfirmed}}</p>{{end}}
+        {{if .Paused}}<p>Не допущено к запуску: {{.Paused}}</p>{{end}}
+      </article>
+    {{else}}<p class="muted">Данные заданий GPU не получены.</p>{{end}}
+    </div>
+  </section>
+
+  <section class="operations-status-strip" aria-label="Текущее состояние Gateway">
+    <div><span>Задания генерации</span><strong>{{formatNumber .Operations.Generation.ActiveJobs}}</strong><small>{{if gt .Operations.Generation.OverdueJobs 0}}{{formatNumber .Operations.Generation.OverdueJobs}} без движения{{else}}без зависших{{end}}</small></div>
+    <div><span>Очередь ComfyUI</span><strong>{{if .Operations.Queue.Available}}{{.Operations.Queue.Running}} / {{.Operations.Queue.Pending}}{{else}}-{{end}}</strong><small>{{if .Operations.Queue.Available}}выполняется / ожидает{{else}}{{.Operations.Queue.StateLabel}}{{end}}</small></div>
+    <div><span>Пауза майнинга</span><strong>{{formatNumber (len .Operations.Leases)}}</strong><small>активных резервирований</small></div>
+    <div><span>Успешность за 24 ч.</span><strong>{{if or .Operations.Generation.Completed .Operations.Generation.Failed}}{{.Operations.Generation.SuccessRate}}%{{else}}-{{end}}</strong><small>{{formatNumber .Operations.Generation.Completed}} готово · {{formatNumber .Operations.Generation.Failed}} ошибок</small></div>
+    <div><span>Пользователи онлайн</span><strong data-online-count data-online-count-limit="100">{{if ge (len .System.OnlineUsers) 100}}≥{{end}}{{formatNumber (len .System.OnlineUsers)}}</strong><small>за последние 5 минут</small></div>
+  </section>
+
+  {{template "admin_host_resource_details" .}}
+
+  <div class="operations-workbench-grid">
+    <div class="operations-workbench-column">
+    <section class="operations-section operations-jobs" id="active-jobs" aria-labelledby="active-jobs-title">
+      <div class="panel-heading operations-section-heading">
+        <div><h2 id="active-jobs-title">Активные генерации</h2></div>
+        <span class="operations-count">{{formatNumber (len .Operations.ActiveJobs)}} из {{formatNumber .Operations.Generation.ActiveJobs}}</span>
+      </div>
+      <div class="operations-queue is-{{.Operations.Queue.State}}">
+        <span><i aria-hidden="true"></i><strong>{{.Operations.Queue.StateLabel}}</strong><small>{{.Operations.Queue.Detail}}</small></span>
+        {{if .Operations.Queue.Available}}
+        <dl><div><dt>Выполняется</dt><dd>{{.Operations.Queue.Running}}</dd></div><div><dt>Ожидает</dt><dd>{{.Operations.Queue.Pending}}</dd></div>{{if gt .Operations.Queue.EstimatedWaitSeconds 0}}<div><dt>Оценка ожидания</dt><dd>{{formatAgeSeconds .Operations.Queue.EstimatedWaitSeconds}}</dd></div>{{end}}</dl>
+        {{else if .Operations.Queue.Error}}<code>{{.Operations.Queue.Error}}</code>{{end}}
+      </div>
+      <div class="operations-job-list">
+        {{range .Operations.ActiveJobs}}
+        <a class="operations-job-row is-{{.StateClass}}" href="/admin/jobs/{{.PublicID}}" data-active-job="{{.PublicID}}">
+          <i class="operations-job-state" aria-hidden="true"></i>
+          <span class="operations-job-main"><strong>{{.Workflow}}</strong><small>{{.Model}}</small><em>{{.Username}}{{if .DeletedUser}} · учётная запись удалена{{end}}{{if .HasLease}} · ресурсы майнинга закреплены{{end}}</em></span>
+          <span class="operations-job-progress"><b>{{.StateLabel}}</b><small>{{if .Overdue}}Без изменений {{formatDurationLong .StateAge}}{{else}}{{.StatusMessage}}{{end}}</small></span>
+          <time datetime="{{.CreatedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{formatDurationLong .Age}}</time>
+          <span class="operations-row-open" aria-hidden="true">›</span>
+        </a>
+        {{else}}
+        <div class="ui-empty-state operations-empty"><strong>Активных заданий нет</strong><span>Незавершённых генераций Gateway нет.</span></div>
+        {{end}}
+      </div>
+    </section>
+
+    <section class="operations-section operations-dependencies" id="dependencies" aria-labelledby="dependencies-title">
+      <div class="panel-heading operations-section-heading">
+        <div><h2 id="dependencies-title">Зависимости</h2></div>
+        <a class="text-link" href="/readyz">Готовность сервиса</a>
+      </div>
+      <div class="operations-dependency-list" data-dependency-list>
+        {{range .System.Dependencies}}
+        <article class="operations-dependency-row" data-dependency-key="{{.Key}}">
+          <div class="operations-dependency-head"><span><strong>{{.Name}}</strong><small data-dependency-detail>{{.Detail}}</small></span><b class="dependency-state {{.State}}" data-dependency-state>{{.StateLabel}}</b></div>
+          <div class="operations-dependency-meta"><span>Ответ <b data-dependency-success>{{with .LastSuccessAt}}{{formatTime .}}{{else}}-{{end}}</b></span><span>Данные <b data-dependency-data>{{with .LastDataAt}}{{formatTime .}}{{else}}-{{end}}</b></span><span>Проверка <b data-dependency-next {{with .NextCheckAt}}data-next-check="{{.Format "2006-01-02T15:04:05.000Z07:00"}}"{{end}}>{{if gt .RetryInSeconds 0}}через {{.RetryInSeconds}} сек.{{else}}сейчас{{end}}</b></span></div>
+          <p class="operations-inline-error" data-dependency-error {{if not .LastError}}hidden{{end}}>{{.LastError}}</p>
+        </article>
+        {{end}}
+      </div>
+    </section>
+    </div>
+
+    <div class="operations-workbench-column">
+    <section class="operations-section operations-compatibility" aria-labelledby="compatibility-title">
+      <div class="panel-heading operations-section-heading"><div><p class="section-kicker">Готовность запуска</p><h2 id="compatibility-title">Workflow</h2></div><span class="operations-state is-{{.Operations.Compatibility.State}}"><i></i>{{.Operations.Compatibility.StateLabel}}</span></div>
+      <p class="operations-section-copy">{{.Operations.Compatibility.Detail}}</p>
+      <dl class="operations-mini-facts"><div><dt>Совместимо</dt><dd>{{formatNumber .Operations.Compatibility.Compatible}}</dd></div><div><dt>Ошибки</dt><dd class="{{if gt .Operations.Compatibility.Failed 0}}is-negative{{end}}">{{formatNumber .Operations.Compatibility.Failed}}</dd></div><div><dt>Недоступно</dt><dd>{{formatNumber .Operations.Compatibility.Unavailable}}</dd></div></dl>
+      <a class="operations-panel-link" href="/admin/workflows">Открыть матрицу совместимости <span aria-hidden="true">›</span></a>
+    </section>
+
+    <section class="operations-section operations-maintenance" id="maintenance" aria-labelledby="maintenance-title" data-maintenance-workers>
+      <div class="panel-heading operations-section-heading"><div><p class="section-kicker">Фоновые процессы</p><h2 id="maintenance-title">Обслуживание</h2></div><span class="maintenance-summary" data-worker-summary>{{len .System.Workers}} процессов</span></div>
+      <div class="operations-worker-list">
+        {{range .Operations.ProblemWorkers}}
+        <article class="operations-worker-row is-{{.Status}}" data-worker-key="{{.Key}}">
+          <span><strong>{{.Name}}</strong><small>Каждые {{.IntervalText}} · таймаут {{.TimeoutText}}</small></span><b class="maintenance-worker-status is-{{.Status}}" data-worker-status>{{.StatusLabel}}</b>
+          <dl><div><dt>Успех</dt><dd data-worker-success>{{with .LastSuccessAt}}{{formatTime .}}{{else}}-{{end}}</dd></div><div><dt>Следующий запуск</dt><dd data-worker-next {{with .NextRunAt}}data-next-run="{{.Format "2006-01-02T15:04:05.000Z07:00"}}"{{end}}>{{with .NextRunAt}}{{formatTime .}}{{else}}-{{end}}</dd></div><div hidden><dt>Длительность</dt><dd data-worker-duration>{{.LastDurationMillis}} мс</dd></div><div hidden><dt>Обработано</dt><dd data-worker-items>{{.LastItems}}</dd></div></dl>
+          <p data-worker-error {{if not .LastError}}hidden{{end}}>{{.LastError}}</p>
+        </article>
+        {{else}}{{if .System.Workers}}<div class="operations-worker-clear"><i aria-hidden="true"></i><span><strong>Ошибок нет</strong><small>Все фоновые процессы выполняются по расписанию.</small></span></div>{{else}}<div class="ui-empty-state operations-empty"><strong>Нет данных о фоновых процессах</strong></div>{{end}}{{end}}
+      </div>
+      {{if .Operations.BackgroundWorkers}}
+      <details class="operations-worker-details" data-ops-disclosure="workers">
+        <summary><span>Остальные процессы</span><b>{{len .Operations.BackgroundWorkers}}</b></summary>
+        <div>
+          {{range .Operations.BackgroundWorkers}}
+          <article class="operations-worker-row is-{{.Status}}" data-worker-key="{{.Key}}">
+            <span><strong>{{.Name}}</strong><small>Каждые {{.IntervalText}} · таймаут {{.TimeoutText}}</small></span><b class="maintenance-worker-status is-{{.Status}}" data-worker-status>{{.StatusLabel}}</b>
+            <dl><div><dt>Успех</dt><dd data-worker-success>{{with .LastSuccessAt}}{{formatTime .}}{{else}}-{{end}}</dd></div><div><dt>Следующий запуск</dt><dd data-worker-next {{with .NextRunAt}}data-next-run="{{.Format "2006-01-02T15:04:05.000Z07:00"}}"{{end}}>{{with .NextRunAt}}{{formatTime .}}{{else}}-{{end}}</dd></div><div hidden><dt>Длительность</dt><dd data-worker-duration>{{.LastDurationMillis}} мс</dd></div><div hidden><dt>Обработано</dt><dd data-worker-items>{{.LastItems}}</dd></div></dl>
+            <p data-worker-error {{if not .LastError}}hidden{{end}}>{{.LastError}}</p>
+          </article>
+          {{end}}
+        </div>
+      </details>
+      {{end}}
+    </section>
+
+    <section class="operations-section operations-storage" aria-labelledby="storage-title">
+      <div class="panel-heading operations-section-heading"><div><p class="section-kicker">Рост данных</p><h2 id="storage-title">Хранилище</h2></div><span class="storage-cleanup-status is-{{.Operations.Storage.Cleanup.Status}}"><i></i>{{.Operations.Storage.Cleanup.StatusLabel}}</span></div>
+      <dl class="operations-storage-summary"><div><dt>База данных</dt><dd>{{formatBytes .Operations.Storage.DatabaseBytes}}<small>{{formatSignedBytes .Operations.Storage.DatabaseGrowth}} за 24 ч.</small></dd></div><div><dt>Медиа и входы</dt><dd>{{formatBytes .Operations.Storage.MediaBytes}}<small>в таблицах Gateway</small></dd></div></dl>
+      <div class="operations-table-sizes">{{range .Operations.Storage.TopTables}}<div><span><strong>{{.Label}}</strong><small>{{formatNumber .EstimatedRows}} строк</small></span><b>{{formatBytes .TotalBytes}}</b></div>{{else}}<p class="muted">Статистика таблиц пока недоступна.</p>{{end}}</div>
+      <a class="operations-panel-link" href="/admin/storage">Хранение и очистка <span aria-hidden="true">›</span></a>
+    </section>
+    </div>
+  </div>
+
+  <section class="operations-section operations-failures" aria-labelledby="recent-failures-title">
+    <div class="panel-heading operations-section-heading"><div><p class="section-kicker">Последние 24 часа</p><h2 id="recent-failures-title">Ошибки генерации</h2></div><a class="text-link" href="/admin/metrics">Все метрики</a></div>
+    <div class="failure-list">
+      {{range .Operations.Failures}}<a class="failure-row" href="/admin/jobs/{{.JobPublicID}}"><span class="failure-time">{{formatTime .FailedAt}}</span><span class="failure-main"><strong>{{if .ErrorMessage}}{{.ErrorMessage}}{{else}}Ошибка выполнения{{end}}</strong>{{if .ErrorCode}}<small>{{.ErrorCode}}</small>{{end}}</span><span class="failure-context"><b>{{if .Username}}{{.Username}}{{else}}Пользователь удалён{{end}}</b><small>{{if .ModelName}}{{.ModelName}}{{else}}{{.WorkflowID}}{{end}}</small></span><span class="failure-open" aria-hidden="true">›</span></a>{{else}}<div class="ui-empty-state operations-empty"><strong>Ошибок нет</strong><span>За последние 24 часа задания не завершались с ошибкой.</span></div>{{end}}
+    </div>
+  </section>
+</div>
+{{end}}
+
+{{define "admin_operations_host_now"}}
+  {{$host := .System.Host}}
+  <section class="operations-host-now" aria-labelledby="host-now-title" data-ops-host-private>
+    <header class="operations-host-head">
+      <div><h2 id="host-now-title">Ресурсы Windows</h2><small data-system-last-data>{{with $host}}Замер: {{formatTime .RecordedAt}}{{else}}Нет замеров{{end}}</small></div>
+      <span class="system-status {{.System.Agent.State}}" data-system-status>{{.System.Agent.StateLabel}}</span>
+      <nav aria-label="Разделы мониторинга"><a class="button ghost" href="#host-resources"><i data-lucide="hard-drive" aria-hidden="true"></i>Диски и память</a><a class="button ghost" href="#host-history"><i data-lucide="chart-no-axes-combined" aria-hidden="true"></i>История</a></nav>
+    </header>
+    <dl class="host-meters">
+      <div class="host-meter host-meter-cpu">
+        <dt><i data-lucide="cpu" aria-hidden="true"></i>Процессор</dt>
+        <dd><strong data-gauge-value="cpu">{{with $host}}{{printf "%.0f%%" .CPUPercent}}{{else}}-{{end}}</strong><span class="host-meter-track" data-gauge="cpu" {{with $host}}style="--value:{{printf "%.1f" .CPUPercent}}"{{else}}hidden{{end}} aria-hidden="true"></span><small data-gauge-detail="cpu">{{if $host}}Общая загрузка{{else}}Нет данных{{end}}</small></dd>
+      </div>
+      <div class="host-meter host-meter-memory">
+        <dt><i data-lucide="memory-stick" aria-hidden="true"></i>ОЗУ</dt>
+        <dd><strong data-gauge-value="memory">{{if and $host (gt $host.MemoryTotalBytes 0)}}{{formatBytes $host.MemoryUsedBytes}} <small>из {{formatBytes $host.MemoryTotalBytes}}</small>{{else}}-{{end}}</strong><span class="host-meter-track" data-gauge="memory" {{if and $host (gt $host.MemoryTotalBytes 0)}}style="--value:{{printf "%.1f" (divFloat $host.MemoryUsedBytes $host.MemoryTotalBytes)}}"{{else}}hidden{{end}} aria-hidden="true"></span><small data-gauge-detail="memory">{{if and $host (gt $host.MemoryTotalBytes 0)}}Доступно {{formatBytes (remainingBytes $host.MemoryUsedBytes $host.MemoryTotalBytes)}}{{else}}Нет данных{{end}}</small></dd>
+      </div>
+      <div class="host-meter host-meter-gpu">
+        <dt><i data-lucide="microchip" aria-hidden="true"></i>Видеокарта</dt>
+        <dd><strong data-gauge-value="gpu">{{if and $host $host.GPUAvailable}}{{printf "%.0f%%" $host.GPUPercent}}{{else}}-{{end}}</strong><span class="host-meter-track" data-gauge="gpu" {{if and $host $host.GPUAvailable}}style="--value:{{printf "%.1f" $host.GPUPercent}}"{{else}}hidden{{end}} aria-hidden="true"></span><small data-gauge-detail="gpu">{{if and $host $host.GPUAvailable}}{{or $host.GPUName "Загрузка GPU"}}{{else}}Нет данных GPU{{end}}</small></dd>
+      </div>
+      <div class="host-meter host-meter-vram">
+        <dt><i data-lucide="layers" aria-hidden="true"></i>Видеопамять</dt>
+        <dd><strong data-gauge-value="gpu_memory">{{if and $host $host.GPUAvailable (gt $host.GPUMemoryTotalBytes 0)}}{{formatBytes $host.GPUMemoryUsedBytes}} <small>из {{formatBytes $host.GPUMemoryTotalBytes}}</small>{{else}}-{{end}}</strong><span class="host-meter-track" data-gauge="gpu_memory" {{if and $host $host.GPUAvailable (gt $host.GPUMemoryTotalBytes 0)}}style="--value:{{printf "%.1f" (divFloat $host.GPUMemoryUsedBytes $host.GPUMemoryTotalBytes)}}"{{else}}hidden{{end}} aria-hidden="true"></span><small data-gauge-detail="gpu_memory">{{if and $host $host.GPUAvailable (gt $host.GPUMemoryTotalBytes 0)}}Свободно {{formatBytes (remainingBytes $host.GPUMemoryUsedBytes $host.GPUMemoryTotalBytes)}}{{else}}Нет данных VRAM{{end}}</small></dd>
+      </div>
+    </dl>
+  </section>
+{{end}}
+
+{{define "admin_operations_host"}}
+  <section class="operations-section operations-host" id="host-history" aria-labelledby="host-title" data-ops-host-private>
+    <div class="panel-heading operations-section-heading">
+      <h2 id="host-title">Нагрузка и генерации</h2>
+      <div class="host-history-period" role="group" aria-label="Период графика">
+        <button type="button" data-history-window="15" aria-pressed="false">15 мин</button><button type="button" data-history-window="60" aria-pressed="false">1 ч</button><button type="button" data-history-window="360" aria-pressed="false">6 ч</button><button type="button" data-history-window="1440" aria-pressed="true">24 ч</button>
+      </div>
+    </div>
+    <div class="operations-history-head"><div class="system-history-toolbar" role="group" aria-label="Показатели на графике нагрузки"><button class="system-history-toggle cpu is-active" type="button" data-history-series="cpu" aria-pressed="true"><i></i>ЦП</button><button class="system-history-toggle memory is-active" type="button" data-history-series="memory" aria-pressed="true"><i></i>ОЗУ</button><button class="system-history-toggle gpu is-active" type="button" data-history-series="gpu" aria-pressed="true"><i></i>GPU</button><button class="system-history-toggle gpu-memory is-active" type="button" data-history-series="gpu-memory" aria-pressed="true"><i></i>VRAM</button></div><span class="muted" data-system-history-caption>Собираем шкалу...</span></div>
+    <div class="system-history-summary" data-system-history-summary aria-label="Минимум, максимум и последнее значение"></div>
+    <div data-system-history-points hidden>{{range .System.History}}<i data-history-point data-recorded-at="{{.RecordedAt.Format "2006-01-02T15:04:05.000Z07:00"}}" data-cpu="{{printf "%.3f" .CPUPercent}}" data-memory-used="{{.MemoryUsedBytes}}" data-memory-total="{{.MemoryTotalBytes}}" data-gpu-available="{{.GPUAvailable}}" data-gpu="{{printf "%.3f" .GPUPercent}}" data-gpu-memory-used="{{.GPUMemoryUsedBytes}}" data-gpu-memory-total="{{.GPUMemoryTotalBytes}}"></i>{{end}}</div>
+    <div data-generation-markers hidden>{{range .System.GenerationMarkers}}<i data-generation-marker data-created-at="{{.CreatedAt.Format "2006-01-02T15:04:05.000Z07:00"}}" data-public-id="{{.PublicID}}" data-state="{{.State}}" data-model="{{.ModelName}}" data-workflow="{{.WorkflowID}}"></i>{{end}}</div>
+    <div class="system-history" data-system-history aria-label="График использования ресурсов"></div>
+    <div class="operations-history-legend"><span><i></i>Создание задания генерации</span><a class="button ghost" href="/admin/metrics">Все метрики <i data-lucide="arrow-right" aria-hidden="true"></i></a></div>
+  </section>
+{{end}}

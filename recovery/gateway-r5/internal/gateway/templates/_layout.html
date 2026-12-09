@@ -1,0 +1,85 @@
+{{define "head"}}
+<!doctype html>
+<html lang="ru" data-theme-preference="{{or .ThemePreference "system"}}"{{if eq .ThemePreference "light"}} data-theme="light"{{else if eq .ThemePreference "dark"}} data-theme="dark"{{end}}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{{.Title}} - AI Access Gateway</title>
+  <script src="/static/theme.js?v={{.AssetVersion}}"></script>
+  <link rel="preload" href="/static/fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/theme.css?v={{.AssetVersion}}">
+  <link rel="stylesheet" href="/static/style.css?v={{.AssetVersion}}">
+  <link rel="stylesheet" href="/static/controls.css?v={{.AssetVersion}}">
+  <link rel="stylesheet" href="/static/shell.css?v={{.AssetVersion}}">
+  <link rel="stylesheet" href="/static/notifications.css?v={{.AssetVersion}}">
+  <script src="/static/dialog-focus.js?v={{.AssetVersion}}" defer></script>
+  <script src="/static/vendor/lucide.js?v={{.AssetVersion}}" defer></script>
+  <script src="/static/shell.js?v={{.AssetVersion}}" defer></script>
+  <script src="/static/live-events.js?v={{.AssetVersion}}" defer></script>
+  <script src="/static/app.js?v={{.AssetVersion}}" defer></script>
+  <script src="/static/notifications.js?v={{.AssetVersion}}" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">К содержимому</a>
+{{if or (not .CurrentUser) .AuthPage}}<div class="auth-theme">{{template "theme_picker" .}}</div>{{end}}
+{{end}}
+
+{{define "theme_picker"}}
+<label class="theme-picker" title="Цветовая тема" data-theme-picker hidden>
+  <i data-lucide="sun-moon" aria-hidden="true"></i>
+  <span class="visually-hidden">Цветовая тема</span>
+  <select aria-label="Цветовая тема" data-theme-preference-control>
+    <option value="system">Системная</option>
+    <option value="light">Светлая</option>
+    <option value="dark">Тёмная</option>
+  </select>
+</label>
+{{end}}
+
+{{define "nav"}}{{template "workspace_shell" (workspaceShell . false)}}{{end}}
+{{define "admin_nav"}}{{template "workspace_shell" (workspaceShell . true)}}{{end}}
+
+{{define "metric_cards"}}
+<section class="grid cards metric-strip">
+  {{range .}}
+  <article class="card summary-card">
+    <span class="muted">{{.Label}}</span>
+    <strong class="big">{{.Value}}</strong>
+  </article>
+  {{end}}
+</section>
+{{end}}
+
+{{define "activity_table"}}
+<div class="table-scroll"><table>
+  <thead><tr><th>Время</th><th>Сервис</th><th>Действие</th><th>Результат</th><th>Время ответа</th><th>Данные</th></tr></thead>
+  <tbody>
+  {{range .}}
+    <tr>
+      <td data-label="Время">{{formatTime .CreatedAt}}</td>
+      <td data-label="Сервис"><span class="badge">{{.ServiceLabel}}</span></td>
+      <td data-label="Действие"><strong>{{.Summary}}</strong>{{if gt .Count 1}}<small class="activity-repeat">Повторено {{.Count}} раз</small>{{end}}</td>
+      <td data-label="Результат"><span class="activity-result {{if ge .Status 400}}is-error{{else}}is-ok{{end}}"><i></i>{{if ge .Status 400}}Не выполнено{{else}}Выполнено{{end}}</span></td>
+      <td data-label="Время ответа">{{.Duration}} мс</td>
+      <td data-label="Данные">{{formatBytes .Bytes}}</td>
+    </tr>
+  {{else}}
+    <tr><td colspan="6" class="muted">Активности пока нет.</td></tr>
+  {{end}}
+  </tbody>
+</table></div>
+{{end}}
+
+{{define "chart"}}
+<div class="chart" role="img" aria-label="Диаграмма активности">
+  {{range .}}
+  <div class="barrow">
+    <span>{{.Label}}</span>
+    <div class="bar"><i style="width: {{pct .Percent}}%"></i></div>
+    <b>{{formatNumber .Count}}</b>
+  </div>
+  {{end}}
+</div>
+{{end}}

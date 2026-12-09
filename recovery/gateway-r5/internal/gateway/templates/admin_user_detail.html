@@ -1,0 +1,45 @@
+{{define "admin_user_detail"}}
+{{template "head" .}}
+{{template "admin_nav" .}}
+<link rel="stylesheet" href="/static/admin-access.css?v={{.AssetVersion}}">
+<link rel="stylesheet" href="/static/admin-user-profile.css?v={{.AssetVersion}}">
+<main class="page admin-profile-page" id="main-content">
+  {{$tab := or .ProfileTab "access"}}
+  <header class="admin-profile-header">
+    <div><p class="eyebrow">Пользователь</p><h1>{{.Profile.Username}}</h1>
+      <div class="profile-badges">
+        <span class="badge">{{roleLabel .Profile.Role}}</span>
+        {{if .Profile.AccountExpiresAt.Valid}}<span class="badge account-kind temporary">Временная</span><span class="profile-account-expiry" data-account-expiry="{{.Profile.AccountExpiresAt.Time.UnixMilli}}">Удаление: {{formatTime .Profile.AccountExpiresAt}}</span>{{else}}<span class="badge account-kind permanent">Постоянная</span>{{end}}
+        {{if .Profile.Disabled}}<span class="badge danger">Отключён</span>{{else if eq .EffectiveAccess.State "expired"}}<span class="badge danger">Срок истёк</span>{{else if .AccountLocked}}<span class="badge danger">Вход заблокирован</span>{{else}}<span class="badge ok">Активен</span>{{end}}
+      </div>
+    </div>
+    <a class="button ghost" href="/admin/users"><i data-lucide="arrow-left" aria-hidden="true"></i>К списку пользователей</a>
+  </header>
+  {{if .AccountLocked}}<p class="ui-status-banner is-warning">Вход заблокирован до {{formatTime .Profile.LockedUntil}}.</p>{{end}}
+  <details class="ui-disclosure admin-profile-account"><summary>Данные аккаунта</summary>
+    <dl class="key-values">
+      <div><dt>Логин</dt><dd>{{.Profile.Username}}</dd></div>
+      <div><dt>Email</dt><dd>{{if .Profile.Email.Valid}}{{.Profile.Email.String}}{{else}}Не указан{{end}}</dd></div>
+      <div><dt>Тип аккаунта</dt><dd>{{if .Profile.AccountExpiresAt.Valid}}Временный{{else}}Постоянный{{end}}</dd></div>
+      {{if .Profile.AccountExpiresAt.Valid}}<div><dt>Автоудаление</dt><dd>{{formatTime .Profile.AccountExpiresAt}}</dd></div>{{end}}
+      <div><dt>Создан</dt><dd>{{formatTime .Profile.CreatedAt}}</dd></div>
+      <div><dt>Последний вход</dt><dd>{{formatTime .Profile.LastLoginAt}}</dd></div>
+    </dl>
+  </details>
+  <nav class="admin-profile-tabs" aria-label="Разделы профиля">
+    {{range adminProfileTabs .Profile.ID $tab}}<a href="{{.URL}}" {{if .Active}}aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+  </nav>
+  {{if eq $tab "access"}}
+    {{template "admin_profile_access" .}}
+    {{template "admin_profile_policy" .}}
+    {{template "admin_assistant_models" .}}
+  {{else if eq $tab "tasks"}}
+    {{template "admin_profile_tasks" .}}
+  {{else if eq $tab "activity"}}
+    {{template "admin_profile_activity" .}}
+  {{else if eq $tab "sessions"}}
+    {{template "admin_profile_sessions" .}}
+  {{end}}
+</main>
+</body></html>
+{{end}}

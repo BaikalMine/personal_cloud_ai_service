@@ -1,0 +1,10 @@
+{
+  "id": "minimax-h3-video",
+  "name": "MiniMax H3 V12: видео",
+  "description": "Видео из текста, по ключевым кадрам или референсам. Опции V12: Face Pass, Audio Sync, RefMods и RelayVSR.",
+  "requires_image": false,
+  "allows_images": true,
+  "max_input_images": 4,
+  "admin_only": false,
+  "builder": "minimax_h3"
+}

@@ -1,0 +1,49 @@
+{{define "suggestions"}}
+{{template "head" .}}
+{{template "nav" .}}
+<link rel="stylesheet" href="/static/suggestions.css?v={{.AssetVersion}}">
+<script src="/static/suggestions.js?v={{.AssetVersion}}" defer></script>
+<main class="page sg-page" id="main-content" data-suggestions-page data-current-url="/suggestions">
+  <header class="sg-heading"><h1>Предложения</h1><div class="sg-actions"><a class="button ghost sg-history-link" href="#suggestion-history" aria-label="Мои предложения" title="Мои предложения"><i data-lucide="history" aria-hidden="true"></i><span>Мои предложения</span></a><a class="button ghost icon-button" href="/suggestions" aria-label="Обновить предложения" title="Обновить предложения"><i data-lucide="refresh-cw" aria-hidden="true"></i></a></div></header>
+  {{if .Message}}<p class="ui-status-banner is-success" role="status">{{.Message}}</p>{{end}}
+  {{if .Error}}<p class="ui-status-banner is-error" role="alert">{{.Error}}</p>{{end}}
+  <div class="sg-workspace">
+    <section aria-labelledby="suggestion-composer-title">
+      <div class="sg-section-heading"><h2 id="suggestion-composer-title">{{if .Form.ID}}Черновик #{{.Form.ID}}{{else}}Новое предложение{{end}}</h2>{{if .Form.ID}}<a class="button ghost" href="/suggestions"><i data-lucide="plus" aria-hidden="true"></i>Новое</a>{{end}}</div>
+      <form class="sg-form" method="post" action="/suggestions" enctype="multipart/form-data" data-suggestion-write>
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        {{if .Form.ID}}<input type="hidden" name="suggestion_id" value="{{.Form.ID}}">{{end}}
+        <fieldset class="sg-kind"><legend>Тип предложения</legend><div class="sg-kind-options">
+          <label><input type="radio" name="kind" value="lora" {{if eq .Form.Kind "lora"}}checked{{end}}><span>LoRA</span></label>
+          <label><input type="radio" name="kind" value="model" {{if eq .Form.Kind "model"}}checked{{end}}><span>Модель</span></label>
+          <label><input type="radio" name="kind" value="workflow" {{if eq .Form.Kind "workflow"}}checked{{end}}><span>Workflow</span></label>
+          <label><input type="radio" name="kind" value="other" {{if eq .Form.Kind "other"}}checked{{end}}><span>Другое</span></label>
+        </div></fieldset>
+        <label class="ui-field"><span class="ui-field-label">Название</span><input name="title" value="{{.Form.Title}}" required minlength="3" maxlength="120"></label>
+        <label class="ui-field"><span class="ui-field-label" id="sg-description-label">Описание</span><textarea name="description" maxlength="4000" rows="5" aria-labelledby="sg-description-label" aria-describedby="sg-description-hint">{{.Form.Description}}</textarea><small id="sg-description-hint" class="sg-note">Для отправки: от 10 до 4000 символов.</small></label>
+        <details class="sg-attachments" {{if or .Form.Links .Form.JSONName}}open{{end}}><summary><i data-lucide="paperclip" aria-hidden="true"></i>Ссылки и JSON <span class="sg-note">Необязательно</span></summary><div class="sg-attachment-fields">
+          {{if not .VirusTotalConfigured}}<p class="ui-status-banner is-warning">Проверка вложений недоступна. Текст можно отправить; материалы пока сохраняются только в черновике.</p>{{end}}
+          <label class="ui-field"><span class="ui-field-label" id="sg-links-label">Ссылки</span><textarea name="links" rows="3" aria-labelledby="sg-links-label" aria-describedby="sg-links-hint">{{.Form.Links}}</textarea><small class="sg-note" id="sg-links-hint">До 3 ссылок, по одной в строке. Перед просмотром: проверка VirusTotal.</small></label>
+          <label class="ui-field"><span class="ui-field-label" id="sg-json-label">Workflow JSON</span><input name="workflow_json" type="file" accept="application/json,.json" aria-labelledby="sg-json-label" aria-describedby="sg-json-hint"><small class="sg-note" id="sg-json-hint">До 5 МБ. Файл не запускается автоматически.</small><span data-suggestion-file-name class="sg-note" aria-live="polite"></span></label>
+          {{if .Form.JSONName}}<div class="sg-saved-file"><i data-lucide="file-json" aria-hidden="true"></i><div><strong>{{.Form.JSONName}}</strong><small class="sg-note">{{formatBytes .Form.JSONSize}} · сохранён</small></div><label class="sg-checkbox"><input type="checkbox" name="remove_json" value="1">Удалить файл</label></div>{{end}}
+        </div></details>
+        <p class="sg-form-error" data-suggestion-form-error role="alert"></p>
+        <div class="sg-actions sg-submit"><button class="ghost" type="submit" name="action" value="save"><i data-lucide="save" aria-hidden="true"></i>Сохранить черновик</button><button type="submit" name="action" value="submit"><i data-lucide="send" aria-hidden="true"></i>Отправить</button></div>
+        <p class="sg-note">Принятое предложение не устанавливается автоматически.</p>
+      </form>
+    </section>
+    <section id="suggestion-history" aria-labelledby="suggestion-history-title">
+      <div class="sg-section-heading"><h2 id="suggestion-history-title">Мои предложения</h2><span class="sg-note">{{len .Suggestions}}</span></div>
+      {{if ge (len .Suggestions) 50}}<p class="sg-note">Показаны последние 50 предложений.</p>{{end}}
+      <div class="sg-list">{{range .Suggestions}}
+        <article class="sg-item" data-suggestion-id="{{.ID}}"><header><span class="sg-meta">{{.KindLabel}} · #{{.ID}}</span><span class="badge {{.StatusClass}}">{{.StatusLabel}}</span></header><h3>{{.Title}}</h3><p class="sg-meta">{{formatTime .UpdatedAt}}{{if gt .AttachmentCount 0}} · Материалов: {{.AttachmentCount}}{{end}}</p>
+          <details class="sg-detail"><summary>Описание и решение</summary><div class="sg-detail-body"><p class="sg-text">{{.Description}}</p><p class="sg-note">{{.StatusHint}}</p>{{if .ReviewComment}}<blockquote class="sg-review-note"><strong>Комментарий администратора</strong><p class="sg-text">{{.ReviewComment}}</p></blockquote>{{end}}</div></details>
+          {{if .CanEdit}}<footer class="sg-actions"><a class="button ghost" href="/suggestions?edit={{.ID}}"><i data-lucide="pencil" aria-hidden="true"></i>Редактировать</a><form method="post" action="/suggestions/{{.ID}}/delete" data-suggestion-write><label class="sg-checkbox" data-suggestion-confirm><input type="checkbox" name="confirm_delete" value="1" required>Подтверждаю удаление</label><button class="danger icon-button" type="submit" data-confirm="Удалить черновик #{{.ID}}? Это действие нельзя отменить." aria-label="Удалить черновик #{{.ID}}" title="Удалить черновик"><i data-lucide="trash-2" aria-hidden="true"></i></button></form></footer>{{end}}
+        </article>
+      {{else}}<div class="sg-empty"><i data-lucide="inbox" aria-hidden="true"></i><h3>Предложений пока нет</h3></div>{{end}}</div>
+    </section>
+  </div>
+  <p class="sg-progress" data-suggestion-progress role="status" aria-live="polite"></p>
+</main>
+</body></html>
+{{end}}

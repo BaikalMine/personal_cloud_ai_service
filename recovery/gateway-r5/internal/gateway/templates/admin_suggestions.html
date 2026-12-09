@@ -1,0 +1,33 @@
+{{define "admin_suggestions"}}
+{{template "head" .}}
+{{template "admin_nav" .}}
+<link rel="stylesheet" href="/static/suggestions.css?v={{.AssetVersion}}">
+<script src="/static/suggestions.js?v={{.AssetVersion}}" defer></script>
+<main class="page sg-page" id="main-content" data-suggestions-page data-current-url="/admin/suggestions">
+  <header class="sg-heading"><h1>Предложения</h1><a class="button ghost icon-button" href="/admin/suggestions" aria-label="Обновить предложения" title="Обновить предложения"><i data-lucide="refresh-cw" aria-hidden="true"></i></a></header>
+  <div class="sg-service-state"><span class="badge {{if .PublicIntakeEnabled}}ok{{else}}neutral{{end}}">Приём {{if .PublicIntakeEnabled}}включён{{else}}скрыт{{end}}</span><span class="badge {{if .VirusTotalConfigured}}ok{{else}}warning{{end}}">VirusTotal {{if .VirusTotalConfigured}}подключён{{else}}недоступен{{end}}</span></div>
+  {{if .Message}}<p class="ui-status-banner is-success" role="status">{{.Message}}</p>{{end}}
+  {{if .Error}}<p class="ui-status-banner is-error" role="alert">{{.Error}}</p>{{end}}
+  {{if .SuggestionLoadError}}<section class="sg-empty" role="alert"><h2>Предложения не загружены</h2><p>Не удалось получить очередь. Повторите загрузку.</p><a class="button secondary" href="/admin/suggestions"><i data-lucide="refresh-cw" aria-hidden="true"></i>Повторить</a></section>{{else}}
+  <section aria-labelledby="sg-queue-title"><div class="sg-section-heading"><h2 id="sg-queue-title">Последние предложения</h2><span class="sg-note">{{len .Suggestions}}</span></div>{{if ge (len .Suggestions) 200}}<p class="sg-note">Показаны последние 200 предложений.</p>{{end}}
+    <div class="sg-list sg-admin-list">{{range .Suggestions}}
+      <article class="sg-item" data-suggestion-id="{{.ID}}"><header><span class="sg-meta">{{.KindLabel}} · #{{.ID}} · {{.Username}}{{if .AuthorDeleted}} (удалён){{end}}</span><span class="badge {{.StatusClass}}">{{.StatusLabel}}</span></header><h3>{{.Title}}</h3><p class="sg-meta">{{formatTime .CreatedAt}} · {{.ScanStatusLabel}}</p>
+        <details class="sg-case" {{if or (eq .Status "review") (eq $.CommentID .ID)}}open{{end}}><summary>Рассмотрение предложения</summary><div class="sg-case-body">
+          <div class="sg-review-grid"><section><h4>Запрос пользователя</h4><p class="sg-text">{{.Description}}</p>{{if .ReviewComment}}<blockquote class="sg-review-note"><strong>Решение{{if .ReviewedByUsername}} · {{.ReviewedByUsername}}{{if .ReviewerDeleted}} (удалён){{end}}{{end}}</strong><p class="sg-text">{{.ReviewComment}}</p></blockquote>{{end}}</section>
+            <section><h4>Материалы</h4>{{range .Links}}<div class="sg-source"><i data-lucide="link" aria-hidden="true"></i><div><strong>{{.SourceName}}</strong><span class="sg-note">{{.URL}}</span>{{if .Safe}}<a class="button ghost" href="{{.URL}}" target="_blank" rel="noreferrer noopener" aria-label="Открыть источник: {{.SourceName}}">Открыть источник<i data-lucide="external-link" aria-hidden="true"></i></a>{{else}}<small class="sg-note">Открытие недоступно до проверки без замечаний.</small>{{end}}</div></div>{{end}}
+              {{if .JSONName}}<div class="sg-source"><i data-lucide="file-json" aria-hidden="true"></i><div><strong>{{.JSONName}}</strong><span class="sg-note">{{formatBytes .JSONSizeBytes}}</span>{{if .CanDownloadJSON}}<a class="button ghost" href="/admin/suggestions/{{.ID}}/json" download><i data-lucide="download" aria-hidden="true"></i>Скачать проверенный JSON</a>{{else}}<small class="sg-note">Скачивание недоступно до проверки без замечаний.</small>{{end}}</div></div>{{end}}
+              {{if eq .AttachmentCount 0}}<p class="sg-note" data-suggestion-no-files>Без вложений, только описание.</p>{{end}}
+            </section></div>
+          {{if .Scans}}<details class="sg-detail" data-suggestion-diagnostics><summary>Диагностика VirusTotal</summary><div class="sg-diagnostics">{{range .Scans}}<section><header><strong>{{.SourceName}}</strong><span class="badge {{.StatusClass}}">{{.StatusLabel}}</span></header><p class="sg-note">Попыток: {{.AttemptCount}}{{if .CheckedAt}} · {{formatTime .CheckedAt}}{{end}}</p>{{if eq .Status "completed"}}<p class="sg-note">Безопасных: {{.Harmless}} · Без вердикта: {{.Undetected}} · Угроз: {{.Malicious}} · Подозрений: {{.Suspicious}}</p>{{end}}{{if .Error}}<p class="sg-danger">{{.Error}}</p>{{end}}</section>{{end}}</div></details>{{end}}
+          {{if eq .Status "review"}}<div class="sg-review-actions">
+            <form method="post" action="/admin/suggestions/{{.ID}}/decision" data-suggestion-write><input type="hidden" name="csrf" value="{{$.CSRF}}"><label class="ui-field"><span class="ui-field-label" id="sg-comment-label-{{.ID}}">Комментарий пользователю</span><textarea name="comment" rows="2" maxlength="1000" aria-labelledby="sg-comment-label-{{.ID}}" aria-describedby="sg-comment-{{.ID}}">{{if eq $.CommentID .ID}}{{$.Comment}}{{end}}</textarea><small id="sg-comment-{{.ID}}" class="sg-note">При отклонении: от 3 до 1000 символов.</small></label><p class="sg-form-error" data-suggestion-form-error role="alert"></p><div class="sg-actions">{{if .CanAccept}}<button type="submit" name="decision" value="accepted" {{if $.SuggestionUncertain}}disabled{{end}}><i data-lucide="check" aria-hidden="true"></i>Принять в работу</button>{{else}}<p class="sg-warning">Принятие недоступно: проверка вложений не завершена без замечаний.</p>{{end}}{{if .CanReject}}<button class="danger" type="submit" name="decision" value="rejected" {{if $.SuggestionUncertain}}disabled{{end}}><i data-lucide="x" aria-hidden="true"></i>Отклонить</button>{{end}}</div></form>
+            {{if .CanRetry}}<form method="post" action="/admin/suggestions/{{.ID}}/retry" data-suggestion-write><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="ghost" type="submit" {{if or (not $.VirusTotalConfigured) $.SuggestionUncertain}}disabled{{end}}><i data-lucide="scan-line" aria-hidden="true"></i>Проверить повторно</button></form>{{end}}
+          </div>{{else}}<p class="sg-note">{{.StatusHint}}{{if .ReviewedAt}} · {{formatTime .ReviewedAt}}{{end}}</p>{{end}}
+        </div></details>
+      </article>
+    {{else}}<div class="sg-empty"><i data-lucide="inbox" aria-hidden="true"></i><h3>Предложений пока нет</h3></div>{{end}}</div>
+  </section>{{end}}
+  <p class="sg-progress" data-suggestion-progress role="status" aria-live="polite"></p>
+</main>
+</body></html>
+{{end}}

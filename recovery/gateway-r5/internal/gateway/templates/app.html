@@ -1,0 +1,76 @@
+{{define "app"}}
+{{template "head" .}}
+{{template "nav" .}}
+<main class="page overview-page" id="main-content">
+  <section class="hero">
+    <div>
+      <h1>Рабочее пространство</h1>
+    </div>
+    {{if or (eq .CurrentUser.Role "admin") .CurrentUser.CanUseQuickGeneration .CurrentUser.CanTrainImageLora}}<nav class="overview-actions" aria-label="Основные действия">
+    {{if or (eq .CurrentUser.Role "admin") .CurrentUser.CanUseQuickGeneration}}<a class="button" href="/generate"><i data-lucide="plus" aria-hidden="true"></i>Создать изображение или видео</a>{{end}}
+    {{if or (eq .CurrentUser.Role "admin") .CurrentUser.CanTrainImageLora}}<a class="button ghost" href="/train-lora?new=1"><i data-lucide="layers" aria-hidden="true"></i>Обучить LoRA</a>{{end}}
+    {{if .CanCreateCharacterDataset}}<a class="button ghost" href="/character-dataset"><i data-lucide="images" aria-hidden="true"></i>Датасет персонажа</a>{{end}}
+  </nav>{{end}}
+  </section>
+
+  {{if .CanAccessMining}}<section class="panel mining-control {{if .Mining.Running}}is-running{{end}}" aria-labelledby="mining-title">
+    <div class="panel-heading mining-heading">
+      <div><p class="section-kicker">Вычислительные ресурсы</p><h2 id="mining-title">Майнинг</h2></div>
+      <span class="mining-status {{if .Mining.Running}}running{{else if .Mining.Available}}stopped{{else}}unavailable{{end}}"><i></i>{{if .Mining.Running}}Работает{{else if .Mining.Available}}Остановлен{{else}}Недоступен{{end}}</span>
+    </div>
+    {{if and (eq .MiningStatus "started") .Mining.Running}}<p class="success-box">Майнинг запущен.</p>{{else if and (eq .MiningStatus "stopped") (not .Mining.Running)}}<p class="success-box">Майнинг остановлен, ресурсы освобождены.</p>{{else if and (eq .MiningStatus "priority_busy") (not .Mining.Running)}}<p class="alert">Не удалось запустить майнинг: в момент запроса GPU была зарезервирована для задачи. Повторите попытку после её завершения.</p>{{else if eq .MiningStatus "error"}}<p class="alert">Не удалось изменить состояние майнинга.</p>{{else if eq .MiningStatus "unavailable"}}<p class="alert">Windows-agent управления майнингом недоступен.</p>{{end}}
+    <div class="mining-control-body">
+      <div class="miner-identity">
+        {{if .Mining.Active}}
+          {{if .Mining.Active.IconMIME}}<img class="miner-icon" src="/mining/icon/{{.Mining.Active.ID}}" alt="">{{else}}<span class="miner-icon-fallback">MN</span>{{end}}
+          <span><b>{{.Mining.Active.Name}}</b><small>{{.Mining.Active.ProcessName}}{{with .Mining.Active.State.PIDs}} · PID {{index . 0}}{{end}}</small></span>
+        {{else if .Mining.Running}}
+          <span class="miner-icon-fallback">MN</span><span><b>Внешний запуск или несколько майнеров</b><small>{{range .Mining.External}}{{.ProcessName}} {{end}}</small></span>
+        {{else if .Mining.Default}}
+          {{if .Mining.Default.IconMIME}}<img class="miner-icon" src="/mining/icon/{{.Mining.Default.ID}}" alt="">{{else}}<span class="miner-icon-fallback">MN</span>{{end}}
+          <span><b>{{.Mining.Default.Name}}</b><small>Профиль по умолчанию</small></span>
+        {{else}}
+          <span class="miner-icon-fallback">MN</span><span><b>Профиль не настроен</b><small>Обратитесь к администратору</small></span>
+        {{end}}
+      </div>
+      <div class="mining-action">
+        <p>{{.Mining.Message}}</p>
+        {{if .MiningResumePending}}<p role="status">Автовозобновление ожидает свободный GPU. Проверка каждые 10 минут.</p>{{end}}
+        <form method="post" action="/mining/toggle">
+          <input type="hidden" name="csrf" value="{{.CSRF}}">
+          <button type="submit" {{if or (not .Mining.Available) .Mining.Uncontrolled}}disabled{{end}} class="{{if .Mining.Running}}danger{{end}}" data-confirm="{{if .Mining.Running}}Остановить майнинг и освободить ресурсы?{{if .MiningAutoResume}} Через 10 минут начнутся проверки для автовозобновления.{{end}}{{else}}Запустить майнинг? Он займёт вычислительные ресурсы этого компьютера.{{end}}">{{if .Mining.Running}}Остановить майнинг{{else}}Запустить майнинг{{end}}</button>
+        </form>
+      </div>
+      {{if .CanViewMiningDetails}}<div class="miner-script-used">
+        <span>Используемый скрипт</span>
+        <code>{{if .Mining.Active}}{{.Mining.Active.ScriptPath}}{{else if .Mining.Default}}{{.Mining.Default.ScriptPath}}{{else}}Не настроен{{end}}</code>
+      </div>
+      <details class="miner-script-details" open>
+        <summary>Содержимое скрипта</summary>
+        {{if .Mining.Script.Content}}
+        <div class="script-fingerprint"><span>SHA-256</span><code>{{.Mining.Script.SHA256}}</code></div>
+        <pre>{{.Mining.Script.Content}}</pre>
+        {{else}}<p class="muted">{{if .Mining.Script.Message}}{{.Mining.Script.Message}}{{else}}Содержимое скрипта недоступно.{{end}}</p>{{end}}
+      </details>{{end}}
+    </div>
+  </section>{{end}}
+
+  <section class="metric-grid metrics-four user-metrics" aria-label="Статистика аккаунта">
+    <article class="metric-card tone-green"><span>Запросы сегодня</span><strong>{{formatNumber .Stats.TodayRequests}}</strong><small>с начала суток</small></article>
+    <article class="metric-card tone-blue"><span>Запросы за 7 дней</span><strong>{{formatNumber .Stats.WeekRequests}}</strong><small>все сервисы</small></article>
+    <article class="metric-card tone-amber"><span>Передано данных</span><strong>{{formatBytes .Stats.TotalBytesOut}}</strong><small>исходящий трафик</small></article>
+    <article class="metric-card tone-indigo"><span>Последний сервис</span><strong>{{if .Stats.LastService}}{{.Stats.LastService}}{{else}}Нет данных{{end}}</strong><small>последняя активность</small></article>
+  </section>
+
+  <section class="panel overview-section">
+    <div class="panel-heading"><div><h2>Динамика использования</h2><p class="overview-caption">Последние 7 дней</p></div></div>
+    {{template "chart" .Stats.Chart}}
+  </section>
+
+  <section class="panel overview-section">
+    <div class="panel-heading"><div><h2>Последняя активность</h2></div></div>
+    {{template "activity_table" .Activities}}
+  </section>
+</main>
+</body></html>
+{{end}}

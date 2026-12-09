@@ -1,0 +1,201 @@
+{{define "lora_training"}}
+{{template "head" .}}
+<link rel="stylesheet" href="/static/lora-caption-panel.css?v={{.AssetVersion}}">
+<link rel="stylesheet" href="/static/lora-training-workspace.css?v={{.AssetVersion}}">
+<link rel="stylesheet" href="/static/lora-auto-verification.css?v={{.AssetVersion}}">
+{{template "nav" .}}
+<main class="page lora-training-page" id="main-content" data-lora-training-page data-csrf="{{.CSRF}}">
+  <header class="lora-training-heading">
+    <div><h1>Обучение LoRA</h1><p class="muted">{{if gt .ReadyProfiles 0}}Доступно профилей: {{.ReadyProfiles}}{{else}}Запуск недоступен: нет готовых профилей{{end}}</p></div>
+    <a class="button ghost" href="/train-lora"><i data-lucide="layers" aria-hidden="true"></i>Мои LoRA</a>
+  </header>
+
+  {{if .Message}}<p class="success-box ui-status-banner is-success" aria-live="polite">{{.Message}}</p>{{end}}
+  {{if .Error}}<p class="alert ui-status-banner is-error" role="alert">{{.Error}}</p>{{end}}
+  {{if .AgentMessage}}<p class="ui-status-banner is-warning" role="status">{{.AgentMessage}}</p>{{end}}
+
+  <nav class="lora-training-steps" aria-label="Этапы обучения">
+    <button type="button" class="ghost" data-training-step="material" aria-current="step"><i data-lucide="images" aria-hidden="true"></i><span>Материал</span></button>
+    <button type="button" class="ghost" data-training-step="captions"><i data-lucide="text-cursor-input" aria-hidden="true"></i><span>Подписи</span></button>
+    <button type="button" class="ghost" data-training-step="training"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span>Обучение</span></button>
+    <button type="button" class="ghost" data-training-step="result"><i data-lucide="circle-check" aria-hidden="true"></i><span>Результат</span></button>
+  </nav>
+  <div class="lora-training-workspace">
+    <section class="lora-training-composer" aria-labelledby="lora-training-title">
+      <header class="lora-section-heading sr-only"><h2 id="lora-training-title">Материал</h2></header>
+      <div class="dataset-toolbar" data-dataset-toolbar>
+        <div class="dataset-selection"><label class="ui-field"><span class="ui-field-label"><span>Сохранённый набор</span></span><select data-dataset-select aria-label="Сохранённый набор" disabled><option>Загрузка…</option></select></label><button type="button" class="ghost dataset-icon" data-dataset-new title="Новый набор" aria-label="Новый набор" disabled><i data-lucide="plus" aria-hidden="true"></i></button></div>
+        <div class="dataset-actions" aria-label="Действия с набором">
+          <button type="button" class="ghost dataset-icon" data-dataset-save title="Сохранить" aria-label="Сохранить" disabled><i data-lucide="save" aria-hidden="true"></i></button>
+          <button type="button" class="ghost dataset-icon" data-dataset-versions title="Версии набора" aria-label="Версии набора" disabled><i data-lucide="history" aria-hidden="true"></i></button>
+          <button type="button" class="ghost dataset-icon" data-dataset-import title="Импорт ZIP" aria-label="Импорт ZIP" disabled><i data-lucide="upload" aria-hidden="true"></i></button>
+          <button type="button" class="ghost dataset-icon" data-dataset-export title="Экспорт ZIP" aria-label="Экспорт ZIP" disabled><i data-lucide="download" aria-hidden="true"></i></button>
+          <button type="button" class="danger dataset-icon" data-dataset-delete title="Удалить набор" aria-label="Удалить набор" disabled><i data-lucide="trash-2" aria-hidden="true"></i></button>
+        </div>
+        <input type="file" accept=".zip,application/zip" data-dataset-zip hidden>
+        <div class="dataset-save-state" data-dataset-save-state role="status" aria-live="polite"><strong data-dataset-status>Загружаем наборы…</strong><small data-dataset-retention></small></div>
+      </div>
+      <div class="dataset-conflict ui-status-banner is-warning" data-dataset-conflict hidden><p>В другой вкладке или на другом устройстве набор изменился. Ваши правки пока не сохранены.</p><div><button type="button" class="ghost" data-dataset-reload>Загрузить с сервера</button><button type="button" data-dataset-fork>Сохранить отдельно</button></div></div>
+      <p class="dataset-feedback ui-status-banner" data-dataset-feedback role="status" hidden></p>
+      <form method="post" action="/train-lora" enctype="multipart/form-data" class="lora-training-form" data-lora-training-form>
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+
+        <fieldset class="lora-form-section lora-profile-picker" data-training-panel="training" hidden>
+          <legend><b>Базовая модель</b></legend>
+          <div class="lora-profile-options">
+            {{range .Profiles}}
+            <label class="lora-profile-option ui-choice {{if not .Ready}}is-unavailable{{end}}">
+              <input type="radio" name="profile_id" value="{{.ID}}" data-family="{{.Family}}" data-checkpoint-protocol="{{.CheckpointsProtocol}}" {{if .CheckpointComparison}}data-checkpoint-comparison{{end}} {{if not .Ready}}disabled{{end}} {{if eq $.Form.ProfileID .ID}}checked{{end}} required>
+              <span><span class="lora-profile-heading"><b>{{.Name}}</b><em class="badge {{if .Ready}}ok{{else}}danger{{end}}">{{if .Ready}}готова{{else}}не готова{{end}}</em></span><small>{{.BaseModel}}</small><small>{{if .Ready}}{{.Description}}{{else}}{{.Detail}}{{end}}</small></span>
+            </label>
+            {{else}}
+            <div class="ui-empty-state lora-profile-empty"><div><h3>Профили не получены</h3><p>Проверьте локальный агент обучения и его файл моделей.</p></div></div>
+            {{end}}
+          </div>
+        </fieldset>
+
+        <fieldset class="lora-form-section" data-training-panel="material">
+          <legend><b>Что обучаем</b></legend>
+          <div class="ui-field-grid lora-identity-grid">
+            <label class="ui-field"><span class="ui-field-label"><span>Название</span></span><input name="name" value="{{.Form.Name}}" minlength="3" maxlength="80" required placeholder="Например, Портрет Анны"></label>
+            <label class="ui-field"><span class="ui-field-label"><span>Имя файла</span></span><input name="output_name" value="{{.Form.OutputName}}" pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,63}" maxlength="64" required placeholder="anna_portrait_v1"><small class="field-hint">Латиница, цифры, дефис и подчёркивание.</small></label>
+            <label class="ui-field"><span class="ui-field-label"><span>Триггер</span></span><input name="trigger_word" value="{{.Form.TriggerWord}}" minlength="2" maxlength="80" required placeholder="anna_person"><small class="field-hint">Всегда будет первым в каждой подписи датасета.</small></label>
+          </div>
+          <div class="ui-segmented lora-concept-picker" role="radiogroup" aria-label="Тип LoRA">
+            <label class="ui-choice"><input type="radio" name="concept_type" value="character" {{if eq .Form.ConceptType "character"}}checked{{end}}><span><b>Персонаж</b><small>Лицо и внешность</small></span></label>
+            <label class="ui-choice"><input type="radio" name="concept_type" value="style" {{if eq .Form.ConceptType "style"}}checked{{end}}><span><b>Стиль</b><small>Свет, цвет, подача</small></span></label>
+            <label class="ui-choice"><input type="radio" name="concept_type" value="object" {{if eq .Form.ConceptType "object"}}checked{{end}}><span><b>Объект</b><small>Предмет или одежда</small></span></label>
+            <label class="ui-choice"><input type="radio" name="concept_type" value="product" {{if eq .Form.ConceptType "product"}}checked{{end}}><span><b>Продукт</b><small>Товар и упаковка</small></span></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="lora-form-section lora-dataset-section" data-training-panel="material">
+          <legend><b>Изображения</b></legend>
+          <div class="dataset-sources"><label class="lora-dataset-drop" data-lora-dropzone>
+            <input name="images" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" multiple data-lora-images>
+            <span class="lora-drop-add" aria-hidden="true">+</span>
+            <span><b>Выбрать изображения</b><small>PNG, JPG или WebP · до 24 МБ каждое · общий размер до 512 МБ</small></span>
+          </label><button type="button" class="ghost dataset-gallery-button" data-dataset-gallery><i data-lucide="images" aria-hidden="true"></i><span>Из моих генераций</span></button></div>
+          <div class="lora-dataset-summary" data-lora-dataset-summary hidden><strong data-lora-image-count>0 изображений</strong><span data-lora-image-size>0 МБ</span><button type="button" class="button ghost" data-lora-clear-images>Очистить</button></div>
+          <p class="dataset-empty" data-dataset-empty>В наборе пока нет фотографий.</p>
+        </fieldset>
+        <fieldset class="lora-form-section" data-training-panel="captions" hidden>
+          <legend><b>Подписи кадров</b></legend>
+          <div class="lora-caption-assistant" data-lora-caption-assistant aria-busy="false">
+            <div><i data-lucide="sparkles" aria-hidden="true"></i><p><b>Промт-ассистент</b></p></div>
+            <div><small data-lora-caption-status role="status" aria-live="polite">Добавьте изображения и укажите триггер.</small><button type="button" class="button ghost" data-lora-caption-all disabled>Описать пустые</button></div>
+          </div>
+          <div class="lora-caption-workspace">
+            <div class="lora-dataset-grid" data-lora-dataset-grid aria-label="Изображения набора"></div>
+            <section class="caption-inline" data-caption-inline aria-label="Выбранный кадр" hidden>
+              <header class="caption-frame-header"><div><h2 data-caption-title>Подпись кадра</h2><p data-caption-name></p></div><button type="button" class="ghost dataset-icon" data-caption-enlarge title="Открыть фото целиком" aria-label="Открыть фото целиком"><i data-lucide="maximize-2" aria-hidden="true"></i></button></header>
+              {{template "lora_caption_content" .}}
+              <div class="caption-mobile-tools">
+                <p class="dataset-quality-note" data-caption-quality hidden></p>
+                <label class="dataset-include"><input type="checkbox" data-caption-include><span>В обучении</span></label>
+                <button type="button" class="ghost" data-caption-reference aria-pressed="false" aria-label="Эталон для проверки" title="Эталон для проверки"><i data-lucide="bookmark" aria-hidden="true"></i><span>Эталон</span></button>
+                <div><button type="button" class="ghost dataset-icon" data-caption-move-up title="Переместить выше" aria-label="Переместить выше"><i data-lucide="arrow-up" aria-hidden="true"></i></button><button type="button" class="ghost dataset-icon" data-caption-move-down title="Переместить ниже" aria-label="Переместить ниже"><i data-lucide="arrow-down" aria-hidden="true"></i></button><button type="button" class="danger dataset-icon" data-caption-remove title="Убрать изображение" aria-label="Убрать изображение"><i data-lucide="trash-2" aria-hidden="true"></i></button></div>
+              </div>
+            </section>
+          </div>
+          <p class="dataset-empty" data-caption-empty>Нет кадров для описания. <button type="button" class="ghost" data-training-go="material">Добавить изображения</button></p>
+          <div class="dataset-quality" data-dataset-quality hidden>
+            <div class="dataset-quality-tools"><button type="button" class="ghost" data-dataset-quality-start><i data-lucide="scan-eye" aria-hidden="true"></i><span>Проверить качество</span></button><button type="button" class="ghost dataset-icon" data-dataset-quality-cancel title="Остановить проверку качества" aria-label="Остановить проверку качества" hidden><i data-lucide="square" aria-hidden="true"></i></button><p data-dataset-quality-status role="status" aria-live="polite">Проверка необязательна. Все кадры остаются в наборе.</p></div>
+            <p data-dataset-quality-background hidden>У большинства разных кадров похожи цвета по краям. Проверьте разнообразие фона; для обучения стилю или одному окружению это может быть намеренно.</p>
+          </div>
+          <details class="ui-disclosure lora-global-caption"><summary>Общее описание для пустых подписей</summary><label class="ui-field"><span class="ui-field-label"><span>Общее описание</span></span><textarea name="global_caption" rows="3" maxlength="1000" placeholder="Например: portrait photo of a woman, natural skin texture, indoor daylight">{{.Form.Caption}}</textarea></label></details>
+        </fieldset>
+
+        <fieldset class="lora-form-section" data-training-panel="training" hidden>
+          <legend><b>Режим обучения</b></legend>
+          <div class="lora-preset-grid">
+            {{range .Presets}}<label class="lora-preset-option ui-choice"><input type="radio" name="preset" value="{{.ID}}" {{if eq $.Form.Preset .ID}}checked{{end}}><span><b>{{.Name}}</b><small>{{.Description}}</small></span></label>{{end}}
+          </div>
+          <details class="ui-disclosure lora-preset-details"><summary>Параметры пресета</summary>{{range .Presets}}<dl data-training-preset="{{.ID}}" data-training-steps="{{.Steps}}" {{if ne $.Form.Preset .ID}}hidden{{end}}><div><dt>Шагов по умолчанию</dt><dd>{{.Steps}}</dd></div><div><dt>Rank / alpha</dt><dd>{{.NetworkDim}} / {{.NetworkAlpha}}</dd></div><div><dt>Learning rate</dt><dd>{{.LearningRate}}</dd></div></dl>{{end}}</details>
+          <div class="lora-resolution-control">
+            <span><b id="lora-training-duration">Длительность обучения</b></span>
+            <div class="ui-segmented lora-duration-mode" role="group" aria-labelledby="lora-training-duration">
+              <label class="ui-choice"><input type="radio" name="training_duration" value="steps" checked><span>Шаги</span></label>
+              <label class="ui-choice"><input type="radio" name="training_duration" value="epochs" data-training-by-epochs><span>Эпохи</span></label>
+            </div>
+          </div>
+          <label class="lora-epochs-field" data-training-epochs-field hidden>
+            <span>Количество эпох</span>
+            <input type="number" name="epochs" min="1" max="1000" step="1" value="20" inputmode="numeric" aria-describedby="lora-training-intensity" data-training-epochs disabled>
+          </label>
+          <p class="muted" id="lora-training-intensity" data-training-intensity role="status" hidden></p>
+          <div class="lora-resolution-control"><span><b>Рабочее разрешение</b><small>Bucket сохранит пропорции исходников.</small></span><div class="ui-segmented"><label class="ui-choice"><input type="radio" name="resolution" value="512" {{if eq .Form.Resolution 512}}checked{{end}}><span>512</span></label><label class="ui-choice"><input type="radio" name="resolution" value="768" {{if eq .Form.Resolution 768}}checked{{end}}><span>768</span></label><label class="ui-choice"><input type="radio" name="resolution" value="1024" {{if eq .Form.Resolution 1024}}checked{{end}}><span>1024</span></label></div></div>
+          <div class="lora-resolution-control" data-checkpoint-option>
+            <span><b>Промежуточные версии LoRA</b><small id="checkpoint-unavailable">Сохранение промежуточных версий пока недоступно.</small></span>
+            <label class="ui-choice"><input type="checkbox" data-training-save-checkpoints disabled aria-describedby="checkpoint-unavailable"><span>Сохранять</span></label>
+          </div>
+          <details class="lora-checkpoint-cases" data-checkpoint-cases hidden>
+            <summary>Автоматическое сравнение версий</summary>
+            <label class="ui-field"><span>Что должно быть на тестовом кадре</span><textarea rows="3" maxlength="950" inputmode="text" data-checkpoint-draft></textarea></label>
+            <button type="button" class="ghost" data-checkpoint-assistant><i data-lucide="sparkles" aria-hidden="true"></i><span>Составить промпт</span></button>
+            <p class="muted" data-checkpoint-assistant-status role="status"></p>
+            <label class="ui-field"><span>Общий промпт для сравнения</span><textarea rows="3" readonly data-checkpoint-prompt></textarea></label>
+            <div class="ui-field-grid">
+              <label class="ui-field"><span>Сид 1</span><input type="number" min="0" max="4294967295" step="1" value="42" data-checkpoint-seed></label>
+              <label class="ui-field"><span>Сид 2</span><input type="number" min="0" max="4294967295" step="1" value="43" data-checkpoint-seed></label>
+              <label class="ui-field"><span>Сид 3</span><input type="number" min="0" max="4294967295" step="1" value="44" data-checkpoint-seed></label>
+              <label class="ui-field"><span>Сид 4</span><input type="number" min="0" max="4294967295" step="1" value="45" data-checkpoint-seed></label>
+            </div>
+            <p class="muted" data-checkpoint-cases-status role="status"></p>
+            <div class="ui-field" data-checkpoint-reference-controls hidden>
+              <label for="checkpoint-reference">Кадр для эталона</label>
+              <select id="checkpoint-reference" data-checkpoint-reference-select></select>
+              <button type="button" class="ghost" data-checkpoint-mark-reference><i data-lucide="bookmark" aria-hidden="true"></i><span>Сделать эталоном</span></button>
+            </div>
+          </details>
+        </fieldset>
+
+        <footer class="lora-submit-row" data-training-panel="training" hidden><div><p data-training-summary></p><p data-training-blocked role="status"></p><button type="button" class="ghost" data-checkpoint-pick-reference hidden><i data-lucide="bookmark" aria-hidden="true"></i><span>Выбрать эталон</span></button></div><button type="submit" data-agent-ready="{{if gt .ReadyProfiles 0}}true{{else}}false{{end}}" disabled data-lora-submit>Запустить обучение</button></footer>
+      </form>
+    </section>
+
+    <section class="lora-training-history" id="training-history" aria-labelledby="training-history-title" data-training-panel="result" hidden>
+      <header class="lora-history-heading"><h2 id="training-history-title">Результат обучения</h2><a href="/train-lora">Мои LoRA</a></header>
+      <p class="ui-status-banner is-warning" data-training-connection role="status" hidden></p>
+      <div class="lora-job-list" data-lora-job-list>
+        <div class="ui-empty-state lora-history-empty"><div><h3>Обучение ещё не запущено</h3><button type="button" class="ghost" data-training-go="training">К настройкам обучения</button></div></div>
+      </div>
+      <section class="lora-auto-verification" data-checkpoint-versions hidden aria-labelledby="lora-checkpoint-versions-title">
+        <header><div><h3 id="lora-checkpoint-versions-title">Промежуточные версии</h3><p data-checkpoint-status role="status"></p></div><button type="button" class="ghost" data-checkpoint-refresh><i data-lucide="refresh-cw" aria-hidden="true"></i><span>Обновить</span></button></header>
+        <ul class="lora-checkpoint-inventory" data-checkpoint-list></ul>
+        <div data-checkpoint-assessments></div>
+      </section>
+    </section>
+    <footer class="lora-stage-actions"><button type="button" class="ghost" data-training-previous><i data-lucide="arrow-left" aria-hidden="true"></i>Назад</button><button type="button" data-training-next>К подписям<i data-lucide="arrow-right" aria-hidden="true"></i></button></footer>
+  </div>
+  <dialog class="ui-dialog dataset-dialog" data-dataset-dialog aria-labelledby="dataset-dialog-title"><header><h2 id="dataset-dialog-title" data-dataset-dialog-title>Версии</h2><button type="button" class="ghost dataset-icon" data-dataset-dialog-close aria-label="Закрыть" title="Закрыть"><i data-lucide="x" aria-hidden="true"></i></button></header><div class="dataset-dialog-content" data-dataset-dialog-content></div></dialog>
+  <dialog class="caption-frame-panel" data-caption-panel aria-labelledby="caption-frame-title">
+    <header class="caption-frame-header"><div><h2 id="caption-frame-title" data-caption-title>Подпись кадра</h2><p data-caption-name></p></div><button type="button" class="ghost dataset-icon" data-caption-close aria-label="Закрыть редактор кадра" title="Закрыть"><i data-lucide="x" aria-hidden="true"></i></button></header>
+    {{template "lora_caption_content" .}}
+  </dialog>
+</main>
+<script src="/static/lora-training-workspace.js?v={{.AssetVersion}}"></script>
+<script src="/static/lora-dataset-state.js?v={{.AssetVersion}}"></script>
+<script src="/static/lora-dataset-quality.js?v={{.AssetVersion}}"></script>
+<script src="/static/lora-caption-state.js?v={{.AssetVersion}}"></script>
+<script src="/static/lora-caption-panel.js?v={{.AssetVersion}}"></script>
+<script src="/static/lora-dataset-editor.js?v={{.AssetVersion}}"></script>
+<script src="/static/lora-auto-verification.js?v={{.AssetVersion}}"></script>
+<script src="/static/lora-training.js?v={{.AssetVersion}}"></script>
+</body></html>
+{{end}}
+
+{{define "lora_caption_content"}}
+    <div class="caption-frame-content">
+      <div class="caption-frame-media"><div class="caption-frame-image"><img data-caption-image alt=""></div><div class="caption-frame-strip" data-caption-strip role="group" aria-label="Кадры набора"></div></div>
+      <div class="caption-frame-editor">
+        <p class="caption-frame-meta" data-caption-meta></p>
+        <label>Подпись<code class="caption-frame-trigger" data-caption-trigger aria-label="Триггер в начале подписи"></code>
+        <textarea data-caption-text aria-label="Подпись выбранного кадра" rows="8" maxlength="1000" placeholder="Ракурс, одежда, фон, свет"></textarea></label>
+        <p class="caption-frame-status" data-caption-status role="status" aria-live="polite"></p>
+        <p class="ui-status-banner is-error" data-caption-feedback role="alert" hidden></p>
+        <button type="button" class="ghost" data-caption-describe><i data-lucide="sparkles" aria-hidden="true"></i><span data-caption-action-label>Описать кадр</span></button>
+      </div>
+    </div>
+    <footer class="caption-frame-actions"><div><button type="button" class="ghost dataset-icon" data-caption-previous title="Предыдущий кадр" aria-label="Предыдущий кадр"><i data-lucide="arrow-left" aria-hidden="true"></i></button><button type="button" class="ghost dataset-icon" data-caption-next title="Следующий кадр" aria-label="Следующий кадр"><i data-lucide="arrow-right" aria-hidden="true"></i></button></div><div><span class="caption-frame-save" data-caption-save-state role="status" aria-live="polite"></span><button type="button" data-caption-save><i data-lucide="save" aria-hidden="true"></i>Сохранить</button></div></footer>
+{{end}}
