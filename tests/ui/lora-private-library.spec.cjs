@@ -39,13 +39,30 @@ test('owner views and saves a private draft', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });
 
-test('disabled or foreign result never renders private content', async ({ page }) => {
-  const requests = []; page.on('request', request => { if (request.url().includes('/private-review/')) requests.push(request.url()); });
+function expectNoPrivateContent(page) {
+  return Promise.all([
+    expect(page.getByLabel('Приватный черновик описания')).toHaveCount(0),
+    expect(page.getByAltText('Выбранное приватное превью LoRA')).toHaveCount(0),
+    expect(page.getByRole('button', { name: 'Сохранить черновик' })).toHaveCount(0),
+  ]);
+}
+
+test('disabled review never fetches private content and preserves checkpoint preview', async ({ page }) => {
+  const requests = [];
+  page.on('request', request => { if (request.url().includes('/private-review/')) requests.push(request.url()); });
   await fixture(page, false);
-  await expect(page.locator('.lora-private-review')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Тестовое превью LoRA' })).toBeVisible();
+  await expectNoPrivateContent(page);
   expect(requests).toHaveLength(0);
+});
+
+test('a foreign review response never renders private content', async ({ page }) => {
+  const review = page.waitForResponse(response => response.url().endsWith('/private-review/' + id));
   await fixture(page, true, 404);
-  await expect(page.locator('.lora-private-review')).toHaveCount(0);
+  expect((await review).status()).toBe(404);
+  await expect(page.getByRole('heading', { name: 'Приватное превью', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Тестовое превью LoRA' })).toBeVisible();
+  await expectNoPrivateContent(page);
 });
 
 test('a changed result preserves the unsaved draft', async ({ page }) => {
