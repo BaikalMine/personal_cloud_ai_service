@@ -1,0 +1,39 @@
+diff --git a/integrations/harness/Dockerfile.memory-review-release b/integrations/harness/Dockerfile.memory-review-release
+index fe11471..27c1ed2 100644
+--- a/integrations/harness/Dockerfile.memory-review-release
++++ b/integrations/harness/Dockerfile.memory-review-release
+@@ -1,6 +1,7 @@
+ ARG BASE=ai-gateway-harness-admin:memory-nodes-r2
+ FROM ${BASE}
+ USER root
++COPY tools/merge-native-ru-022.cjs tools/extract-locales.cjs /opt/harness/integration/tools/
+ COPY --chown=node:node ui/index.mjs ui/build.mjs ui/chat-memory-store.mjs ui/chat-memory-tools.mjs ui/chat-memory-tools.test.mjs ui/chat-memory-client.js ui/chat-memory-awareness*.mjs ui/ru-chat-memory.json ui/mobile.css ui/chat-memory-review*.mjs ui/chat-memory-review-client.js ui/patch-memory-compaction.mjs /opt/harness/node_modules/@ai-gateway/harness-ui/
+ RUN node /opt/harness/node_modules/@ai-gateway/harness-ui/patch-memory-compaction.mjs \
+     && node --check /opt/harness/node_modules/@deepseek-ai/dsh-compaction-basic/lib/index.js \
+diff --git a/integrations/harness/README.md b/integrations/harness/README.md
+index 0fc9804..113c7ad 100644
+--- a/integrations/harness/README.md
++++ b/integrations/harness/README.md
+@@ -249,6 +249,9 @@ and plugins use checked-in lockfiles; Alpine packages are not pinned to a
+ repository snapshot. Building does not deploy or restart production.
+ The old incremental Dockerfiles and release scripts refer to historical images;
+ they are not the rc.5 build chain.
++For the historical `rea.Dockerfile` only, use the repository root as the build
++context and pass `--build-context ghidra=<archive-directory>` to BuildKit.
++Use the same pinned archive as above; do not copy it into the source tree.
+ `ui/build.mjs` assembles human-maintained dictionaries and styles without a new
+ production dependency. `tools/extract-locales.cjs` reads the public installed
+ client bundles through Acorn; `tools/verify-locales.cjs` verifies exact key and
+diff --git a/integrations/harness/rea.Dockerfile b/integrations/harness/rea.Dockerfile
+index 63c931e..1299469 100644
+--- a/integrations/harness/rea.Dockerfile
++++ b/integrations/harness/rea.Dockerfile
+@@ -8,7 +8,7 @@ USER node
+ RUN npm install --prefix /opt/rea --ignore-scripts --no-audit --no-fund --save-exact \
+       --fetch-retries=1 --fetch-timeout=60000 rea-agents@6.3.0
+ USER root
+-COPY artifacts/rea-6.3.0-inspection/ghidra_12.1.4_PUBLIC_20260921.zip /tmp/ghidra.zip
++COPY --from=ghidra ghidra_12.1.4_PUBLIC_20260921.zip /tmp/ghidra.zip
+ RUN echo 'ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db  /tmp/ghidra.zip' | sha256sum -c - \
+     && unzip -q /tmp/ghidra.zip -d /opt/ghidra && rm /tmp/ghidra.zip
+ ENV GHIDRA_INSTALL_DIR=/opt/ghidra/ghidra_12.1.4_PUBLIC JAVA_HOME=/usr/lib/jvm/java-21-openjdk
