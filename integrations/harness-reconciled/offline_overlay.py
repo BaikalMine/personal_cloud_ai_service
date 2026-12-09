@@ -97,14 +97,14 @@ def expected(base_manifest, base_config, layer):
 
 
 def receipt(service, tree, base, candidate, base_id):
-    _, m, c = metadata(base)
+    base_md, m, c = metadata(base)
     require(m["config"]["digest"] == "sha256:"+base_id, "wrong base image config")
     layer = make_layer(service, tree)
     cb, mb = expected(m, c, layer)
     md, got, _ = metadata(candidate)
     require(md["digest"] == digest(mb) and got["config"]["digest"] == digest(cb), "unexpected image/config/lineage")
     require(read_blob(candidate, got["layers"][-1], LAYER) == layer, "unexpected forward layer")
-    return {"service": service, "base_config": m["config"]["digest"], "candidate_config": digest(cb),
+    return {"service": service, "base_config": m["config"]["digest"], "base_manifest": base_md["digest"], "candidate_config": digest(cb),
             "candidate_manifest": digest(mb), "forward_diff_id": digest(layer),
             "scope": "metadata and forward layer only; inherited layer payloads not inspected"}
 
