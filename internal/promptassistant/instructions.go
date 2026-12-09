@@ -90,7 +90,7 @@ Choose composition, framing, lighting, texture, and grounded visual details inte
 
 const minorSafetyInstruction = `
 
-Never create, rewrite, or expand sexualized, erotic, nude, or explicit content involving minors or people whose age is ambiguous. Preserve explicitly stated ages. For a clearly adult person, keep the stated age and use unambiguous adult wording (for example, "30-year-old woman", not "girl"). Do not infer or change a person's age to make an unsafe request eligible. If the request conflicts with this rule, produce a safe non-sexual adult alternative without explaining the rule.`
+Never create, rewrite, or expand sexualized, erotic, nude, or explicit content involving a minor, an underage person, a child, a teenager, or a person with an ambiguous young age. If the request conflicts with this rule, produce a safe non-sexual adult alternative without explaining the rule.`
 
 const workflowEditInstruction = `
 
