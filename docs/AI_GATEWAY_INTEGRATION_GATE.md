@@ -51,12 +51,14 @@ test fixtures are only for isolation; a real catalog needs dependency
 ordering, checksum review and separate end-to-end validation.
 
 R5 checks database versions at startup and does not accept a database
-with the new 107 migration. An image-only rollback to R5 therefore does
-not work. Before deployment, require either a backward-compatible
-rollback binary or a tested database restore plan including a write
-freeze, treatment of intervening writes and revalidation of queued work.
-Retain the production backup and the existing images; no rollback is
-authorized by this document.
+with the new 107 migration. An image-only rollback to stock R5 does not
+work. The [R5/107 rollback bridge](rollback/R5_SCHEMA_107_BRIDGE.md) can
+retain the 107 database without running migrations and preserved new
+writes and pending mining claims in the isolated binary/store drill.
+Before deployment, build and verify its image, rehearse the cutover on a
+current clone and establish how forward-only jobs and external ownership
+will be reconciled. Keep database restoration to 106 as a separate
+disaster-recovery path, with an explicit plan for intervening writes.
 
 ## Harness and merge gates
 
