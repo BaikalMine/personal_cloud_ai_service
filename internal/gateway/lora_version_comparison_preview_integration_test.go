@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -13,9 +14,15 @@ import (
 	"ai-access-gateway/internal/domain"
 	"ai-access-gateway/internal/loratraining"
 	"ai-access-gateway/internal/security"
+	"ai-access-gateway/internal/testdb"
 )
 
 func TestComparisonPreviewLocalIntegration(t *testing.T) {
+	if dsn := os.Getenv("TEST_DATABASE_URL"); dsn != "" {
+		if _, err := testdb.DisposableURL(dsn); err != nil {
+			t.Fatal(err)
+		}
+	}
 	f := newDispatchFixture(t)
 	a := f.app
 	a.csrfSigner = security.NewCSRFSigner("preview-local-test")

@@ -157,9 +157,9 @@ try {
     docker run --rm --network ai-gateway-e2e_default `
         -e "TEST_DATABASE_URL=$testDatabaseURL" `
         -v "${projectRoot}:/src:ro" -w /src $goImage `
-        go test -p 1 -count=1 -timeout 240s -run '^(TestR5CatalogRollbackRequiresDatabaseRestore|TestMigration107MiningResumeBackfill|TestOrdinaryMiningResumePostgres|TestCheckpointComparisonRetainsGPUAndResumesMiningIntegration)$' ./internal/database ./internal/store ./internal/gateway
+        go test -p 1 -count=1 -timeout 240s -run '^(TestR5CatalogRollbackRequiresDatabaseRestore|TestMigration107MiningResumeBackfill|TestOrdinaryMiningResumePostgres|TestCheckpointComparisonRetainsGPUAndResumesMiningIntegration|TestComparisonPreviewLocalIntegration)$' ./internal/database ./internal/store ./internal/gateway
     if ($LASTEXITCODE -ne 0) {
-        throw 'R5 schema rollback or durable mining resume checks failed.'
+        throw 'R5 schema rollback, durable mining resume or checkpoint comparison checks failed.'
     }
 
     docker run --rm --network ai-gateway-e2e_default `
