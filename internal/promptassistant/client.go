@@ -131,6 +131,15 @@ func (c *Client) ForModels(model, visionModel string, timeout time.Duration) *Cl
 	return &selected
 }
 
+func (c *Client) WithReasoningBudget(tokens int) *Client {
+	if c == nil || tokens <= 0 {
+		return c
+	}
+	selected := *c
+	selected.policy.ReasoningNumPredict = tokens
+	return &selected
+}
+
 func (c *Client) VisionConfigured() bool {
 	return c != nil && c.baseURL != nil && c.visionModel != ""
 }

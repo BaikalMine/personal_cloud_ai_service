@@ -56,6 +56,26 @@ test("ordinary MiniMax sends the selected reference window and invalidates stale
   assert.equal(whole.has("video_reference_duration"),false);
 });
 
+test("MiniMax I2VA sends Audio Sync separately from a free audio reference", async () => {
+  const f = fixture({input: {
+    workflow: "minimax-h3-video", mode: "minimax-h3-video", videoMode: "frames", audioSync: true,
+    images: [{number: 1, role: "first_frame", value: "u/first.png", local: "u/first.png"}],
+    audio: {value: "u/sound.ogg", local: "u/sound.ogg"},
+  }});
+  await f.session.improve();
+  const request = f.calls[0].body;
+  assert.equal(request.get("generation_workflow"), "minimax-h3-video");
+  assert.equal(request.get("video_mode"), "frames");
+  assert.equal(request.get("video_v12_audio_sync"), "true");
+  assert.equal(request.get("video_has_audio"), "false");
+  assert.equal(request.get("input_audio"), "u/sound.ogg");
+  assert.equal(request.get("input_image"), "u/first.png");
+  assert.equal(f.session.snapshot().canApply, true);
+  f.input.audioSync = false;
+  f.session.syncContext();
+  assert.equal(f.session.snapshot().canApply, false);
+});
+
 test("changing long-video transition fences a proposal planned for another camera style", async () => {
   const f = fixture({ input: { workflow: "minimax-h3-video", mode: "minimax-h3-video", videoMode: "references",
     longVideo: { enabled: true, parts: 3, transition: "continuous" } } });

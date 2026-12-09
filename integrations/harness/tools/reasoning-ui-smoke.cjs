@@ -39,14 +39,24 @@ const bridge = createServer(socket => {
       page.setDefaultTimeout(8000);
       await page.route('**/*', route => route.request().url().startsWith(base) ? route.continue() : route.abort());
       await page.goto(base, { timeout: 45000 });
-      const welcome = page.getByRole('button', { name: /^(Continue|Продолжить)$/ });
-      await welcome.click({ timeout: 2000 }).catch(error => { if (error.name !== 'TimeoutError') throw error; });
       const picker = page.locator('button[aria-haspopup="menu"]').filter({ hasText: /Gemma|Qwen/ });
       await expect(picker).toBeVisible({ timeout: 20000 });
+      const welcome = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: /^(Preview|Pre-release|Предварительная версия)$/i }) });
+      try {
+        await welcome.waitFor({ state: 'visible', timeout: 6000 });
+        await welcome.getByRole('button', { name: /^(Continue|Продолжить)$/ }).click();
+        await expect(welcome).toBeHidden();
+      } catch (error) {
+        if (error.name !== 'TimeoutError' || await welcome.isVisible()) throw error;
+      }
       const menu = page.locator('[data-model-menu]');
       const radios = menu.getByRole('menuitemradio');
       async function open(cell) {
-        await picker.click();
+        await picker.click().catch(async error => {
+          const dialogs = page.getByRole('dialog');
+          console.error('Synthetic dialogs:', await dialogs.getByRole('heading').allTextContents(), await dialogs.getByRole('button').allTextContents());
+          throw error;
+        });
         await menu.getByRole('menuitem', { name: cell }).click().catch(async error => {
           console.error('Synthetic menu cells:', await menu.getByRole('menuitem').allTextContents());
           throw error;

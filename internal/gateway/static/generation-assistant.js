@@ -209,7 +209,12 @@
         body.set("video_long_parts", String(input.longVideo.parts));
         body.set("video_long_transition", input.longVideo.transition || "continuous");
       }
-      body.set("video_has_audio", !isAIHub(input.workflow) && input.audio.value ? "true" : "false");
+      if (input.audioSync) {
+        body.set("generation_workflow", input.workflow || "");
+        body.set("video_v12_audio_sync", "true");
+        if (input.audio.value) body.set("input_audio", input.audio.value);
+      }
+      body.set("video_has_audio", !input.audioSync && !isAIHub(input.workflow) && input.audio.value ? "true" : "false");
       body.set("video_has_video", input.video.value ? "true" : "false");
     }
     for (const reference of input.images) {
@@ -304,6 +309,7 @@
       workflow: input.workflow, model: input.model, mode: input.mode, videoMode: input.videoMode, duration: input.duration, longVideo: input.longVideo,
       ...(input.matchReferenceDuration ? { matchReferenceDuration: true } : {}),
       ...(input.videoReferenceWindow ? { videoReferenceWindow: input.videoReferenceWindow } : {}),
+      ...(input.audioSync ? { audioSync: true } : {}),
       profile: input.profile, think: Boolean(input.think),
       ...(input.dataset ? { dataset: input.dataset } : {}),
       ...(supportsNegative(input) ? { negative: input.negative, cfg: input.cfg } : {}),

@@ -440,7 +440,7 @@ func generationFamilyLabel(family string) string {
 	case modelFamilyFlux2:
 		return "Flux2"
 	case modelFamilyMiniMaxH3:
-		return "MiniMax H3 v5"
+		return "MiniMax H3 V12"
 	default:
 		return family
 	}

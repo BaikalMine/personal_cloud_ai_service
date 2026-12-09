@@ -69,7 +69,7 @@ func TestCurrentKreaAndMiniMaxFixturesValidateRepresentativeGraphs(t *testing.T)
 	if seen["Flux2"] {
 		t.Fatal("retired Flux.2 must not appear in active compatibility results")
 	}
-	for _, family := range []string{"Krea2", "MiniMax H3 v5"} {
+	for _, family := range []string{"Krea2", "MiniMax H3 V12"} {
 		if !seen[family] {
 			t.Fatalf("matrix is missing %s: %#v", family, results)
 		}
@@ -90,8 +90,8 @@ func TestAdminWorkflowCompatibilityTemplateRendersOperationalStates(t *testing.T
 		"Report": workflowCompatibilityReport{
 			SourceLabel: "получен из ComfyUI", Fingerprint: "0123456789ab", NodeCount: 420, Compatible: 1, Failed: 1,
 			Snapshot: comfyObjectInfoSnapshot{FetchedAt: time.Now()}, Results: []workflowCompatibilityResult{
-				{Scenario: "Первый и последний кадр", Family: "MiniMax H3 v5", Model: "MiniMax H3", Status: workflowCompatibilityOK, NodeCount: 24},
-				{Scenario: "Полная обработка видео", Family: "MiniMax H3 v5", Model: "MiniMax H3", Status: workflowCompatibilityErrorStatus, Issues: []workflowCompatibilityIssue{{Label: "Финальный апскейл", Message: "Не найден resize_type", ClassType: "RTXVideoSuperResolution", InputName: "resize_type"}}},
+				{Scenario: "Первый и последний кадр", Family: "MiniMax H3 V12", Model: "MiniMax H3", Status: workflowCompatibilityOK, NodeCount: 24},
+				{Scenario: "Полная обработка видео", Family: "MiniMax H3 V12", Model: "MiniMax H3", Status: workflowCompatibilityErrorStatus, Issues: []workflowCompatibilityIssue{{Label: "Финальный апскейл", Message: "Не найден resize_type", ClassType: "RTXVideoSuperResolution", InputName: "resize_type"}}},
 			},
 		},
 	}
@@ -147,7 +147,7 @@ func compatibilityFixtureObjectInfo(t *testing.T) map[string]comfyNodeInfo {
 		"Image Filter Adjustments", "Image Levels Adjustment", "LCGetImage", "LCImageMaskResize", "LCVRAMCacheClear", "LoadAudio", "LoadImage", "MiniMaxH3ImageToVideo",
 		"MiniMaxChunkFeedForward", "MiniMaxH3MemoryEfficientSageAttentionPatch", "MiniMaxH3ReferenceToVideo", "MiniMaxH3SigmaShift", "MiniMaxLowVRAMAttention",
 		"MiniMaxH3TurboLoRA", "MiniMaxH3TurboSampler", "PathchSageAttentionKJ", "RandomNoise", "RIFE VFI", "RTXVideoSuperResolution",
-		"SamplerCustomAdvanced", "TrimAudioDuration", "UNETLoader", "UpscaleModelLoader", "UltimateSDUpscale", "VAEDecode", "VAEDecodeAudio", "VAELoader",
+		"SamplerCustomAdvanced", "TrimAudioDuration", "UNETLoader", "UpscaleModelLoader", "UltimateSDUpscale", "VAEDecode", "VAEDecodeAudio", "VAELoader", "ClownsharKSampler_Beta", "ImageCrop", "ImageScale",
 		"VHS_LoadVideo", "VHS_VideoCombine", "ComfyMathExpression", "SeedVR2LoadVAEModel", "SeedVR2LoadDiTModel", "SeedVR2VideoUpscaler",
 	} {
 		addPermissiveFixtureNode(info, classType)

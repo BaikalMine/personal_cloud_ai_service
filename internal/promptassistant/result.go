@@ -30,6 +30,7 @@ type ModelPolicy struct {
 	ImageThinkNumPredict int
 	VideoNumPredict      int
 	VideoThinkNumPredict int
+	ReasoningNumPredict  int
 	ImageTimeout         time.Duration
 	VideoTimeout         time.Duration
 	KeepAlive            string
@@ -152,6 +153,9 @@ func (policy ModelPolicy) request(mode Mode, profile Profile, think bool) Reques
 		if think {
 			result.NumPredict = policy.VideoThinkNumPredict
 		}
+	}
+	if think {
+		result.NumPredict = max(result.NumPredict, policy.ReasoningNumPredict)
 	}
 	result.TimeoutMS = result.Timeout.Milliseconds()
 	return result

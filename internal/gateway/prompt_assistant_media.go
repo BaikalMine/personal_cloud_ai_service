@@ -20,6 +20,11 @@ import (
 // Resolve only active, user-owned uploads. Media bytes never enter client context
 // fingerprints or logs; the existing encrypted durable request owns the snapshot.
 func (a *App) prepareAssistantVideo(ctx context.Context, userID int64, r *http.Request, video *promptassistant.VideoContext) error {
+	if video.AudioSync {
+		if err := a.validateGenerationAudio(r.Form.Get("input_audio"), userID); err != nil {
+			return err
+		}
+	}
 	if !isAIHubWorkflow(r.Form.Get("generation_workflow")) {
 		if r.Form.Get("generation_workflow") == "minimax-h3-video" {
 			return a.prepareMiniMaxAssistantVideo(ctx, userID, r, video)

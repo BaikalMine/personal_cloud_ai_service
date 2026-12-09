@@ -46,7 +46,8 @@ async function reopen(page) {
 
 for (const theme of ["light", "dark"]) test(`model selection survives lost receipt and reload in ${theme}`, async ({ page }, info) => {
   const state = await fixture(page, { loseReceipt: true, theme });
-  await expect(choice(page).locator("option")).toHaveCount(3);
+  await expect(choice(page).locator("option")).toHaveCount(4);
+  await expect(choice(page).locator('option[value=""]')).toHaveText("Gemma 4 e4b");
   await choice(page).selectOption("large-text");
   await assertNoViewportOverflow(page, "assistant model choice");
   await page.screenshot({ path: info.outputPath(`assistant-model-${theme}.png`) });
@@ -99,12 +100,13 @@ test("permission rejection does not leave a phantom pending job", async ({ page 
 });
 
 test("text-only model cannot analyze an image and is not silently replaced", async ({ page }) => {
-  await fixture(page);
+  const state = await fixture(page);
   await page.keyboard.press("Escape");
   await page.locator('[data-workflow-id="image-to-image"]').click();
   await page.locator('[data-image-slot="1"] [data-gallery-image-picker-open]').click();
   await page.getByRole("button", { name: "Выбрать AI-Gateway-Krea2-portrait.png", exact: true }).click();
   await reopen(page);
+  await expect(choice(page).locator('option[value=""]')).toHaveText("Qwen3.8 27B Q6");
   await choice(page).selectOption("large-text");
   await expect(choice(page)).toHaveValue("large-text");
   await expect(page.locator("#prompt-assistant-model-status")).toContainText("не поддерживает изображения");
@@ -112,12 +114,19 @@ test("text-only model cannot analyze an image and is not silently replaced", asy
   await choice(page).selectOption("vision");
   await expect(page.locator("#prompt-assistant-model-status")).toBeHidden();
   await expect(page.locator("#prompt-assistant-improve")).toBeEnabled();
+  await choice(page).selectOption("qwen4-35b-a3b-q6");
+  await expect(choice(page).locator('option:checked')).toHaveText("Qwen4 35B A3B Uncensored Q6");
+  await page.locator("#prompt-assistant-improve").click();
+  await expect.poll(() => state.body?.get("assistant_model")).toBe("qwen4-35b-a3b-q6");
+  expect(state.body.has("input_image")).toBe(true);
 });
 
 test("legacy mode has no alternative model selector", async ({ page }) => {
   await page.goto("/preview/generate"); await settlePage(page);
   await page.locator("#prompt-assistant-open").click();
   await page.locator("#prompt-assistant-options > summary").click();
-  await expect(page.locator("#prompt-assistant-model-field")).toBeHidden();
+  await expect(page.locator("#prompt-assistant-model-field")).toBeVisible();
+  await expect(choice(page).locator("option")).toHaveCount(1);
+  await expect(choice(page).locator('option[value=""]')).toHaveText("Gemma 4 e4b");
   await expect(choice(page)).toHaveValue("");
 });

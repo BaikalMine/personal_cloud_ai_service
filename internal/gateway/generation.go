@@ -305,12 +305,20 @@ func (a *App) handleGeneratePage(w http.ResponseWriter, r *http.Request) {
 		"CharacterDatasetPage":             datasetPage,
 		"Title":                            title,
 		"PromptAssistantDurableJobs":       a.cfg.PromptAssistantDurableJobs,
+		"PromptAssistantDefaultLabel":      assistantDefaultModelLabel(a.cfg.PromptAssistantModel),
+		"PromptAssistantVisionLabel":       assistantDefaultModelLabel(a.cfg.PromptAssistantVisionModel),
 		"PromptAssistantModels":            assistantModels,
 		"PromptAssistantModelsUnavailable": assistantModelsErr != nil,
 		"Workflows":                        views,
 		"ModelGroups":                      catalog.Groups,
 		"GenerationPresets":                presets,
 		"KreaProRelayScales":               harnessUltraRelayCapability(catalog).ReadyScales,
+		"MiniMaxV12PostReady":              miniMaxV12PostReady(catalog),
+		"MiniMaxV12DetailerReady":          miniMaxV12DetailerReady(catalog),
+		"MiniMaxV12FaceReady":              miniMaxV12Live(catalog) && hasGenerationNodes(catalog.ObjectInfo.Info, "LCH3FacePass"),
+		"MiniMaxV12AudioReady":             miniMaxV12Live(catalog) && hasGenerationNodes(catalog.ObjectInfo.Info, "LCH3AudioSync", "LoadAudio", "TrimAudioDuration"),
+		"MiniMaxV12RefsReady":              miniMaxV12Live(catalog) && hasGenerationNodes(catalog.ObjectInfo.Info, "LCH3RefModLoad", "LCH3RefModApply"),
+		"MiniMaxV12RefMods":                miniMaxV12RefModChoices(catalog, user.Role == "admin"),
 		"QuickModels":                      filterGenerationModels(quickGenerationModels(catalog), policy),
 		"LoraGroups":                       filterGenerationLoraGroups(catalog.LoraGroups, policy.KreaLoraGroups),
 		"MiniMaxLoraGroups":                catalog.MiniMaxLoraGroups,
@@ -329,7 +337,7 @@ func (a *App) handleGeneratePage(w http.ResponseWriter, r *http.Request) {
 		"RecentGenerationMedia":            recentMedia,
 		"GenerationQuota":                  quota,
 		"CanUseAdvancedGenerationSettings": user.Role == "admin" || user.CanUseAdvancedGenerationSettings,
-		"MaxVideoGenerationQuality":        maxVideoGenerationQuality(user),
+		"MaxVideoGenerationQuality":        min(maxVideoGenerationQuality(user), miniMaxH3MaxNativeQuality),
 	})
 }
 
@@ -387,8 +395,9 @@ func validateVideoGenerationQuality(user *User, input generationForm) error {
 	if quality == 0 {
 		quality = miniMaxH3DefaultQuality
 	}
-	qualityLimit := maxVideoGenerationQuality(user)
-	if width, _ := input.aiHubNativeMotionSize(); width != 0 && qualityLimit < 1440 {
+	accountLimit := maxVideoGenerationQuality(user)
+	qualityLimit := min(accountLimit, miniMaxH3MaxNativeQuality)
+	if width, _ := input.aiHubNativeMotionSize(); width != 0 && accountLimit < 1440 {
 		return errors.New("для этой учётной записи нативный кадр 720p выходит за ограничение стороны видео")
 	}
 	if quality > qualityLimit {
@@ -739,6 +748,7 @@ func (a *App) prepareGeneration(ctx context.Context, user *User, input generatio
 		}
 	}
 	if model.Family == modelFamilyMiniMaxH3 {
+		input.VideoQuality = migrateMiniMaxH3NativeQuality(input.VideoQuality)
 		if err := validateVideoGenerationQuality(user, input); err != nil {
 			return generationPreparation{}, err
 		}
@@ -793,6 +803,12 @@ func (a *App) prepareGeneration(ctx context.Context, user *User, input generatio
 			}
 		}
 	} else if model.Family == modelFamilyMiniMaxH3 {
+		if err := validateMiniMaxV12Availability(input, catalog, user.Role == "admin"); err != nil {
+			return generationPreparation{}, err
+		}
+		if input.VideoV12Detailer {
+			input.ReferenceModel = exactModel(comfyChoiceStrings(catalog.ObjectInfo.Info, "UNETLoader", "unet_name"), miniMaxH3ReferenceWeights)
+		}
 		for _, name := range input.LoraNames {
 			if name != "" && !generationLoraAllowed(catalog.MiniMaxLoraGroups, name) {
 				return generationPreparation{}, errors.New("выбранная LoRA недоступна для MiniMax H3")
@@ -894,6 +910,9 @@ func (a *App) prepareGeneration(ctx context.Context, user *User, input generatio
 		}
 	}
 	applyRTXVideoDefaults(catalog.ObjectInfo.Schema, prompt)
+	if input.VideoV12Post {
+		applyMiniMaxV12RelayProtection(catalog.ObjectInfo.Schema, prompt)
+	}
 	if issues := validateComfyPrompt(catalog.ObjectInfo.Schema, prompt); len(issues) > 0 {
 		return generationPreparation{}, &workflowCompatibilityError{Issues: issues}
 	}
@@ -2796,9 +2815,17 @@ func generationAuditMetadata(definition workflowDefinition, input generationForm
 			"sparse_attention":    map[string]any{"enabled": input.VideoSparseAttention, "budget": input.VideoSparseBudget, "early_schedule": input.VideoSparseSchedule, "early_steps": input.VideoSparseEarlyStep, "early_kv": input.VideoSparseEarlyKV, "late_steps": input.VideoSparseLateStep, "late_kv": input.VideoSparseLateKV, "backend": input.VideoSparseBackend},
 			"rife":                map[string]any{"enabled": input.VideoRIFEEnabled, "engine": input.VideoInterpolationEngine, "checkpoint": input.VideoRIFECheckpoint, "multiplier": input.VideoRIFEMultiplier, "fast_mode": input.VideoRIFEFastMode, "ensemble": input.VideoRIFEEnsemble, "dtype": input.VideoRIFEDtype, "compile": input.VideoRIFECompile, "batch_size": input.VideoRIFEBatchSize},
 			"rtx":                 map[string]any{"enabled": input.VideoRTXEnabled, "scale": input.VideoRTXScale, "quality": input.VideoRTXQuality},
+			"v12_post":            input.VideoV12Post,
+			"v12_detailer":        input.VideoV12Detailer,
+			"v12_face":            input.VideoV12Face,
+			"v12_audio_sync":      input.VideoV12AudioSync,
+			"v12_refmods_count":   miniMaxV12RefModCount(input),
 			"color_match":         map[string]any{"enabled": input.VideoColorMatch, "method": input.VideoColorMethod, "strength": input.VideoColorStrength},
 			"sharpen":             map[string]any{"enabled": input.VideoSharpenEnabled, "method": input.VideoSharpenMethod, "strength": input.VideoSharpenStrength, "radius": input.VideoSharpenRadius, "threshold": input.VideoSharpenThreshold, "iterations": input.VideoSharpenIterations},
 			"audio_start":         input.VideoAudioStart, "output_crf": input.VideoOutputCRF, "filename": input.VideoFilename,
+		}
+		if input.VideoV12Detailer {
+			metadata["minimax_h3"].(map[string]any)["v12_detailer_quality"] = input.miniMaxDetailerQuality()
 		}
 		if input.usesMiniMaxBFS() {
 			video := metadata["minimax_h3"].(map[string]any)

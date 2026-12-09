@@ -135,6 +135,28 @@ func TestPreparedEnhancementPreservesEveryWorkflow(t *testing.T) {
 	}
 }
 
+func TestMiniMaxAudioSyncDoesNotAddAnAudioReference(t *testing.T) {
+	client := NewClient(&url.URL{Scheme: "http", Host: "assistant.example.invalid"}, "fixture")
+	references := []ImageReference{{Number: 1, Role: ImageReferenceBaseScene, MIMEType: "image/png", Image: []byte("fixture")}}
+	prepared, err := client.PrepareEnhancement(ModeTextToVideo, ProfileMiniMaxH3FL2VA, "A green vase on a desk", references,
+		VideoContext{Mode: VideoModeFL2VA, DurationSeconds: 5, ImageCount: 1, AudioSync: true}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(prepared.References) != 1 || prepared.References[0].Identifier != "Picture 1" {
+		t.Fatalf("the soundtrack must not enter the reference schema: %+v", prepared.References)
+	}
+	var request chatRequest
+	if err := json.Unmarshal(prepared.Body, &request); err != nil {
+		t.Fatal(err)
+	}
+	if len(request.Messages[1].Images) != 1 || !strings.Contains(request.Messages[0].Content, "fixed soundtrack") ||
+		!strings.Contains(request.Messages[0].Content, "has not been heard or transcribed") ||
+		!strings.Contains(request.Messages[0].Content, "selected mode is I2VA") {
+		t.Fatal("wrong model contract for an exact opening frame and a supplied soundtrack")
+	}
+}
+
 func TestPreparedEnhancementRejectsMissingReferenceAndPreservesCompletion(t *testing.T) {
 	base, _ := url.Parse("http://fixture.invalid")
 	prepared, err := NewClient(base, "fixture").PrepareEnhancement(ModeImageToImage, ProfileFluxEdit, "Keep the vase", []ImageReference{{Number: 2, Role: ImageReferenceDetails, Image: []byte("fixture"), MIMEType: "image/png"}}, VideoContext{}, false)

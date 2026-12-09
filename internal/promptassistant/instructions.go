@@ -45,6 +45,7 @@ type VideoContext struct {
 	LongTransition       string
 	ImageCount           int
 	AudioReference       bool
+	AudioSync            bool
 	VideoReference       bool
 	AIHubMode            string
 	AIHubTask            string
@@ -352,6 +353,9 @@ func systemPrompt(mode Mode, profile Profile, references []ImageReference, video
 		}
 		if photoScene > 0 {
 			prompt += miniMaxPhotoSceneMotionInstruction(photoScene)
+		}
+		if video.AudioSync {
+			prompt += "\n\nAudio Sync supplies a fixed soundtrack to the renderer. The soundtrack is not a standalone reference and has not been heard or transcribed. Do not use an <Audio N> identifier, invent dialogue, include quoted lines, replace the soundtrack, or infer its content or timing. Describe visible action, framing and performance around the existing track. Keep the required soundscape and music fields factual: preserve the supplied audio; add no new music."
 		}
 		prompt += minorSafetyInstruction
 		return strings.TrimSpace(prompt)

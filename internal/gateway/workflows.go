@@ -314,6 +314,19 @@ type generationForm struct {
 	VideoRIFEDtype           string
 	VideoRIFECompile         bool
 	VideoRIFEBatchSize       int
+	VideoV12Post             bool
+	VideoV12Detailer         bool
+	VideoV12DetailerQuality  int
+	VideoV12Face             bool
+	VideoV12AudioSync        bool
+	VideoV12AudioStart       float64
+	VideoV12AudioShort       string
+	VideoV12RefMod1          string
+	VideoV12RefMod2          string
+	VideoV12RefUse1          string
+	VideoV12RefUse2          string
+	VideoV12RefStrength1     float64
+	VideoV12RefStrength2     float64
 	VideoRTXEnabled          bool
 	VideoRTXScale            float64
 	VideoRTXQuality          string
@@ -521,10 +534,16 @@ func findWorkflow(definitions []workflowDefinition, id string) (workflowDefiniti
 
 func (definition workflowDefinition) buildPrompt(input generationForm) (map[string]any, error) {
 	if definition.Builder == "aihub_minimax" {
+		if input.usesMiniMaxV12BaseOptions() {
+			return nil, errors.New("для AIHUB из опций V12 доступен только Detailer")
+		}
 		if err := normalizeAIHub(&input); err != nil {
 			return nil, err
 		}
 		return buildAIHubPrompt(input)
+	}
+	if input.usesMiniMaxV12() && (definition.Builder != "minimax_h3" || input.isAIHub()) {
+		return nil, errors.New("опции V12 доступны только для базового клипа MiniMax H3")
 	}
 	if err := definition.normalizeAndValidate(&input); err != nil {
 		return nil, err
@@ -1803,6 +1822,18 @@ func parseGenerationForm(r *http.Request) (generationForm, error) {
 	if err != nil {
 		return generationForm{}, errors.New("некорректное смещение аудио")
 	}
+	v12AudioStart, err := parseFloat("video_v12_audio_start", 0)
+	if err != nil {
+		return generationForm{}, errors.New("некорректное начало дорожки Audio Sync")
+	}
+	v12Strength1, err := parseFloat("video_v12_ref_strength_1", 1)
+	if err != nil {
+		return generationForm{}, errors.New("некорректная сила RefMod 1")
+	}
+	v12Strength2, err := parseFloat("video_v12_ref_strength_2", 1)
+	if err != nil {
+		return generationForm{}, errors.New("некорректная сила RefMod 2")
+	}
 	videoReferenceStart, err := parseFloat("video_reference_start", 0)
 	if err != nil {
 		return generationForm{}, errors.New("некорректное начало видеореференса")
@@ -1943,6 +1974,11 @@ func parseGenerationForm(r *http.Request) (generationForm, error) {
 		VideoSparseLateStep: videoSparseLateStep, VideoSparseLateKV: videoSparseLateKV, VideoSparseBackend: strings.TrimSpace(r.Form.Get("video_sparse_backend")),
 		VideoRIFEEnabled: r.Form.Get("video_rife_enabled") == "true", VideoInterpolationEngine: strings.TrimSpace(r.Form.Get("video_interpolation_engine")), VideoRIFECheckpoint: strings.TrimSpace(r.Form.Get("video_rife_checkpoint")), VideoRIFEMultiplier: videoRIFEMultiplier,
 		VideoRIFEFastMode: r.Form.Get("video_rife_fast_mode") == "true", VideoRIFEEnsemble: r.Form.Get("video_rife_ensemble") == "true", VideoRIFEDtype: strings.TrimSpace(r.Form.Get("video_rife_dtype")), VideoRIFECompile: r.Form.Get("video_rife_compile") == "true", VideoRIFEBatchSize: videoRIFEBatchSize,
+		VideoV12Post: r.Form.Get("video_v12_post") == "true", VideoV12Detailer: r.Form.Get("video_v12_detailer") == "true", VideoV12Face: r.Form.Get("video_v12_face") == "true",
+		VideoV12AudioSync: r.Form.Get("video_v12_audio_sync") == "true", VideoV12AudioStart: v12AudioStart, VideoV12AudioShort: r.Form.Get("video_v12_audio_short"),
+		VideoV12RefMod1: r.Form.Get("video_v12_refmod_1"), VideoV12RefMod2: r.Form.Get("video_v12_refmod_2"),
+		VideoV12RefUse1: r.Form.Get("video_v12_ref_use_1"), VideoV12RefUse2: r.Form.Get("video_v12_ref_use_2"),
+		VideoV12RefStrength1: v12Strength1, VideoV12RefStrength2: v12Strength2,
 		VideoRTXEnabled: r.Form.Get("video_rtx_enabled") == "true", VideoRTXScale: videoRTXScale, VideoRTXQuality: strings.TrimSpace(r.Form.Get("video_rtx_quality")),
 		VideoColorMatch: r.Form.Get("video_color_match") == "true", VideoColorMethod: strings.TrimSpace(r.Form.Get("video_color_method")), VideoColorStrength: videoColorStrength,
 		VideoSharpenEnabled: r.Form.Get("video_sharpen_enabled") == "true", VideoSharpenMethod: strings.TrimSpace(r.Form.Get("video_sharpen_method")), VideoSharpenStrength: videoSharpenStrength,

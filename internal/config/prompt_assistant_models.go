@@ -33,7 +33,8 @@ func parsePromptAssistantModels(raw string) ([]domain.PromptAssistantModel, erro
 		if !domain.ValidPromptAssistantModelID(model.ID) || seen[model.ID] ||
 			!validAssistantCatalogText(model.Label, 80, true) || !validAssistantCatalogText(model.Model, 256, false) ||
 			(model.VisionModel != "" && !validAssistantCatalogText(model.VisionModel, 256, false)) ||
-			(model.TimeoutSeconds != 0 && (model.TimeoutSeconds < 15 || model.TimeoutSeconds > 900)) {
+			(model.TimeoutSeconds != 0 && (model.TimeoutSeconds < 15 || model.TimeoutSeconds > 900)) ||
+			(model.ReasoningNumPredict != 0 && (model.ReasoningNumPredict < 256 || model.ReasoningNumPredict > 8192)) {
 			return nil, fmt.Errorf("PROMPT_ASSISTANT_MODELS contains an invalid or duplicate choice")
 		}
 		seen[model.ID] = true

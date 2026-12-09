@@ -1,11 +1,12 @@
 package domain
 
 type PromptAssistantModel struct {
-	ID             string `json:"id"`
-	Label          string `json:"label"`
-	Model          string `json:"model"`
-	VisionModel    string `json:"vision_model,omitempty"`
-	TimeoutSeconds int    `json:"timeout_seconds,omitempty"`
+	ID                  string `json:"id"`
+	Label               string `json:"label"`
+	Model               string `json:"model"`
+	VisionModel         string `json:"vision_model,omitempty"`
+	TimeoutSeconds      int    `json:"timeout_seconds,omitempty"`
+	ReasoningNumPredict int    `json:"reasoning_num_predict,omitempty"`
 }
 
 // The empty choice uses the configured default; named alternatives need a grant.

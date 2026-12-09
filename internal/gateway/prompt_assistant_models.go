@@ -18,6 +18,17 @@ type assistantModelChoice struct {
 	Vision    bool
 }
 
+func assistantDefaultModelLabel(model string) string {
+	switch model {
+	case "huihui_ai/gemma-4-abliterated:e4b":
+		return "Gemma 4 e4b"
+	case "huihui_ai/Qwen3.8-abliterated:27b-q6_K":
+		return "Qwen3.8 27B Q6"
+	default:
+		return model
+	}
+}
+
 func (a *App) assistantModelChoices(ctx context.Context, userID int64) ([]assistantModelChoice, error) {
 	choices := []assistantModelChoice{}
 	if !a.cfg.PromptAssistantDurableJobs {
@@ -62,7 +73,8 @@ func (a *App) promptAssistantForUser(ctx context.Context, userID int64, id strin
 	if !allowed {
 		return nil, errAssistantModelDenied
 	}
-	return a.promptAssistant.ForModels(model.Model, model.VisionModel, time.Duration(model.TimeoutSeconds)*time.Second), nil
+	return a.promptAssistant.ForModels(model.Model, model.VisionModel, time.Duration(model.TimeoutSeconds)*time.Second).
+		WithReasoningBudget(model.ReasoningNumPredict), nil
 }
 
 func (a *App) assistantSnapshotMatchesCatalog(snapshot promptAssistantJobSnapshot) bool {

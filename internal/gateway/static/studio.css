@@ -77,6 +77,7 @@
 .studio-editor .minimax-mode-option > small { min-height: 0; }
 .studio-editor .aihub-settings .minimax-mode-segments { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 8px; }
 .studio-models .aihub-settings { padding: 0; border: 0; margin: 0; }
+.studio-aihub-video-tools:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; }
 .studio-editor .aihub-settings > .ui-field { margin-block: 12px; }
 .studio-editor .aihub-settings .minimax-mode-segments > label { padding: 0; }
 .studio-editor .aihub-settings .minimax-mode-option { width: 100%; min-height: 54px; padding: 6px; align-content: center; border: 0; background: transparent; text-align: center; font-size: 13px; line-height: 18px; }

@@ -15,6 +15,7 @@ const (
 	miniMaxH3VideoFPS                = 24
 	miniMaxH3MinimumSeconds          = 5
 	miniMaxH3DefaultQuality          = 720
+	miniMaxH3MaxNativeQuality        = 720
 	miniMaxH3MaxDimension            = 4096
 	miniMaxH3MaxBasePixels           = 4_700_000
 	miniMaxH3MaxProcessedFramePixels = 9_000_000
@@ -57,11 +58,13 @@ func normalizeMiniMaxH3(input *generationForm) error {
 	if input.VideoQuality == 0 {
 		input.VideoQuality = miniMaxH3DefaultQuality
 	}
+	input.VideoQuality = migrateMiniMaxH3NativeQuality(input.VideoQuality)
+	input.VideoV12DetailerQuality = input.miniMaxDetailerQuality()
 	if input.VideoAspectSource == "" {
 		input.VideoAspectSource = "photo"
 	}
-	if !miniMaxH3VideoQualitySupported(input.VideoQuality) {
-		return errors.New("выберите качество видео: 360, 480, 720, 1080 или 1440")
+	if input.VideoQuality != 360 && input.VideoQuality != 480 && input.VideoQuality != miniMaxH3MaxNativeQuality {
+		return errors.New("выберите нативное качество видео: 360p, 480p или 720p")
 	}
 	if input.Width <= 0 || input.Height <= 0 {
 		input.Width, input.Height = 704, 1280
@@ -110,7 +113,7 @@ func normalizeMiniMaxH3(input *generationForm) error {
 	if !input.VideoIntegratedTurbo && !input.VideoTurbo && (input.VideoSteps < 20 || input.VideoSteps > 25) {
 		return errors.New("для MiniMax H3 без Turbo выберите от 20 до 25 шагов")
 	}
-	if strings.TrimSpace(input.InputAudio) != "" && input.VideoMode != miniMaxH3ReferenceMode {
+	if strings.TrimSpace(input.InputAudio) != "" && input.VideoMode != miniMaxH3ReferenceMode && !input.VideoV12AudioSync {
 		return errors.New("аудиореференс MiniMax H3 доступен только в режиме референсов")
 	}
 	if strings.TrimSpace(input.InputVideo) != "" && input.VideoMode != miniMaxH3ReferenceMode {
@@ -346,6 +349,18 @@ func normalizeMiniMaxH3(input *generationForm) error {
 		return errors.New("для ColorMatch добавьте хотя бы одно фото")
 	}
 	input.VideoFilename = miniMaxH3FilenamePrefix(input.VideoFilename)
+	if input.VideoV12AudioShort == "" {
+		input.VideoV12AudioShort = "silence"
+	}
+	if input.VideoV12RefUse1 == "" {
+		input.VideoV12RefUse1 = "everything"
+	}
+	if input.VideoV12RefUse2 == "" {
+		input.VideoV12RefUse2 = "everything"
+	}
+	if err := validateMiniMaxV12(*input); err != nil {
+		return err
+	}
 	if err := validateMiniMaxH3ResourceBudget(*input); err != nil {
 		return err
 	}
@@ -384,6 +399,14 @@ func miniMaxH3VideoQualitySupported(quality int) bool {
 		return true
 	}
 	return false
+}
+
+func migrateMiniMaxH3NativeQuality(quality int) int {
+	// Older drafts and repeat links can still carry retired presets.
+	if quality == 1080 || quality == 1440 {
+		return miniMaxH3MaxNativeQuality
+	}
+	return quality
 }
 
 func miniMaxH3CanvasDimensions(sourceWidth, sourceHeight, quality int, sizing string) (int, int, error) {
@@ -535,14 +558,15 @@ func miniMaxH3Node(classType string, inputs map[string]any) map[string]any {
 	return map[string]any{"class_type": classType, "inputs": inputs}
 }
 
-// buildMiniMaxH3Prompt mirrors the executable path of the saved MiniMax H3 v5
-// workflow. The H.264 output is deliberate so generated MP4 files remain
-// playable on desktop and Android.
+// The base prompt keeps its H.264 output for desktop and Android playback.
 func buildMiniMaxH3Prompt(input generationForm) (map[string]any, error) {
 	return buildMiniMaxH3VideoPrompt(input, input.images())
 }
 
 func buildMiniMaxH3VideoPrompt(input generationForm, images []string) (map[string]any, error) {
+	if err := validateMiniMaxV12(input); err != nil {
+		return nil, err
+	}
 	if input.Width < 32 || input.Height < 32 || input.Width%32 != 0 || input.Height%32 != 0 {
 		return nil, errors.New("MiniMax H3: ширина и высота видеокадра должны быть положительными и кратными 32")
 	}
@@ -551,7 +575,7 @@ func buildMiniMaxH3VideoPrompt(input generationForm, images []string) (map[strin
 	}
 	frames := miniMaxH3FrameCount(input.VideoDurationSeconds)
 	exactDuration := float64(input.VideoDurationSeconds)
-	rtxInterpolation := input.usesMiniMaxRTXInterpolation()
+	rtxInterpolation := input.usesMiniMaxRTXInterpolation() && !input.VideoV12Detailer
 	outputFrames := input.miniMaxOutputVideoFrames()
 	if rtxInterpolation {
 		if err := validateMiniMaxH3ResourceBudget(input); err != nil {
@@ -718,9 +742,16 @@ func buildMiniMaxH3VideoPrompt(input generationForm, images []string) (map[strin
 		}
 		nodes["7"] = miniMaxH3Node("MiniMaxH3ReferenceToVideo", inputs)
 	} else {
+		length := miniMaxH3FrameCount(input.VideoDurationSeconds)
+		if input.VideoV12Detailer {
+			length = miniMaxDetailerAlignedFrames(outputFrames)
+		}
+		if input.VideoV12AudioSync {
+			length = 5 + (max(5, outputFrames+1)-5+16)/17*17
+		}
 		inputs := map[string]any{
 			"clip": clipInput, "vae": []any{"3", 0}, "prompt": input.Positive,
-			"width": input.Width, "height": input.Height, "length": miniMaxH3FrameCount(input.VideoDurationSeconds),
+			"width": input.Width, "height": input.Height, "length": length,
 		}
 		if len(images) > 0 {
 			inputs["first_frame"] = []any{preparedFrames[0], 0}
@@ -730,17 +761,25 @@ func buildMiniMaxH3VideoPrompt(input generationForm, images []string) (map[strin
 		}
 		nodes["7"] = miniMaxH3Node("MiniMaxH3ImageToVideo", inputs)
 	}
+	positive, latent, audioRef := addMiniMaxV12Conditioning(nodes, input)
+	nodes["13"].(map[string]any)["inputs"].(map[string]any)["conditioning"] = positive
+	nodes["14"].(map[string]any)["inputs"].(map[string]any)["latent_image"] = latent
 	if input.VideoClearVRAM {
-		nodes["18"] = miniMaxH3Node("LCVRAMCacheClear", map[string]any{"any": []any{"7", 1}})
+		nodes["18"] = miniMaxH3Node("LCVRAMCacheClear", map[string]any{"any": latent})
 		nodes["14"].(map[string]any)["inputs"].(map[string]any)["latent_image"] = []any{"18", 0}
 		nodes["19"] = miniMaxH3Node("LCVRAMCacheClear", map[string]any{"any": []any{"14", 0}})
 		nodes["15"].(map[string]any)["inputs"].(map[string]any)["samples"] = []any{"19", 0}
-		nodes["16"].(map[string]any)["inputs"].(map[string]any)["samples"] = []any{"19", 0}
+		if !input.VideoV12AudioSync {
+			nodes["16"].(map[string]any)["inputs"].(map[string]any)["samples"] = []any{"19", 0}
+		}
 	}
 	videoNodeID := "15"
 	if input.VideoClearVRAM {
 		nodes["23"] = miniMaxH3Node("LCVRAMCacheClear", map[string]any{"any": []any{"15", 0}})
 		videoNodeID = "23"
+	}
+	if input.VideoV12Face {
+		videoNodeID = addMiniMaxV12Face(nodes, input, videoNodeID, clipInput, audioRef)
 	}
 	if input.VideoColorMatch {
 		referenceID := rawImages[0]
@@ -750,22 +789,27 @@ func buildMiniMaxH3VideoPrompt(input generationForm, images []string) (map[strin
 		nodes["21"] = miniMaxH3Node("LCColorMatch", map[string]any{"image": []any{videoNodeID, 0}, "reference": []any{referenceID, 0}, "method": input.VideoColorMethod, "strength": input.VideoColorStrength})
 		videoNodeID = "21"
 	}
+	if input.VideoV12Detailer {
+		return addMiniMaxV12Detailer(nodes, input, []any{videoNodeID, 0}, []any{rawImages[0], 0}, audioRef, outputFrames, "17", input.VideoFilename), nil
+	}
 	frameRate := miniMaxH3VideoFPS
 	if input.VideoRIFEEnabled {
 		if rtxInterpolation {
 			nodes["46"] = miniMaxH3Node("ImageFromBatch", map[string]any{"image": []any{videoNodeID, 0}, "batch_index": 0, "length": outputFrames + 1})
 			nodes["22"] = miniMaxH3Node("RTXVideoFrameGeneration", map[string]any{"images": []any{"46", 0}, "generation_type": "frame rate multiplier", "generation_type.multiplier": input.VideoRIFEMultiplier, "mode": "HIGH", "automatic_shot_change_detection": true, "shot_change": false, "image_encoding": "8-bit RGB"})
 		} else {
-			nodes["22"] = miniMaxH3Node("RIFE VFI", map[string]any{"ckpt_name": input.VideoRIFECheckpoint, "frames": []any{videoNodeID, 0}, "clear_cache_after_n_frames": 10, "multiplier": input.VideoRIFEMultiplier, "fast_mode": input.VideoRIFEFastMode, "ensemble": input.VideoRIFEEnsemble, "scale_factor": 1.0, "dtype": input.VideoRIFEDtype, "torch_compile": input.VideoRIFECompile, "batch_size": input.VideoRIFEBatchSize})
+			nodes["22"] = miniMaxH3InterpolationNode(input, []any{videoNodeID, 0}, frameRate)
 		}
 		videoNodeID = "22"
 		frameRate *= input.VideoRIFEMultiplier
 	}
-	audioRef := []any{"16", 0}
-	if input.VideoMatchReferenceDuration || rtxInterpolation {
+	if input.VideoMatchReferenceDuration || rtxInterpolation || input.VideoV12AudioSync {
 		nodes["44"] = miniMaxH3Node("ImageFromBatch", map[string]any{"image": []any{videoNodeID, 0}, "batch_index": 0, "length": outputFrames * frameRate / miniMaxH3VideoFPS})
 		nodes["45"] = miniMaxH3Node("TrimAudioDuration", map[string]any{"audio": audioRef, "start_index": 0, "duration": exactDuration})
 		videoNodeID, audioRef = "44", []any{"45", 0}
+	}
+	if input.VideoV12Post {
+		return addMiniMaxV12Post(nodes, input, videoNodeID, audioRef, frameRate), nil
 	}
 	if input.VideoRTXEnabled {
 		nodes["20"] = miniMaxH3Node("RTXVideoSuperResolution", map[string]any{
@@ -797,6 +841,21 @@ func buildMiniMaxH3VideoPrompt(input generationForm, images []string) (map[strin
 	}
 	nodes["17"] = miniMaxH3Node("VHS_VideoCombine", map[string]any{"images": []any{videoNodeID, 0}, "audio": audioRef, "frame_rate": frameRate, "loop_count": 0, "filename_prefix": input.VideoFilename, "format": "video/h264-mp4", "pingpong": false, "save_output": true, "pix_fmt": "yuv420p", "crf": input.VideoOutputCRF, "save_metadata": true})
 	return nodes, nil
+}
+
+func miniMaxH3InterpolationNode(input generationForm, source []any, fps int) map[string]any {
+	if input.usesMiniMaxRTXInterpolation() {
+		return miniMaxH3Node("RTXVideoFrameGeneration", map[string]any{"images": source, "generation_type": "frame rate multiplier", "generation_type.multiplier": input.VideoRIFEMultiplier, "mode": "HIGH", "automatic_shot_change_detection": true, "shot_change": false, "image_encoding": "8-bit RGB"})
+	}
+	if input.VideoRIFECheckpoint == "rife426.pth" {
+		// LC filters the training-only tensors bundled in the 4.26 checkpoint.
+		return miniMaxH3Node("LCFrameInterpolate", map[string]any{
+			"images": source, "source_fps": float64(fps),
+			"target_fps": float64(fps * input.VideoRIFEMultiplier), "model": input.VideoRIFECheckpoint,
+			"scene_cut": 0.12, "batch_size": input.VideoRIFEBatchSize,
+		})
+	}
+	return miniMaxH3Node("RIFE VFI", map[string]any{"ckpt_name": input.VideoRIFECheckpoint, "frames": source, "clear_cache_after_n_frames": 10, "multiplier": input.VideoRIFEMultiplier, "fast_mode": input.VideoRIFEFastMode, "ensemble": input.VideoRIFEEnsemble, "scale_factor": 1.0, "dtype": input.VideoRIFEDtype, "torch_compile": input.VideoRIFECompile, "batch_size": input.VideoRIFEBatchSize})
 }
 
 func miniMaxH3ApplyLoras(nodes map[string]any, input generationForm, modelNodeID string) []any {

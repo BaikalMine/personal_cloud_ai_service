@@ -226,7 +226,7 @@
     window.addEventListener("pageshow", () => { pageActive = true; departureAccepted = false; });
     document.addEventListener("visibilitychange", () => {
       // An accepted unload must not start another write in the departing page.
-      if (pageActive && document.visibilityState === "hidden") controller.flush();
+      if (pageActive && document.visibilityState === "hidden") void controller.settle();
     });
     let navigating = false;
     document.addEventListener("click", async (event) => {
@@ -271,10 +271,13 @@
   const createTransport = ({ fetcher = fetch, csrf, timeoutSignal = ms => AbortSignal.timeout(ms) }) => async (operation, body) => {
     if (!["load", "save", "delete"].includes(operation)) throw new Error("Unknown draft operation");
     if (body) body.set("csrf", csrf() || "");
+    // URLSearchParams serializes to ASCII; leave headroom below the browser's
+    // shared 64 KiB keepalive quota. Large drafts still use a normal request.
+    const keepalive = operation === "save" && Boolean(body) && body.toString().length <= 48 * 1024;
     const response = await fetcher(operation === "delete" ? "/generate/draft/delete" : "/generate/draft", {
       method: operation === "load" ? "GET" : "POST", body, credentials: "same-origin", cache: "no-store",
       headers: body ? { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" } : {},
-      signal: timeoutSignal(20000),
+      keepalive, signal: timeoutSignal(20000),
     });
     return { ok: response.ok, status: response.status, payload: await response.json() };
   };

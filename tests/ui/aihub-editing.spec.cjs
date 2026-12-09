@@ -1,6 +1,41 @@
 const { test, expect } = require("@playwright/test");
 const { settlePage, chooseWorkflow, openStudioOptions, closeStudioOptions } = require("./helpers.cjs");
 
+test("Detailer is visible from quick H3 motion without advanced settings", async ({ page }) => {
+  await page.goto("/preview/generate?basic_settings=1");
+  await settlePage(page);
+  await page.locator('[data-workflow-id="minimax-h3-video"]').click();
+  await chooseWorkflow(page, "minimax-h3-motion");
+  const shortcut = page.locator("[data-aihub-video-tools] [data-video-open-processing]");
+  await expect(shortcut).toBeVisible();
+  await expect(shortcut).toContainText("Detailer");
+  await shortcut.click();
+  const detailer = page.locator('[name="video_v12_detailer"]');
+  await expect(detailer).toBeVisible();
+  await detailer.check();
+  const resolution = page.locator('[name="video_v12_detailer_quality"]');
+  await expect(resolution).toHaveValue("1080");
+  await resolution.selectOption("1440");
+  await expect(page.locator("#minimax-detailer-experimental")).toBeVisible();
+  await closeStudioOptions(page);
+  await chooseWorkflow(page, "minimax-h3-video");
+  await page.locator('[name="video_mode"][value="references"]').check();
+  await page.locator('[name="video_bfs_mode"]').selectOption("motion");
+  await page.locator("[data-video-open-processing]").click();
+  await expect(detailer).toBeVisible();
+  await closeStudioOptions(page);
+  await page.locator('[name="video_bfs_mode"]').selectOption("character");
+  await expect(page.locator("[data-video-open-processing]")).not.toContainText("Detailer");
+  await page.locator('[name="video_bfs_mode"]').selectOption("off");
+  await page.locator('[name="video_photo_motion"]').check();
+  await page.locator("[data-video-motion-processing-host] [data-video-open-processing]").click();
+  await expect(detailer).toBeVisible();
+  await closeStudioOptions(page);
+  await page.locator('[name="video_photo_motion_parts"]').check();
+  await expect(page.locator("[data-video-open-processing]")).not.toContainText("Detailer");
+  await expect(detailer).toBeHidden();
+});
+
 test("H3 motion exposes three separate operations and keeps inactive media out of launches", async ({ page }, info) => {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -33,12 +68,16 @@ test("H3 motion exposes three separate operations and keeps inactive media out o
   await action.selectOption("replace_all");
   await expect(task).toBeVisible();
   await expect(page.locator("#minimax-video-reference")).toBeVisible();
+  await expect(page.locator("#aihub-pose-status")).toHaveText("Добавьте фото персонажа");
+  await expect(action).toHaveJSProperty("validationMessage", "");
+  await page.locator("#minimax-video-file").setInputFiles({ name: "motion.mp4", mimeType: "video/mp4", buffer: Buffer.from("fixture") });
+  await page.locator("#generation-submit").click();
+  await expect(page.locator("#source-image")).toBeFocused();
   await page.locator("#source-image").setInputFiles({
     name: "mascot.png", mimeType: "image/png",
     buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64"),
   });
-  await page.locator("#minimax-video-file").setInputFiles({ name: "motion.mp4", mimeType: "video/mp4", buffer: Buffer.from("fixture") });
-  await page.locator('[data-image-slot="1"] [data-image-role]').selectOption("identity");
+  await expect(page.locator('[data-image-slot="1"] [data-image-role]')).toHaveValue("identity");
   await page.locator("#generation-model").selectOption("minimax:aihub-regular");
   await openStudioOptions(page, "processing");
   await page.locator('[name="aihub_reference_detail"]').selectOption("geometry");
@@ -46,6 +85,7 @@ test("H3 motion exposes three separate operations and keeps inactive media out o
   await page.locator("#generation-preflight-button").click();
   await expect.poll(() => body?.get("aihub_reference_detail")).toBe("geometry");
   expect(body.get("aihub_match_duration")).toBe("true");
+  expect(body.get("image_role_1")).toBe("identity");
 
   await task.selectOption("pose_transfer");
   await openStudioOptions(page, "processing");
@@ -223,13 +263,13 @@ test("pose transfer keeps the identity photo and hides RGB guide controls", asyn
   await task.selectOption("pose_transfer");
   await expect(hint).toContainText("Выберите MiniMax H3 Ref2VA");
   await model.selectOption("minimax:aihub-regular");
-  await expect(hint).toContainText("Внешность и лицо");
+  await expect(hint).toContainText("Добавьте фото персонажа");
   await page.locator("#source-image").setInputFiles({
     name: "toy.png", mimeType: "image/png",
     buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64"),
   });
   await page.locator("#minimax-video-file").setInputFiles({ name: "motion.mp4", mimeType: "video/mp4", buffer: Buffer.from("synthetic") });
-  await page.locator('[data-image-slot="1"] [data-image-role]').selectOption("identity");
+  await expect(page.locator('[data-image-slot="1"] [data-image-role]')).toHaveValue("identity");
   await expect(hint).toContainText("движения и длительность из видео");
   await expect(guide).toBeHidden();
   await expect(page.locator("#aihub-match-duration")).toBeHidden();
@@ -262,7 +302,7 @@ test("AIHUB offers a compact V3 video reference only for RGB workflow", async ({
   await expect(task).toHaveValue("motion_transfer");
   await expect(prompt).toHaveValue("");
   await prompt.fill("Independent motion prompt");
-  await expect(page.locator("#aihub-pose-status")).toContainText("Внешность и лицо");
+  await expect(page.locator("#aihub-pose-status")).toHaveText("Добавьте фото персонажа");
   await expect(page.locator("#aihub-motion-guide")).toBeHidden();
   await openStudioOptions(page, "processing");
   const detail = page.locator('[name="aihub_reference_detail"]');

@@ -1,10 +1,10 @@
 {{define "studio_sampler_video"}}
 <section class="workflow-settings-section minimax-video-settings minimax-v4-settings" hidden>
-          <div class="workflow-settings-heading minimax-settings-heading"><div><span>ГЕНЕРАЦИЯ</span><strong>Семплирование MiniMax H3 v5</strong><small>Модель задаёт безопасные значения при выборе. Меняйте их только для осознанного сравнения результатов.</small></div></div>
+          <div class="workflow-settings-heading minimax-settings-heading"><div><span>ГЕНЕРАЦИЯ</span><strong>Семплирование MiniMax H3 V12</strong><small>Модель задаёт безопасные значения при выборе. Меняйте их только для осознанного сравнения результатов.</small></div></div>
           <div class="ui-field-grid minimax-parameter-grid">
             <label class="ui-field minimax-field"><span class="ui-field-label">Seed</span><input name="seed" type="number" min="-1" value="-1"><small>-1 выбирает новый seed.</small></label>
-            <label class="ui-field minimax-field"><span class="ui-field-label">Сэмплер</span><select name="video_sampler" id="minimax-video-sampler"><option value="euler" selected>Euler · v5 рекомендует</option><option value="res_multistep">Res Multistep · совместимость v3</option></select><small>Режим Turbo использует собственный сэмплер.</small></label>
-            <label class="ui-field minimax-field"><span class="ui-field-label">Планировщик</span><select name="video_scheduler" id="minimax-video-scheduler"><option value="simple" selected>Simple · рекомендуем</option><option value="sgm_uniform">SGM Uniform</option><option value="karras">Karras</option><option value="exponential">Exponential</option><option value="beta">Beta</option><option value="normal">Normal</option></select><small>Simple соответствует workflow v5.</small></label>
+            <label class="ui-field minimax-field"><span class="ui-field-label">Сэмплер</span><select name="video_sampler" id="minimax-video-sampler"><option value="euler" selected>Euler · по умолчанию</option><option value="res_multistep">Res Multistep</option></select><small>Режим Turbo использует собственный сэмплер.</small></label>
+            <label class="ui-field minimax-field"><span class="ui-field-label">Планировщик</span><select name="video_scheduler" id="minimax-video-scheduler"><option value="simple" selected>Simple · по умолчанию</option><option value="sgm_uniform">SGM Uniform</option><option value="karras">Karras</option><option value="exponential">Exponential</option><option value="beta">Beta</option><option value="normal">Normal</option></select></label>
             <label class="ui-field minimax-field"><span class="ui-field-label">Video Sigma</span><input name="video_shift_video" id="minimax-video-shift-video" type="number" min="1" max="32" step="1" value="11"><small>11 для базовой модели, 12 для Eros Max.</small></label>
             <label class="ui-field minimax-field"><span class="ui-field-label">Audio Sigma</span><input name="video_shift_audio" id="minimax-video-shift-audio" type="number" min="1" max="32" step="1" value="3"><small>3 для базовой модели, 7 для Eros Max.</small></label>
           </div>
@@ -16,7 +16,7 @@
 <section class="workflow-settings-section minimax-video-settings minimax-v4-settings" hidden>
           <div class="workflow-settings-heading minimax-settings-heading"><div><span>КАДР</span><strong>Подготовка ключевых кадров</strong><small>Эти параметры повторяют геометрию Aspect Ratio Simplifier. Они влияют только на Фото 1 и Фото 2 в режиме ключевых кадров.</small></div></div>
           <div class="ui-field-grid minimax-parameter-grid minimax-frame-grid">
-            <label class="ui-field minimax-field"><span class="ui-field-label">Масштабирование</span><select name="video_resize_method"><option value="nearest-exact" selected>Nearest exact · workflow v5</option><option value="lanczos">Lanczos · фото</option><option value="bicubic">Bicubic</option><option value="bilinear">Bilinear</option><option value="area">Area</option><option value="nvidia_rtx_vsr">NVIDIA RTX VSR</option></select><small>Фильтр изменения размера.</small></label>
+            <label class="ui-field minimax-field"><span class="ui-field-label">Масштабирование</span><select name="video_resize_method"><option value="nearest-exact" selected>Nearest exact</option><option value="lanczos">Lanczos · фото</option><option value="bicubic">Bicubic</option><option value="bilinear">Bilinear</option><option value="area">Area</option><option value="nvidia_rtx_vsr">NVIDIA RTX VSR</option></select><small>Фильтр изменения размера.</small></label>
             <label class="ui-field minimax-field"><span class="ui-field-label">Вписывание</span><select name="video_proportion"><option value="crop" selected>Заполнить и обрезать</option><option value="pad">Вписать с полями</option><option value="resize">Вписать без холста</option><option value="stretch">Растянуть</option><option value="total_pixels">Сохранить бюджет пикселей</option></select><small>Как согласовать разные пропорции.</small></label>
             <label class="ui-field minimax-field"><span class="ui-field-label">Позиция обрезки</span><select name="video_crop_location"><option value="center" selected>По центру</option><option value="top">Сверху</option><option value="bottom">Снизу</option><option value="left">Слева</option><option value="right">Справа</option></select><small>Используется только для обрезки.</small></label>
             <label class="ui-field minimax-field"><span class="ui-field-label">Цвет полей</span><input name="video_pad_color" value="0, 0, 0" maxlength="32"><small>RGB: 0–255 или 0–1.</small></label>
@@ -26,22 +26,22 @@
 
 {{define "studio_memory_video"}}
 <section class="workflow-settings-section minimax-video-settings minimax-v4-settings" hidden>
-          <div class="workflow-settings-heading minimax-settings-heading"><div><span>H3 v5</span><strong>Память и ускорение внимания</strong><small>Low VRAM Attention и Chunk FeedForward экспериментальны и выключены по умолчанию. При артефактах сначала отключайте Sparse Attention; при OOM подключайте экономичные режимы по одному.</small></div></div>
+          <div class="workflow-settings-heading minimax-settings-heading"><div><span>H3 V12</span><strong>Память и ускорение внимания</strong><small>Low VRAM Attention и Chunk FeedForward экспериментальны и выключены по умолчанию. При артефактах сначала отключайте Sparse Attention; при OOM подключайте экономичные режимы по одному.</small></div></div>
           <div class="minimax-utility-grid">
             <label class="minimax-utility-toggle ui-choice"><input name="video_sage_attention" type="checkbox" value="true" checked><span><strong>SageAttention</strong><small>Экономит VRAM на слоях внимания H3.</small></span></label>
             <label class="minimax-utility-toggle ui-choice"><input name="video_clear_vram" type="checkbox" value="true" checked><span><strong>Поэтапно освобождать VRAM</strong><small>Очистка выполняется до sampler, перед VAE и после декодирования.</small></span></label>
           </div>
           <div class="video-enhancements minimax-optimizations">
             <section class="video-enhancement">
-              <label class="ui-choice--row video-enhancement-toggle ui-choice"><input name="video_low_vram_attention" type="checkbox" value="true"><span><strong>Low VRAM Attention</strong><small>Разбивает attention по группам голов и снижает его пиковое потребление VRAM.</small></span><b>V5</b></label>
+              <label class="ui-choice--row video-enhancement-toggle ui-choice"><input name="video_low_vram_attention" type="checkbox" value="true"><span><strong>Low VRAM Attention</strong><small>Разбивает attention по группам голов и снижает его пиковое потребление VRAM.</small></span><b>VRAM</b></label>
               <div class="video-enhancement-settings video-enhancement-settings--compact">
                 <div class="ui-field-grid video-enhancement-fields">
-                  <label class="ui-field"><span class="ui-field-label">Группы голов</span><input name="video_low_vram_head_chunks" type="number" min="1" max="56" step="1" value="4"><small class="field-hint">4 — значение workflow v5. Больше групп экономит память, но добавляет накладные расходы.</small></label>
+                  <label class="ui-field"><span class="ui-field-label">Группы голов</span><input name="video_low_vram_head_chunks" type="number" min="1" max="56" step="1" value="4"><small class="field-hint">Больше групп экономит память, но добавляет накладные расходы.</small></label>
                 </div>
               </div>
             </section>
             <section class="video-enhancement">
-              <label class="ui-choice--row video-enhancement-toggle ui-choice"><input name="video_chunk_feed_forward" type="checkbox" value="true"><span><strong>Chunk FeedForward</strong><small>Делит длинную последовательность токенов на части для снижения пика VRAM.</small></span><b>V5</b></label>
+              <label class="ui-choice--row video-enhancement-toggle ui-choice"><input name="video_chunk_feed_forward" type="checkbox" value="true"><span><strong>Chunk FeedForward</strong><small>Делит длинную последовательность токенов на части для снижения пика VRAM.</small></span><b>VRAM</b></label>
               <div class="video-enhancement-settings video-enhancement-settings--compact">
                 <div class="ui-field-grid video-enhancement-fields">
                   <label class="ui-field"><span class="ui-field-label">Число частей</span><input name="video_chunk_feed_forward_chunks" type="number" min="1" max="64" step="1" value="2"></label>
@@ -73,7 +73,7 @@
               <label class="ui-choice--row video-enhancement-toggle ui-choice"><input name="video_sparse_attention" type="checkbox" value="true" checked><span><strong>H3 Sparse Attention</strong><small>Ускоряет внимание, сохраняя больше связей в начале и конце денойзинга.</small></span><b>SPARSE</b></label>
               <div class="video-enhancement-settings">
                 <div class="ui-field-grid minimax-optimization-fields minimax-sparse-fields">
-                  <label class="ui-field"><span class="ui-field-label">Бюджет видео</span><input name="video_sparse_budget" type="number" min="0.01" max="1" step="0.01" value="0.30"><small class="field-hint">0,30 — значение v5; 1,0 = плотное внимание.</small></label>
+                  <label class="ui-field"><span class="ui-field-label">Бюджет видео</span><input name="video_sparse_budget" type="number" min="0.01" max="1" step="0.01" value="0.30"><small class="field-hint">1,0 = плотное внимание.</small></label>
                   <label class="ui-field"><span class="ui-field-label">Backend</span><select name="video_sparse_backend"><option value="Kitchen INT8" selected>Kitchen INT8 · рекомендуем</option><option value="FROST BF16 (SM89)">FROST BF16 (SM89)</option><option value="Sparse Sage">Sparse Sage</option><option value="BF16 Triton">BF16 Triton</option><option value="FP8 FlexAttention">FP8 FlexAttention</option></select></label>
                   <label class="ui-field"><span class="ui-field-label">Раннее расписание</span><select name="video_sparse_early_schedule"><option value="Hold" selected>Hold · постоянный KV</option><option value="Ramp">Ramp · плавный переход</option></select></label>
                   <label class="ui-field"><span class="ui-field-label">Ранние шаги</span><input name="video_sparse_early_steps" type="number" min="0" max="1000" step="1" value="2"></label>
@@ -104,7 +104,7 @@
                 <div class="video-enhancement-flags" data-minimax-rife-only>
                   <label class="minimax-utility-toggle ui-choice"><input name="video_rife_fast_mode" type="checkbox" value="true" checked><span><strong>Быстрый режим</strong><small>Приоритет скорости.</small></span></label>
                   <label class="minimax-utility-toggle ui-choice"><input name="video_rife_ensemble" type="checkbox" value="true" checked><span><strong>Ensemble</strong><small>Стабильнее движение.</small></span></label>
-                  <label class="minimax-utility-toggle ui-choice"><input name="video_rife_compile" type="checkbox" value="true" checked><span><strong>Компиляция</strong><small>Значение исходного v5; первый запуск дольше.</small></span></label>
+                  <label class="minimax-utility-toggle ui-choice"><input name="video_rife_compile" type="checkbox" value="true" checked><span><strong>Компиляция</strong><small>Первый запуск дольше.</small></span></label>
                 </div>
               </div>
             </section>
@@ -124,6 +124,16 @@
                 </div>
               </div>
             </section>
+            {{if .MiniMaxV12PostReady}}
+            <section class="video-enhancement" data-minimax-v12="base" hidden>
+              <label class="ui-choice--row video-enhancement-toggle ui-choice"><input name="video_v12_post" type="checkbox" value="true" disabled><span><strong>Апскейл RelayVSR 2×</strong></span><b>V12</b></label>
+            </section>
+            {{end}}
+            {{if .MiniMaxV12FaceReady}}
+            <section class="video-enhancement" data-minimax-v12="frames" hidden>
+              <label class="ui-choice--row video-enhancement-toggle ui-choice"><input name="video_v12_face" type="checkbox" value="true" disabled><span><strong>Face Pass</strong></span><b>V12</b></label>
+            </section>
+            {{end}}
             <section class="video-enhancement">
               <label class="ui-choice--row video-enhancement-toggle ui-choice"><input name="video_rtx_enabled" type="checkbox" value="true"><span><strong>Финальный апскейл</strong><small>Увеличивает детализацию ролика средствами NVIDIA.</small><em class="workflow-load-note"><b>Время +++</b><b>VRAM +++</b></em></span><b>RTX</b></label>
               <div class="video-enhancement-settings video-enhancement-settings--compact">
@@ -146,7 +156,7 @@
               <label class="ui-choice--row video-enhancement-toggle ui-choice"><input name="video_sharpen_enabled" type="checkbox" value="true"><span><strong>Финальная резкость</strong><small>Подчёркивает детали после плавности движения и апскейла.</small><em class="workflow-load-note"><b>Время +</b><b>VRAM +</b></em></span><b>SHARPEN</b></label>
               <div class="video-enhancement-settings">
                 <div class="ui-field-grid video-enhancement-fields video-sharpen-fields">
-                  <label class="ui-field"><span class="ui-field-label">Метод</span><select name="video_sharpen_method" id="minimax-video-sharpen-method"><option value="rcas" selected>RCAS · workflow v5</option><option value="adaptive_usm">Adaptive USM</option><option value="high_pass">High Pass</option><option value="deconvolution">Deconvolution</option></select></label>
+                  <label class="ui-field"><span class="ui-field-label">Метод</span><select name="video_sharpen_method" id="minimax-video-sharpen-method"><option value="rcas" selected>RCAS</option><option value="adaptive_usm">Adaptive USM</option><option value="high_pass">High Pass</option><option value="deconvolution">Deconvolution</option></select></label>
                   <label class="ui-field"><span class="ui-field-label">Сила</span><input name="video_sharpen_strength" type="number" min="0" max="1" step="0.01" value="0.8"></label>
                   <label class="ui-field" data-sharpen-field="radius" hidden><span class="ui-field-label">Радиус</span><input name="video_sharpen_radius" type="number" min="0.5" max="5" step="0.1" value="1"></label>
                   <label class="ui-field" data-sharpen-field="threshold" hidden><span class="ui-field-label">Порог шума</span><input name="video_sharpen_threshold" type="number" min="0" max="1" step="0.01" value="0.05"></label>

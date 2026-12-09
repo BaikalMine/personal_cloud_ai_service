@@ -66,6 +66,13 @@ func buildMiniMaxPhotoMotionPrompt(in generationForm) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := validateMiniMaxV12(in); err != nil {
+		return nil, err
+	}
+	detailer := in
+	if in.VideoV12Detailer {
+		in.VideoV12Detailer, in.VideoRIFEEnabled = false, false
+	}
 	// The photo owns the scene. The isolated RGB guide still carries visible hand
 	// and body motion; neither the guide's backdrop nor wardrobe should be used.
 	in.Positive = "Use <Picture 1> for the entire scene, background, lighting, person, face, hair and wardrobe. " +
@@ -90,6 +97,9 @@ func buildMiniMaxPhotoMotionPrompt(in generationForm) (map[string]any, error) {
 	isolated := add("photo_motion_isolated", "ImageCompositeMasked", map[string]any{"destination": gray, "source": source, "mask": masks, "x": 0, "y": 0, "resize_source": false})
 	if !in.VideoPhotoMotionParts || frames <= 124 {
 		inputs("43")["images"] = isolated
+		if detailer.VideoV12Detailer {
+			graph = photoMotionGraphFrom(addMiniMaxReferenceMotionDetailer(graph, detailer), "17")
+		}
 		return graph, nil
 	}
 	dance := add("photo_motion_windows", "MiniMaxH3DanceMotionSourceEXPT8", map[string]any{

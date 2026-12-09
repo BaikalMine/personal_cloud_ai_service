@@ -167,8 +167,15 @@ func buildMiniMaxBFSPrompt(in generationForm) (map[string]any, error) {
 	if in.VideoReferenceOutputFrames < 2*miniMaxH3VideoFPS || in.VideoReferenceOutputFrames > miniMaxBFSMaxSeconds*miniMaxH3VideoFPS {
 		return nil, errors.New("для BFS нужен видеореференс от 2 до 15 секунд")
 	}
-	in.Positive = miniMaxBFSPrompt(in.VideoBFSMode, in.Positive)
-	graph, err := buildMiniMaxH3Prompt(in)
+	if err := validateMiniMaxV12(in); err != nil {
+		return nil, err
+	}
+	base := in
+	base.Positive = miniMaxBFSPrompt(in.VideoBFSMode, in.Positive)
+	if in.VideoV12Detailer {
+		base.VideoV12Detailer, base.VideoRIFEEnabled = false, false
+	}
+	graph, err := buildMiniMaxH3Prompt(base)
 	if err != nil {
 		return nil, err
 	}
@@ -226,6 +233,9 @@ func buildMiniMaxBFSPrompt(in generationForm) (map[string]any, error) {
 		} else {
 			fields("44")["image"] = mixed
 		}
+	}
+	if in.VideoV12Detailer {
+		graph = addMiniMaxReferenceMotionDetailer(graph, in)
 	}
 	return photoMotionGraphFrom(graph, "17"), nil
 }

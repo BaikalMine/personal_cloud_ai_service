@@ -28,6 +28,7 @@ func aiHubWorkflowManifest() workflowManifest {
 			{ID: "rtx", Name: "RTX Super Resolution", ToggleParameter: "video_rtx_enabled", RequiredClasses: []string{"RTXVideoSuperResolution"}, Order: 80},
 			{ID: "dlss5", Name: "DLSS 5", ToggleParameter: "aihub_dlss_enabled", RequiredClasses: []string{"DLSS5Settings", "DLSS5EnhanceImages", "GatewayAIHubEnhanceImages", "GatewayAIHubVideoStream"}, Order: 95},
 			{ID: "dlss_fg", Name: "Плавность движения DLSS FG", ToggleParameter: "aihub_fg_enabled", RequiredClasses: []string{"RH_DLSS5FrameInterpolation", "GatewayAIHubVideoStream"}, Order: 90},
+			{ID: "v12_detailer", Name: "Detailer", ToggleParameter: "video_v12_detailer", RequiredClasses: miniMaxV12DetailerClasses(), Order: 96},
 		},
 		Output: workflowOutputManifest{Kinds: []string{"video", "image"}, Container: "mp4", VideoCodec: "h264", PixelFormat: "yuv420p", FrameRate: 24, GeneratedAudio: true},
 	}
@@ -66,7 +67,7 @@ func aiHubWorkflowManifest() workflowManifest {
 		numberWorkflowParameter("aihub_photo_randomness", "AIHubPhotoRandomness", "Случайность отбора", "aihub", 1, 0, 1, 0.1),
 		numberWorkflowParameter("aihub_latent_scale", "AIHubLatentScale", "Масштаб фотокарусели", "aihub", 2, 1, 2, 0.05),
 	}
-	shared := map[string]bool{"video_quality": true, "video_aspect": true, "video_use_source_aspect": true, "video_aspect_source": true, "video_swap_dimensions": true, "video_reference_start": true, "video_reference_size": true, "video_rtx_enabled": true, "video_rtx_scale": true, "video_rtx_quality": true, "video_output_crf": true}
+	shared := map[string]bool{"video_quality": true, "video_aspect": true, "video_use_source_aspect": true, "video_aspect_source": true, "video_swap_dimensions": true, "video_reference_start": true, "video_reference_size": true, "video_rtx_enabled": true, "video_rtx_scale": true, "video_rtx_quality": true, "video_output_crf": true, "video_v12_detailer": true, "video_v12_detailer_quality": true}
 	for _, p := range miniMaxH3WorkflowParameters() {
 		if shared[p.Name] {
 			m.Parameters = append(m.Parameters, p)

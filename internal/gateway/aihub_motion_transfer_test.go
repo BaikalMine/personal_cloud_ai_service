@@ -17,10 +17,15 @@ func TestAIHubMotionTransferUsesV3ReferenceWithoutGuide(t *testing.T) {
 	in.AIHubSteps = 8
 	in.AIHubTask = "motion_transfer"
 	in.AIHubReferenceDetail = "compact"
-	if err := normalizeAIHub(&in); err == nil {
-		t.Fatal("missing identity role was accepted")
+	if err := normalizeAIHub(&in); err != nil || in.ReferenceMetadata[0].Role != "identity" {
+		t.Fatalf("single character photo was not assigned automatically: %v", err)
 	}
-	in.ReferenceMetadata[0].Role = "identity"
+	ambiguous := in
+	ambiguous.ReferenceMetadata[0].Role = "base_scene"
+	ambiguous.ReferenceImages[0] = "input/other.png"
+	if err := normalizeAIHub(&ambiguous); err == nil {
+		t.Fatal("multiple photos without an identity role were accepted")
+	}
 	for _, mask := range []string{"none", "sapiens"} {
 		in.AIHubMask = mask
 		in.AIHubMaskModel = "seg/sapiens2_1b_seg.safetensors"

@@ -8,6 +8,8 @@ import (
 	"strings"
 )
 
+var ErrEnhancementTokenLimit = errors.New("модель исчерпала лимит ответа")
+
 // The request body is persisted separately. Response metadata contains no image
 // bytes and preserves the exact reference map even if workflow defaults change.
 type PreparedEnhancement struct {
@@ -52,7 +54,7 @@ func ParseEnhancementResponse(prepared PreparedEnhancement, status int, response
 		DoneReason: strings.TrimSpace(response.DoneReason),
 	}
 	if prepared.LongParts > 0 && output.Usage.DoneReason == "length" {
-		return output, errors.New("план длинного видео не завершён: модель исчерпала лимит ответа; сократите запрос или повторите без рассуждений")
+		return output, fmt.Errorf("план длинного видео не завершён: %w; сократите запрос или повторите без рассуждений", ErrEnhancementTokenLimit)
 	}
 	if prepared.LongParts > 0 && !response.Done {
 		return output, errors.New("завершение плана длинного видео не подтверждено")
@@ -69,6 +71,9 @@ func ParseEnhancementResponse(prepared PreparedEnhancement, status int, response
 	}
 	parsed, err := parseModelResultWithLimit(response.Message.Content, prepared.References, promptLimit, prepared.ReferenceObject)
 	if err != nil {
+		if output.Usage.DoneReason == "length" {
+			return output, ErrEnhancementTokenLimit
+		}
 		return output, err
 	}
 	if prepared.LongParts > 0 {

@@ -2463,7 +2463,7 @@ func TestMiniMaxH3VideoQualityPreservesReferenceAspect(t *testing.T) {
 		if err := normalizeMiniMaxH3(&input); err != nil {
 			t.Fatalf("normalize %dp: %v", quality, err)
 		}
-		if input.VideoResolution != "reference-"+strconv.Itoa(quality)+"p" {
+		if input.VideoResolution != "reference-"+strconv.Itoa(min(quality, miniMaxH3MaxNativeQuality))+"p" {
 			t.Fatalf("video resolution = %q", input.VideoResolution)
 		}
 	}

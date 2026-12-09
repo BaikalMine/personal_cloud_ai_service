@@ -344,6 +344,7 @@ const sessionFixture = (initial = null, overrides = {}) => {
   return {
     ...f, controller, form, root, advanced, store, window, document, applied,
     text: () => text, pending: entries => { pending = entries; }, active: count => { active = count; },
+    edit(value) { text = value; form.dispatch("input"); },
   };
 };
 
@@ -381,6 +382,35 @@ test("cancelled draft unload still permits ordinary hidden-tab autosave", async 
   await new Promise(setImmediate);
   assert.equal(f.requests.filter(request => request.op === "save").length, 1);
   assert.equal(f.controller.snapshot().dirty, false);
+});
+
+test("backgrounding with a save in flight persists the newest edit without a timer", async () => {
+  const server = fixture();
+  const firstSave = deferred();
+  const started = deferred();
+  let saves = 0;
+  const f = sessionFixture(null, { transport: async (operation, body) => {
+    if (operation === "save" && ++saves === 1) {
+      started.resolve();
+      await firstSave.promise;
+    }
+    return server.server(operation, body);
+  } });
+  await f.controller.load();
+  f.edit("earlier prompt");
+  const saving = f.controller.flush();
+  await started.promise;
+  f.edit("last edit before Chrome goes into the background");
+  f.document.visibilityState = "hidden";
+  f.document.dispatch("visibilitychange");
+  firstSave.resolve();
+  await saving;
+  await new Promise(setImmediate);
+  assert.equal(saves, 2);
+  assert.equal(f.controller.snapshot().dirty, false);
+  const reopened = server.client();
+  await reopened.controller.load();
+  assert.equal(reopened.text(), "last edit before Chrome goes into the background");
 });
 
 test("draft session suppresses presentation-generated edits while restoring", async () => {
@@ -514,8 +544,23 @@ test("draft transport preserves endpoint, CSRF, cache and timeout contracts", as
   assert.equal(calls[1].request.body.get("csrf"), "first");
   assert.equal(calls[1].request.body.get("positive_prompt"), "kept");
   assert.equal(calls[2].request.body.get("csrf"), "current");
+  assert.deepEqual(calls.map(call => call.request.keepalive), [false, true, false]);
   await assert.rejects(transport("invalid", body), /Unknown/);
   assert.equal(calls.length, 3);
+});
+
+test("draft keepalive uses the encoded request size and allows large drafts normally", async () => {
+  const calls = [];
+  const transport = createTransport({
+    csrf: () => "csrf", timeoutSignal: () => undefined,
+    fetcher: async (url, request) => {
+      calls.push(request.keepalive);
+      return { ok: true, status: 200, json: async () => ({}) };
+    },
+  });
+  await transport("save", new URLSearchParams({ positive_prompt: "\u044f".repeat(4_000) }));
+  await transport("save", new URLSearchParams({ positive_prompt: "\u044f".repeat(10_000) }));
+  assert.deepEqual(calls, [true, false]);
 });
 
 test("draft transport never retries failed mutations or replaces conflict bodies", async () => {

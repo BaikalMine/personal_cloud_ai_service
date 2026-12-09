@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -95,6 +96,54 @@ func TestPromptAssistantVideoContextAcceptsReferenceAudioOnlyInReferenceMode(t *
 	frameRequest.Form = map[string][]string{"video_mode": {"frames"}, "video_has_audio": {"true"}}
 	if _, err := promptAssistantVideoContext(frameRequest, promptassistant.ModeTextToVideo, 0); err == nil {
 		t.Fatal("frame mode must reject a standalone audio reference")
+	}
+}
+
+func TestPromptAssistantAudioSyncUsesFirstFrameAndOwnedSoundtrack(t *testing.T) {
+	const userID = 7
+	a := &App{cfg: Config{SessionSecret: "audio-sync-assistant-fixture-only"}}
+	owned := comfyUploadNamespace(a.comfyClientID(userID)) + "/voice.ogg"
+	for _, tc := range []struct {
+		name        string
+		set         map[string]string
+		images      int
+		wantContext bool
+		wantMedia   bool
+	}{
+		{name: "I2VA", images: 1, wantContext: true, wantMedia: true},
+		{name: "FL2VA", set: map[string]string{"input_image_2": "last.png", "video_duration_seconds": "15"}, images: 2, wantContext: true, wantMedia: true},
+		{name: "foreign audio", set: map[string]string{"input_audio": "another-user/voice.ogg"}, images: 1, wantContext: true},
+		{name: "no first frame", set: map[string]string{"input_image": "", "input_image_2": "last.png"}, images: 1},
+		{name: "no audio", set: map[string]string{"input_audio": ""}, images: 1},
+		{name: "too long", set: map[string]string{"video_duration_seconds": "16"}, images: 1},
+		{name: "long workflow", set: map[string]string{"video_long_enabled": "true", "video_long_parts": "2"}, images: 1},
+		{name: "reference mode", set: map[string]string{"video_mode": "references"}, images: 1},
+		{name: "audio reference conflict", set: map[string]string{"video_has_audio": "true"}, images: 1},
+		{name: "AIHUB workflow", set: map[string]string{"generation_workflow": aiHubWorkflowID}, images: 1},
+		{name: "malformed flag", set: map[string]string{"video_v12_audio_sync": "1"}, images: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest("POST", "/generate/prompt-assistant/jobs", nil)
+			r.Form = url.Values{"generation_workflow": {"minimax-h3-video"}, "video_mode": {"frames"},
+				"input_image": {"first.png"}, "input_audio": {owned}, "video_duration_seconds": {"5"},
+				"video_v12_audio_sync": {"true"}, "video_has_audio": {"false"}}
+			for key, val := range tc.set {
+				r.Form.Set(key, val)
+			}
+			video, err := promptAssistantVideoContext(r, promptassistant.ModeTextToVideo, tc.images)
+			if (err == nil) != tc.wantContext {
+				t.Fatalf("context=%+v err=%v", video, err)
+			}
+			if !tc.wantContext {
+				return
+			}
+			if !video.AudioSync || video.AudioReference || video.Mode != miniMaxH3FrameMode || video.ImageCount != tc.images {
+				t.Fatalf("wrong audio sync context: %+v", video)
+			}
+			if err := a.prepareAssistantVideo(r.Context(), userID, r, &video); (err == nil) != tc.wantMedia {
+				t.Fatalf("media ownership: %v", err)
+			}
+		})
 	}
 }
 

@@ -461,6 +461,9 @@ func (a *App) recordPromptAssistantEvent(ctx context.Context, userID int64, corr
 }
 
 func promptAssistantFailureCode(err error) string {
+	if errors.Is(err, promptassistant.ErrEnhancementTokenLimit) {
+		return "model_output_limit"
+	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return "timeout"
 	}
@@ -658,6 +661,21 @@ func promptAssistantVideoContext(r *http.Request, mode promptassistant.Mode, ima
 		return promptassistant.VideoContext{}, fmt.Errorf("некорректное значение аудиореференса MiniMax H3")
 	}
 	audioReference := audioValue == "true"
+	audioSyncValue := strings.TrimSpace(r.Form.Get("video_v12_audio_sync"))
+	if audioSyncValue != "" && audioSyncValue != "true" && audioSyncValue != "false" {
+		return promptassistant.VideoContext{}, fmt.Errorf("некорректное значение Audio Sync")
+	}
+	audioSync := audioSyncValue == "true"
+	if audioSync {
+		if isAIHubWorkflow(r.Form.Get("generation_workflow")) || videoMode != miniMaxH3FrameMode || longParts != 0 ||
+			duration > 15 || imageCount == 0 || strings.TrimSpace(r.Form.Get("input_image")) == "" ||
+			strings.TrimSpace(r.Form.Get("input_audio")) == "" {
+			return promptassistant.VideoContext{}, fmt.Errorf("Audio Sync требует первый кадр, дорожку и базовый клип MiniMax H3 до 15 секунд")
+		}
+		if audioReference {
+			return promptassistant.VideoContext{}, fmt.Errorf("дорожка Audio Sync не может одновременно быть аудиореференсом")
+		}
+	}
 	if audioReference && videoMode != "references" {
 		return promptassistant.VideoContext{}, fmt.Errorf("аудиореференс MiniMax H3 доступен только в режиме референсов")
 	}
@@ -672,7 +690,7 @@ func promptAssistantVideoContext(r *http.Request, mode promptassistant.Mode, ima
 	if longParts > 0 {
 		duration = longParts * miniMaxLongPartSeconds
 	}
-	return promptassistant.VideoContext{Mode: videoMode, DurationSeconds: duration, LongParts: longParts, LongTransition: longTransition, ImageCount: imageCount, AudioReference: audioReference, VideoReference: videoReference}, nil
+	return promptassistant.VideoContext{Mode: videoMode, DurationSeconds: duration, LongParts: longParts, LongTransition: longTransition, ImageCount: imageCount, AudioReference: audioReference, AudioSync: audioSync, VideoReference: videoReference}, nil
 }
 
 func promptAssistantReferenceLimit(r *http.Request, mode promptassistant.Mode) int {

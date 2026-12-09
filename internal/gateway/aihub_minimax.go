@@ -58,6 +58,8 @@ func normalizeAIHub(input *generationForm) error {
 }
 
 func normalizeAIHubWithCanvas(input *generationForm, resolveCanvas func() error) error {
+	input.VideoQuality = migrateMiniMaxH3NativeQuality(input.VideoQuality)
+	input.VideoV12DetailerQuality = input.miniMaxDetailerQuality()
 	manifest := aiHubWorkflowManifest()
 	if input.VideoAspectSource == "" {
 		input.VideoAspectSource = "photo"
@@ -172,8 +174,13 @@ func normalizeAIHubWithCanvas(input *generationForm, resolveCanvas func() error)
 			role = "wardrobe_object"
 		}
 		found := false
-		for _, reference := range input.references() {
+		references := input.references()
+		for _, reference := range references {
 			found = found || reference.Role == role
+		}
+		if !found && input.PresetID == aiHubMotionWorkflowID && input.AIHubTask == "motion_transfer" && len(references) == 1 {
+			input.ReferenceMetadata[references[0].Number-1].Role = "identity"
+			found = true
 		}
 		if !found {
 			if role == "identity" {
@@ -341,6 +348,9 @@ func aiHubBaseDimensions(input generationForm) (int, int) {
 // Only selected branches are materialized. UI switches and RunningHub outputs
 // never enter the server prompt, including their unused validation dependencies.
 func buildAIHubPrompt(input generationForm) (map[string]any, error) {
+	if err := validateAIHubDetailer(input); err != nil {
+		return nil, err
+	}
 	if err := validateNativeAIHubMotion(input); err != nil {
 		return nil, err
 	}
@@ -671,6 +681,10 @@ func buildAIHubPrompt(input generationForm) (map[string]any, error) {
 	}
 	if input.AIHubMatchDuration {
 		audio = add("18", "TrimAudioDuration", map[string]any{"audio": audio, "start_index": 0, "duration": float64(input.AIHubOutputFrames) / 24})
+	}
+	if input.VideoV12Detailer {
+		input.Width, input.Height = w, h
+		return addMiniMaxV12Detailer(n, input, images, nil, audio, aiHubDetailerFrames(input), "90", "AIHub/Video"), nil
 	}
 	if streamVideo {
 		multiplier := 1

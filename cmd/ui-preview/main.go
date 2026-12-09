@@ -21,6 +21,7 @@ func main() {
 	address := flag.String("addr", ":18080", "HTTP listen address for fixture preview")
 	localReview := flag.Bool("local-review", false, "Keep navigation within the synthetic design preview")
 	bfsPreview := flag.Bool("bfs", false, "Show synthetic MiniMax H3 BFS capabilities")
+	v12Preview := flag.Bool("minimax-v12", false, "Show synthetic MiniMax H3 V12 capabilities")
 	flag.Parse()
 	templates, err := gateway.ParseTemplates()
 	if err != nil {
@@ -412,12 +413,20 @@ func main() {
 			if name == "admin_dashboard" {
 				data = previewOperationsData(data, r.URL.Query().Get("scenario"))
 			}
+			if name == "generate" {
+				data["PromptAssistantDefaultLabel"] = "Gemma 4 e4b"
+				data["PromptAssistantVisionLabel"] = "Qwen3.8 27B Q6"
+				if r.URL.Query().Get("basic_settings") == "1" {
+					data["CanUseAdvancedGenerationSettings"] = false
+				}
+			}
 			if name == "generate" && r.URL.Query().Get("assistant_models") != "" {
 				data["PromptAssistantDurableJobs"] = true
 				if r.URL.Query().Get("assistant_models") == "available" {
 					data["PromptAssistantModels"] = []map[string]any{
 						{"ID": "large-text", "Label": "Текстовая модель 31B", "Vision": false},
 						{"ID": "vision", "Label": "Модель с анализом референсов", "Vision": true},
+						{"ID": "qwen4-35b-a3b-q6", "Label": "Qwen4 35B A3B Uncensored Q6", "Vision": true},
 					}
 				}
 			}
@@ -584,7 +593,7 @@ func main() {
 			{"ID": "moss-image", "TemplateID": "text-to-image", "Name": "MOSS Image", "Description": "Генерация с нуля", "Family": "moss", "Available": true, "ModelID": "moss:test", "ModelCount": 1, "DefaultSteps": 30, "DefaultCFG": 3, "DefaultSampler": "euler", "DefaultScheduler": "simple"},
 			{"ID": "qwen-image21-edit", "TemplateID": "image-to-image", "Name": "Qwen 2.1", "Description": "Изменяет первое фото по инструкции и до девяти референсов.", "Family": "qwen21", "Available": true, "ModelID": "qwen21:test", "ModelCount": 1, "DefaultSteps": 25, "DefaultCFG": 1, "DefaultSampler": "euler", "DefaultScheduler": "simple", "RequiresImage": true, "AllowsImages": true, "MaxInputImages": 10},
 			{"ID": "minimax-h3-image-edit", "TemplateID": "image-to-image", "Name": "MiniMax H3 Image · редактирование", "Family": "minimax_h3_image", "Available": true, "ModelID": "minimax:image", "ModelCount": 1, "DefaultSteps": 6, "DefaultCFG": 1, "DefaultSampler": "euler", "DefaultScheduler": "simple", "RequiresImage": true, "AllowsImages": true, "MaxInputImages": 4},
-			{"ID": "minimax-h3-video", "TemplateID": "minimax-h3-video", "Name": "MiniMaxH3 Видео", "Description": "Текст в видео, ключевые кадры или мультимодальные референсы.", "Family": "minimax_h3", "Available": true, "ModelID": "minimax:h3", "ModelCount": 2, "DefaultSteps": 25, "DefaultCFG": 1, "DefaultSampler": "euler", "DefaultScheduler": "simple", "RequiresImage": false, "AllowsImages": true, "MaxInputImages": 4},
+			{"ID": "minimax-h3-video", "TemplateID": "minimax-h3-video", "Name": "MiniMax H3 V12", "Description": "Видео из текста, по ключевым кадрам или референсам. Опции V12: Face Pass, Audio Sync, RefMods и RelayVSR.", "Family": "minimax_h3", "Available": true, "ModelID": "minimax:h3", "ModelCount": 2, "DefaultSteps": 25, "DefaultCFG": 1, "DefaultSampler": "euler", "DefaultScheduler": "simple", "RequiresImage": false, "AllowsImages": true, "MaxInputImages": 4},
 			{"ID": "aihub-minimax-h3", "TemplateID": "minimax-h3-video", "Name": "AIHUB H3 + Photo Carousel", "Description": "Видео и фотокарусель", "Family": "minimax_h3", "Available": true, "ModelID": "minimax:aihub", "ModelCount": 1, "DefaultSteps": 6, "DefaultCFG": 1, "DefaultSampler": "er_sde", "DefaultScheduler": "beta57", "RequiresImage": false, "AllowsImages": true, "MaxInputImages": 9},
 			{"ID": "minimax-h3-motion", "TemplateID": "minimax-h3-video", "Name": "Перенос анимации H3", "Description": "Генерация видео, замена всей сцены или только персонажа.", "Family": "minimax_h3", "Available": true, "ModelID": "minimax:aihub-regular", "ModelCount": 2, "DefaultSteps": 25, "DefaultCFG": 1, "DefaultSampler": "euler", "DefaultScheduler": "simple", "RequiresImage": false, "AllowsImages": true, "MaxInputImages": 9},
 		},
@@ -598,7 +607,7 @@ func main() {
 			{"ID": "flux2:test", "DisplayName": "Flux 2 / Klein 9B", "Family": "flux2", "Available": true, "DefaultSteps": 20, "DefaultCFG": 5, "DefaultSampler": "euler", "DefaultScheduler": "flux2"},
 			{"ID": "qwen21:test", "DisplayName": "Qwen Image 2.1 INT8", "Family": "qwen21", "Available": true, "DefaultSteps": 25, "DefaultCFG": 1, "DefaultSampler": "euler", "DefaultScheduler": "simple"},
 			{"ID": "minimax:image", "DisplayName": "MiniMax H3 Image · INT8 ConvRot", "Family": "minimax_h3_image", "Available": true, "DefaultSteps": 6, "DefaultCFG": 1, "DefaultSampler": "euler", "DefaultScheduler": "simple"},
-			{"ID": "minimax:h3", "DisplayName": "MiniMax H3 v5 · FL2VA + REF2VA", "Family": "minimax_h3", "Available": true, "DefaultSteps": 25, "DefaultCFG": 1, "DefaultSampler": "euler", "DefaultScheduler": "simple", "DefaultVideoShift": 11, "DefaultAudioShift": 3},
+			{"ID": "minimax:h3", "DisplayName": "MiniMax H3 V12 · FL2VA + REF2VA", "Family": "minimax_h3", "Available": true, "DefaultSteps": 25, "DefaultCFG": 1, "DefaultSampler": "euler", "DefaultScheduler": "simple", "DefaultVideoShift": 11, "DefaultAudioShift": 3},
 			{"ID": "minimax:eros", "DisplayName": "H3 Eros Max beta4 · встроенный Turbo", "Family": "minimax_h3", "Available": true, "VideoIntegratedTurbo": true, "VideoReferenceOnly": true, "DefaultSteps": 8, "DefaultCFG": 1, "DefaultSampler": "euler", "DefaultScheduler": "simple", "DefaultVideoShift": 12, "DefaultAudioShift": 7},
 		},
 		"MossLoraSlots":  []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10},
@@ -630,6 +639,9 @@ func main() {
 		"ComfyOnline": true, "ModelsAvailable": true, "SelectedWorkflow": "", "PreviewOutputURL": "/preview/studio-result.jpg",
 		"MiniMaxTurboFrames": false, "MiniMaxTurboReferences": true,
 		"MiniMaxBFSCharacter": *bfsPreview, "MiniMaxBFSMotion": *bfsPreview, "MiniMaxBFSTurbo": *bfsPreview,
+		"MiniMaxV12PostReady": *v12Preview, "MiniMaxV12FaceReady": *v12Preview, "MiniMaxV12DetailerReady": *v12Preview,
+		"MiniMaxV12AudioReady": *v12Preview, "MiniMaxV12RefsReady": *v12Preview,
+		"MiniMaxV12RefMods": []string{"gateway-shared/synthetic.safetensors"},
 		"GenerationQuota": map[string]any{
 			"HasLimits": true,
 			"Image":     map[string]any{"DailyLimit": 12, "DailyRemaining": 7, "TotalLimit": int64(100), "TotalRemaining": int64(73)},

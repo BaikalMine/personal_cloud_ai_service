@@ -341,7 +341,9 @@
   const audioPlayer = generationModules.studio?.bindReferencePlayer?.({
     media: miniMaxAudioPreviewMedia, button: document.getElementById("minimax-audio-play"),
     status: document.getElementById("minimax-audio-playback-status"),
-    start: () => form.elements.video_audio_start?.value, duration: () => form.elements.video_duration_seconds?.value,
+    start: () => form.elements.video_v12_audio_sync?.checked && !form.elements.video_v12_audio_sync.disabled
+      ? form.elements.video_v12_audio_start?.value : form.elements.video_audio_start?.value,
+    duration: () => form.elements.video_duration_seconds?.value,
   });
   const videoPlayer = generationModules.studio?.bindReferencePlayer?.({
     media: miniMaxVideoPreviewMedia, button: document.getElementById("minimax-video-play"),
@@ -413,7 +415,7 @@
     const parsed = Number(String(value).replaceAll(",", "."));
     return Number.isFinite(parsed) ? parsed : fallback;
   };
-  const maxVideoGenerationQuality = numericValue(root.dataset.maxVideoGenerationQuality, 1440);
+  const maxVideoGenerationQuality = Math.min(720, numericValue(root.dataset.maxVideoGenerationQuality, 720));
   const workflowControls = (name) => {
     const control = form?.elements?.namedItem(name);
     if (!control) return [];
@@ -586,18 +588,16 @@
     }
   };
   const syncMiniMaxVideoProfile = ({ applyModelDefaults = false } = {}) => {
-    const durationRange = document.getElementById("minimax-duration-range");
-    if (durationRange) durationRange.textContent = isAIHubSelected() ? "5–15 секунд" : "5–60 секунд";
+    syncMiniMaxDurationLimit();
     if (miniMaxVideoQuality) {
       [...miniMaxVideoQuality.options].forEach((item) => { item.disabled = numericValue(item.value) > maxVideoGenerationQuality; });
-      if (numericValue(miniMaxVideoQuality.value, 720) > maxVideoGenerationQuality) {
+      if (!miniMaxVideoQuality.value || numericValue(miniMaxVideoQuality.value, 720) > maxVideoGenerationQuality) {
         miniMaxVideoQuality.value = String(maxVideoGenerationQuality);
       }
     }
     if (isAIHubSelected()) {
       syncMiniMaxLong();
       setMiniMaxMode("references");
-      if (form.elements.video_duration_seconds) form.elements.video_duration_seconds.max = "15";
       const option = model?.selectedOptions?.[0], steps = form.elements.aihub_steps;
       if (steps) {
         const turbo = option?.dataset.videoIntegratedTurbo === "true";
@@ -610,7 +610,6 @@
       }
       return;
     }
-    if (form.elements.video_duration_seconds) form.elements.video_duration_seconds.max = "60";
     const option = model?.selectedOptions?.[0];
     const integratedTurbo = option?.dataset.videoIntegratedTurbo === "true";
     const referenceOnly = option?.dataset.videoReferenceOnly === "true";
@@ -1105,6 +1104,11 @@
 
 
   const workflowStage = (node, workflowID) => {
+    const detailerStages = {
+      detailer_encode: "V12 Detailer · подготовка видео", detailer_upscale: "V12 Detailer · увеличение кадра",
+      detailer_sample: "V12 Detailer · второй проход", detailer_decode: "V12 Detailer · декодирование",
+    };
+    if (Object.hasOwn(detailerStages, node)) return detailerStages[node];
     if (workflowID === "minimax-h3-video") {
       const videoStages = {
         "1": "Загрузка модели", "2": "Загрузка текстового энкодера", "3": "Подготовка видео", "4": "Подготовка звука",
@@ -1405,15 +1409,21 @@
     regular?.setCustomValidity(miniMaxMatchesReferenceDuration() ? error : "");
     const durationLabel = duration === null ? "" : `${duration.toLocaleString("ru-RU", { maximumFractionDigits: 3 })} сек. · `;
     const guideModel = model?.selectedOptions?.[0];
-    const poseError = !pose && !rawTransfer && !keepBackground ? "" : pose && guideModel?.dataset.aihubPoseTransfer !== "true"
+    const needsCharacter = pose || rawTransfer || keepBackground;
+    const motionWorkflow = isAIHubMotionSelected();
+    const characterError = !needsCharacter ? "" : !photo ? (motionWorkflow ? "Добавьте фото персонажа" : "Добавьте фото персонажа с ролью «Внешность и лицо»")
+      : photo.role?.value !== "identity" ? "Назначьте фото персонажа роль «Внешность и лицо»" : "";
+    const motionVideoError = motionWorkflow && needsCharacter && !hasMiniMaxVideoReference() ? "Добавьте видео для переноса движения" : "";
+    imageSlots[0]?.input?.setCustomValidity(motionWorkflow ? characterError : "");
+    miniMaxVideoFile?.setCustomValidity(motionVideoError);
+    const modeError = !needsCharacter ? "" : pose && guideModel?.dataset.aihubPoseTransfer !== "true"
       ? "Выберите MiniMax H3 Ref2VA"
-      : !photo ? "Добавьте фото персонажа с ролью «Внешность и лицо»"
-      : photo?.role?.value !== "identity" ? "Назначьте фото персонажа роль «Внешность и лицо»"
       : pose && duration !== null && duration > 15 + 1 / 24 ? "Для переноса поз нужен ролик до 15 секунд"
       : geometry && duration !== null && (duration > 15 + 1 / 24 || duration < 5 / 24) ? "Для переноса по геометрии нужен ролик от 5 кадров до 15 секунд"
       : keepBackground && invalid ? error : "";
-    form.elements.aihub_task?.setCustomValidity(isAIHubMotionSelected() ? "" : poseError);
-    aiHubMotionAction?.setCustomValidity(isAIHubMotionSelected() ? poseError : "");
+    const poseError = modeError || characterError || motionVideoError;
+    form.elements.aihub_task?.setCustomValidity(motionWorkflow ? "" : poseError);
+    aiHubMotionAction?.setCustomValidity(motionWorkflow ? modeError : "");
     if (poseStatus) {
       poseStatus.hidden = !pose && !rawTransfer && !keepBackground;
       poseStatus.textContent = poseError || (keepBackground ? "Фон, камера и длительность из исходного видео"
@@ -1460,11 +1470,76 @@
     isMiniMax: isMiniMaxSelected(),
     mode: miniMaxMode(),
   }) ?? (isMiniMaxSelected() && miniMaxMode() === "references");
-  const miniMaxAudioIsAvailable = () => miniMaxReferencesAreAvailable() && !miniMaxBFSMode() && (!isAIHubSelected() || (aiHubMode() !== "carousel" && form.elements.aihub_voice_conversion?.checked));
+  const miniMaxV12Base = () => isMiniMaxSelected() && !isAIHubSelected() &&
+    !miniMaxBFSMode() && !miniMaxUsesPhotoMotion() && !form.elements.video_long_enabled?.checked;
+  const miniMaxV12AudioEnabled = () => miniMaxV12Base() && miniMaxMode() === "frames" &&
+    Boolean(form.elements.video_v12_audio_sync?.checked);
+  const miniMaxDetailerAvailable = () => isAIHubSelected()
+    ? aiHubMode() !== "carousel" && !aiHubKeepsBackground()
+    : isMiniMaxSelected() && (miniMaxV12Base() && miniMaxMode() === "frames" ||
+      miniMaxBFSMode() === "motion" || miniMaxUsesPhotoMotion() && !form.elements.video_photo_motion_parts?.checked);
+  const miniMaxV12DetailerEnabled = () => miniMaxDetailerAvailable() && Boolean(form.elements.video_v12_detailer?.checked);
+  const miniMaxDetailerQuality = () => form.elements.video_v12_detailer_quality?.value || "1080";
+  const miniMaxDetailerIsExperimental = () => miniMaxDetailerQuality() === "1440";
+  const syncMiniMaxDurationLimit = () => {
+    const max = isAIHubSelected() || miniMaxV12DetailerEnabled() ? 15 : 60;
+    const range = document.getElementById("minimax-duration-range");
+    if (range) range.textContent = `5–${max} секунд`;
+    if (form.elements.video_duration_seconds) form.elements.video_duration_seconds.max = String(max);
+  };
+  const miniMaxAudioIsAvailable = () => miniMaxV12AudioEnabled() ||
+    (miniMaxReferencesAreAvailable() && !miniMaxBFSMode() && (!isAIHubSelected() || (aiHubMode() !== "carousel" && form.elements.aihub_voice_conversion?.checked)));
+  const syncMiniMaxV12 = () => {
+    const show = (element, visible) => {
+      if (!element) return;
+      element.hidden = !visible;
+      element.querySelectorAll("input, select").forEach(control => { control.disabled = !visible || !!control.closest("[inert]"); });
+    };
+    const base = miniMaxV12Base();
+    root.querySelectorAll("[data-minimax-v12]").forEach(section => {
+      const kind = section.dataset.minimaxV12;
+      show(section, kind === "detailer" ? miniMaxDetailerAvailable() : base && (kind === "base" || miniMaxMode() === "frames"));
+    });
+    show(root.querySelector("[data-minimax-detailer-controls]"), miniMaxV12DetailerEnabled());
+    const processingLabel = root.querySelector("[data-video-processing-label]");
+    if (processingLabel) processingLabel.textContent = miniMaxDetailerAvailable() && form.elements.video_v12_detailer ? "Detailer и обработка" : "Обработка видео";
+    const processingShortcut = root.querySelector("[data-video-open-processing]");
+    const processingHost = root.querySelector(isAIHubMotionSelected() ? "[data-aihub-video-tools]"
+      : miniMaxBFSMode() || miniMaxUsesPhotoMotion() ? "[data-video-motion-processing-host]" : "[data-video-processing-home]");
+    if (processingShortcut && processingHost && processingShortcut.parentElement !== processingHost) processingHost.append(processingShortcut);
+    const detailerWarning = root.querySelector("#minimax-detailer-experimental");
+    const warnDetailer = miniMaxV12DetailerEnabled() && miniMaxDetailerIsExperimental();
+    show(detailerWarning, warnDetailer);
+    const detailerQuality = form.elements.video_v12_detailer_quality;
+    if (detailerQuality && detailerWarning) {
+      if (warnDetailer) detailerQuality.setAttribute("aria-describedby", detailerWarning.id);
+      else detailerQuality.removeAttribute("aria-describedby");
+    }
+    const detailerBadge = root.querySelector("[data-minimax-detailer-badge]");
+    if (detailerBadge) detailerBadge.textContent = `${miniMaxDetailerQuality()}p`;
+    syncMiniMaxDurationLimit();
+    const audioSync = miniMaxV12AudioEnabled();
+    show(root.querySelector("[data-minimax-v12-audio-controls]"), audioSync);
+    root.querySelectorAll("[data-minimax-v12-ref-slot]").forEach(slot => {
+      const selected = form.elements["video_v12_refmod_" + slot.dataset.minimaxV12RefSlot]?.value;
+      slot.querySelectorAll("[data-minimax-v12-ref-settings]").forEach(setting => show(setting, base && !!selected));
+    });
+    if (miniMaxAudioReference) {
+      const title = miniMaxAudioReference.querySelector(".upload-zone strong");
+      const slotLabel = miniMaxAudioReference.querySelector(".upload-slot-label");
+      const hint = miniMaxAudioReference.querySelector(":scope > .field-hint");
+      if (title && !isAIHubSelected()) title.textContent = audioSync ? "Добавить дорожку" : "Добавить аудиореференс";
+      if (slotLabel) slotLabel.textContent = audioSync ? "Аудио · обязательно" : "Аудио · необязательно";
+      if (hint) hint.hidden = audioSync || isAIHubSelected();
+      const standard = miniMaxAudioReference.querySelector(".studio-audio-trim > label");
+      if (standard) show(standard, !audioSync && !isAIHubSelected());
+    }
+  };
   const miniMaxVideoIsAvailable = () => miniMaxReferencesAreAvailable() && (!isAIHubSelected() || aiHubMode() !== "photo" && !aiHubCarouselPrompt());
   const hasMiniMaxVideoReference = () => miniMaxVideoIsAvailable() && Boolean(uploadedVideo || miniMaxVideoFile?.files?.length);
 
   const syncMiniMaxAudioReference = () => {
+    syncMiniMaxV12();
     const available = miniMaxAudioIsAvailable();
     const videoAvailable = miniMaxVideoIsAvailable();
     const aiHub = isAIHubSelected();
@@ -1603,7 +1678,11 @@
     const referenceMode = miniMaxMode() === "references";
     const wizard = wizardSlice.get();
     const maximum = (wizard.requiresImage || wizard.allowsImages) ? activeMaxInputImages() : 0;
-    const lastSelected = imageSlots.filter(item => item.index <= maximum && (hasSelectedImage(item) || uploadedImages.get(item.index))).reduce((last, item) => Math.max(last, item.index), 0);
+    const attached = imageSlots.filter(item => item.index <= maximum && (hasSelectedImage(item) || uploadedImages.get(item.index)));
+    const lastSelected = attached.at(-1)?.index || 0;
+    const motion = isAIHubMotionSelected() && aiHubVideoMode();
+    const explicitIdentity = attached.some(item => (item.savedReferenceRole ?? item.role?.value) === "identity");
+    const autoIdentity = motion && (attached.length <= 1 || !explicitIdentity) ? attached[0] || imageSlots[0] : null;
     const isKrea = selectedGenerationWorkflow()?.dataset.family === "krea2";
     if (imageSourceGrid) imageSourceGrid.dataset.visibleSlots = String(maximum);
     imageSlots.forEach((item) => {
@@ -1625,14 +1704,15 @@
       if (roleControl) roleControl.hidden = photoMotionActive || Boolean(bfs) || !(isImageEdit || (isMiniMax && referenceMode));
       if (item.role) {
         const locksBaseScene = (isImageEdit || photoMotionActive || bfs) && item.index === 1;
-        if (locksBaseScene) {
+        const locksRole = locksBaseScene || item === autoIdentity;
+        if (locksRole) {
           if (item.savedReferenceRole === undefined) item.savedReferenceRole = item.role.value;
-          item.role.value = bfs === "character" ? "identity" : "base_scene";
-        } else if (!locksBaseScene && item.savedReferenceRole !== undefined) {
+          item.role.value = item === autoIdentity || bfs === "character" ? "identity" : "base_scene";
+        } else if (item.savedReferenceRole !== undefined) {
           item.role.value = item.savedReferenceRole;
           delete item.savedReferenceRole;
         }
-        item.role.disabled = !(isImageEdit || (isMiniMax && referenceMode)) || locksBaseScene;
+        item.role.disabled = !(isImageEdit || (isMiniMax && referenceMode)) || locksRole;
       }
     });
     const held = imageSlots.filter((item) => item.index > maximum && (hasSelectedImage(item) || draftAssets.has(imageDraftField(item.index)))).map((item) => `Фото ${item.index}`);
@@ -1964,7 +2044,7 @@
       Object.assign(values, profile === "draft"
         ? { video_quality: "480", video_duration_seconds: "5", video_steps: draftSteps }
         : profile === "maximum"
-          ? { video_quality: "1080", video_duration_seconds: "10", video_steps: maximumSteps, video_reference_size: "max" }
+          ? { video_quality: "720", video_duration_seconds: "10", video_steps: maximumSteps, video_reference_size: "max" }
           : { video_quality: "720", video_duration_seconds: "5", video_steps: balancedSteps, video_reference_size: "match" });
     } else if (family === "flux2") {
       Object.assign(values, profile === "draft"
@@ -2250,6 +2330,10 @@
       if (isAIHubSelected() && form.elements.aihub_dlss_enabled?.checked) options.push("DLSS 5");
       if (isAIHubSelected() && aiHubMode() !== "carousel" && form.elements.aihub_fg_enabled?.checked) options.push("плавность DLSS FG");
       if (form.elements.video_rtx_enabled?.checked) options.push(`апскейл RTX ${form.elements.video_rtx_scale?.value || "2"}×`);
+      if (!isAIHubSelected() && form.elements.video_v12_post?.checked) options.push("апскейл RelayVSR 2×");
+      if (miniMaxV12DetailerEnabled()) options.push(`V12 Detailer · ${miniMaxDetailerQuality()}p${miniMaxDetailerIsExperimental() ? " Experimental" : ""}`);
+      if (miniMaxV12Base() && miniMaxMode() === "frames" && form.elements.video_v12_face?.checked) options.push("Face Pass");
+      if (miniMaxV12AudioEnabled()) options.push("Audio Sync");
       if (form.elements.video_color_match?.checked) options.push("перенос палитры");
       if (form.elements.video_sharpen_enabled?.checked) options.push("финальная резкость");
       return options;
@@ -2508,7 +2592,7 @@
     const unavailable = selected && (!durableAssistantEnabled || option?.dataset.available !== "true");
     const needsVision = !datasetPage && (selectedReferenceMetadata().length > 0 || hasMiniMaxVideoReference() && !miniMaxLongEnabled());
     const unsupported = selected && !unavailable && needsVision && option?.dataset.vision !== "true";
-    return { blocked: unavailable || unsupported, message: unavailable
+    return { useDefaultVision: needsVision || templateID.value === "minimax-h3-video", blocked: unavailable || unsupported, message: unavailable
       ? "Сохранённая модель недоступна. Выберите другую модель ассистента."
       : unsupported ? "Эта модель не поддерживает изображения. Выберите модель с анализом референсов."
         : promptAssistantModel?.dataset.loadError === "true" ? "Список дополнительных моделей не загрузился. Обновите страницу." : "" };
@@ -2517,7 +2601,12 @@
     const status = assistantModelState();
     const field = document.getElementById("prompt-assistant-model-field");
     const message = document.getElementById("prompt-assistant-model-status");
-    if (field) field.hidden = !promptAssistantModel?.value && !(durableAssistantEnabled && promptAssistantModel?.options.length > 1);
+    const defaultOption = promptAssistantModel?.querySelector('option[value=""]');
+    if (defaultOption?.dataset.textLabel) {
+      const label = (status.useDefaultVision && defaultOption.dataset.visionLabel) || defaultOption.dataset.textLabel;
+      if (defaultOption.textContent !== label) defaultOption.textContent = label;
+    }
+    if (field) field.hidden = !defaultOption?.dataset.textLabel && !promptAssistantModel?.value && !(durableAssistantEnabled && promptAssistantModel?.options.length > 1);
     if (message) { message.textContent = status.message; message.hidden = !status.message; }
     const session = assistantSession?.snapshot();
     promptAssistantImprove.disabled = status.blocked || !session?.ready || session.busy || session.deciding;
@@ -2541,6 +2630,7 @@
     workflow: generationWorkflowID?.value, model: model?.value, mode: isKreaProSelected() && kreaProMode() !== "text" ? "image-to-image" : templateID.value,
     kreaProMode: isKreaProSelected() ? kreaProMode() : "",
     videoMode: miniMaxMode(), duration: form.elements.video_duration_seconds?.value,
+    audioSync: miniMaxV12AudioEnabled() && !form.elements.video_v12_audio_sync?.disabled,
     matchReferenceDuration: miniMaxMatchesReferenceDuration(),
     ...(generationWorkflowID?.value === "minimax-h3-video" && hasMiniMaxVideoReference() && !miniMaxLongEnabled() && !miniMaxMatchesReferenceDuration() ? {
       videoReferenceWindow: { start: form.elements.video_reference_start?.value || "0", duration: form.elements.video_reference_duration?.value || "5" },
@@ -2593,7 +2683,7 @@
       return item;
     }));
     const files = [
-      [miniMaxAudioIsAvailable() && (uploadedAudio || miniMaxAudioFile?.files?.length), isAIHubSelected() ? "Voice 1" : "Audio 1", miniMaxAudioName?.textContent, isAIHubSelected() ? "Образец голоса · без прослушивания" : "Голос и звук"],
+      [miniMaxAudioIsAvailable() && (uploadedAudio || miniMaxAudioFile?.files?.length), miniMaxV12AudioEnabled() ? "Audio Sync" : isAIHubSelected() ? "Voice 1" : "Audio 1", miniMaxAudioName?.textContent, miniMaxV12AudioEnabled() ? "Заданная дорожка" : isAIHubSelected() ? "Образец голоса · без прослушивания" : "Голос и звук"],
       [miniMaxVideoIsAvailable() && (uploadedVideo || miniMaxVideoFile?.files?.length), "Video 1", miniMaxVideoName?.textContent, isAIHubSelected() ? "Кадры видео · движение и сцена" : "Движение и темп"],
     ];
     files.filter(([active]) => active).forEach(([, id, name, role]) => {
@@ -2814,7 +2904,7 @@
       setPromptAssistantState(isVideo
         ? miniMaxMode() === "references"
           ? "REF2VA-ассистент подготовит Context-IR со строгой картой свободных референсов."
-          : `${frameAssistantMode}-ассистент подготовит структуру MiniMax H3 v5 для текущего количества точных кадров.`
+          : `${frameAssistantMode}-ассистент подготовит структуру MiniMax H3 V12 для текущего количества точных кадров.`
         : "Ассистент подготовит вариант по текущему тексту и выбранным материалам.");
     }
   };
@@ -2894,6 +2984,10 @@
     const maskPromptLabel = document.getElementById("aihub-mask-prompt-label");
     if (maskPromptLabel) maskPromptLabel.textContent = keepBackground ? "Персонаж в исходном видео" : "Объект маски";
     const allowed = new Set((workflowManifestsByID.get(selectedGenerationWorkflow()?.dataset.presetId)?.parameters || []).map(parameter => parameter.name));
+    if (!miniMaxDetailerAvailable()) {
+      allowed.delete("video_v12_detailer");
+      allowed.delete("video_v12_detailer_quality");
+    }
     if (!nativeGraph) {
       allowed.delete("video_rife_enabled");
       allowed.delete("video_rife_multiplier");
@@ -3908,7 +4002,8 @@
     item.role?.addEventListener("change", () => {
       if (templateID.value === "image-to-image" && item.index === 1) item.role.value = "base_scene";
       syncReferenceMap();
-      if (aiHubUsesPoseTransfer() || aiHubUsesRawMotionTransfer() || aiHubKeepsBackground()) syncReferenceDuration();
+      if (isAIHubMotionSelected() && aiHubVideoMode()) syncImageSlots();
+      else if (aiHubUsesPoseTransfer() || aiHubUsesRawMotionTransfer() || aiHubKeepsBackground()) syncReferenceDuration();
       syncGenerationSummary();
       if (promptAssistantEnabled?.checked) invalidatePromptAssistant();
     });
@@ -4641,12 +4736,40 @@
     if (!event.target.closest("#prompt-assistant")) assistantSession?.syncContext();
   });
   form.addEventListener("change", (event) => {
+    if (isAIHubSelected() && event.target?.checked) {
+      const other = { aihub_fg_enabled: "video_rife_enabled", video_rife_enabled: "aihub_fg_enabled" }[event.target.name];
+      if (other && form.elements[other]) form.elements[other].checked = false;
+    }
     if (event.target?.name?.startsWith("aihub_")) { syncWorkflowFields(); syncImageSlots(); syncAIHubFields(); syncMiniMaxVideoProfile(); }
+    const v12Post = form.elements.video_v12_post;
+    const detailer = form.elements.video_v12_detailer;
+    const separateVideoEffects = ["video_rtx_enabled", "video_sharpen_enabled"];
+    const detailerConflicts = [...separateVideoEffects, "video_v12_post", "aihub_dlss_enabled"];
+    if (detailer && event.target?.checked) {
+      if (event.target === detailer) {
+        for (const name of detailerConflicts) if (form.elements[name]) form.elements[name].checked = false;
+      } else if (detailerConflicts.includes(event.target.name)) {
+        detailer.checked = false;
+      }
+      syncMiniMaxDurationLimit();
+    }
+    if (v12Post && event.target?.checked) {
+      if (event.target === v12Post) {
+        for (const name of separateVideoEffects) if (form.elements[name]) form.elements[name].checked = false;
+      } else if (separateVideoEffects.includes(event.target.name)) {
+        v12Post.checked = false;
+      }
+    }
     if (event.target?.name === "video_interpolation_engine") syncMiniMaxInterpolation();
     if (event.target?.name === "video_photo_motion") { syncImageSlots(); syncStudioSelection(); }
     if (event.target?.name === "video_bfs_mode") { syncImageSlots(); syncMiniMaxVideoProfile(); syncStudioSelection(); }
+    if (event.target?.name === "video_photo_motion_parts") syncStudioSelection();
+    if (event.target?.name?.startsWith("video_v12_") || ["video_long_enabled", "video_photo_motion", "video_photo_motion_parts", "video_bfs_mode"].includes(event.target?.name)) {
+      syncMiniMaxAudioReference();
+      studio?.syncOptions();
+    }
     if (event.target?.name === "video_bfs_turbo") syncReferenceDuration();
-    if (["video_match_reference_duration", "video_photo_motion_parts"].includes(event.target?.name)) syncReferenceDuration();
+    if (event.target?.name === "video_match_reference_duration") syncReferenceDuration();
     if (event.target?.name in profileValues("balanced") || event.target?.closest(".studio-basic-settings, .studio-models")) clearProfileFeedback();
     syncBatchBuilder();
     syncGenerationSummary();

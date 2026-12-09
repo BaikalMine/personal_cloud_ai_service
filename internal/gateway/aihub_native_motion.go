@@ -46,7 +46,7 @@ func buildNativeAIHubMotionPrompt(in generationForm) (map[string]any, error) {
 		VideoMatchReferenceDuration: in.AIHubMatchDuration, VideoReferenceOutputFrames: in.AIHubOutputFrames,
 		VideoFilename: "AIHub/Video", VideoOutputCRF: in.VideoOutputCRF,
 		VideoRTXEnabled: in.VideoRTXEnabled, VideoRTXQuality: in.VideoRTXQuality, VideoRTXScale: in.VideoRTXScale,
-		VideoRIFEEnabled: in.VideoRIFEEnabled, VideoInterpolationEngine: "rtx", VideoRIFEMultiplier: in.VideoRIFEMultiplier,
+		VideoRIFEEnabled: in.VideoRIFEEnabled && !in.VideoV12Detailer, VideoInterpolationEngine: "rtx", VideoRIFEMultiplier: in.VideoRIFEMultiplier,
 	}
 	if in.aiHubNeedsVideo() {
 		base.InputVideo = in.InputVideo
@@ -55,15 +55,27 @@ func buildNativeAIHubMotionPrompt(in generationForm) (map[string]any, error) {
 		return nil, errors.New("перенос по геометрии: не удалось определить длину видеореференса")
 	}
 	graph, err := buildMiniMaxH3VideoPrompt(base, aiHubImages(in))
-	if err != nil || !in.usesAIHubGeometry() {
+	if err != nil {
 		return graph, err
 	}
-	if in.AIHubPosePatch == "" || in.AIHubMaskModel == "" {
-		return nil, errors.New("перенос по геометрии: недоступны веса ControlNet или SAM3")
+	if in.usesAIHubGeometry() {
+		if in.AIHubPosePatch == "" || in.AIHubMaskModel == "" {
+			return nil, errors.New("перенос по геометрии: недоступны веса ControlNet или SAM3")
+		}
+		load := graph["42"].(map[string]any)["inputs"].(map[string]any)
+		load["custom_width"], load["custom_height"] = in.AIHubPoseLoadWidth, in.AIHubPoseLoadHeight
+		addAIHubGeometryGuide(graph, in.AIHubPosePatch, in.AIHubMaskModel)
 	}
-	load := graph["42"].(map[string]any)["inputs"].(map[string]any)
-	load["custom_width"], load["custom_height"] = in.AIHubPoseLoadWidth, in.AIHubPoseLoadHeight
-	addAIHubGeometryGuide(graph, in.AIHubPosePatch, in.AIHubMaskModel)
+	if in.VideoV12Detailer {
+		in.VideoInterpolationEngine = "rtx"
+		visible := aiHubDetailerFrames(in)
+		if !in.AIHubMatchDuration {
+			graph["7"].(map[string]any)["inputs"].(map[string]any)["length"] = miniMaxDetailerAlignedFrames(visible)
+		}
+		output := graph["17"].(map[string]any)["inputs"].(map[string]any)
+		in.Width, in.Height = w, h
+		return addMiniMaxV12Detailer(graph, in, output["images"].([]any), nil, output["audio"].([]any), visible, "17", "AIHub/Video"), nil
+	}
 	return graph, nil
 }
 

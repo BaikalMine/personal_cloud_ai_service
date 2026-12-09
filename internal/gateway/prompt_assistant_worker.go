@@ -191,6 +191,8 @@ func (a *App) recoverPromptAssistantJob(ctx context.Context, job domain.PromptAs
 		message = "Не удалось подготовить вариант. Можно отправить новый запрос."
 		if errors.Is(runErr, promptassistant.ErrMissingAudioPrompt) {
 			message = "Модель подготовила описание видео, но не вернула озвучку LTX. Повторите запрос или выберите другую модель ассистента."
+		} else if errors.Is(runErr, promptassistant.ErrEnhancementTokenLimit) {
+			message = "Модель исчерпала лимит ответа, не закончив вариант. Сократите запрос или повторите без рассуждений. Исходное описание не изменилось."
 		} else if promptAssistantFailureCode(runErr) == "invalid_structure" {
 			message = "Модель вернула ответ в неверном формате. Исходное описание не изменилось."
 		}

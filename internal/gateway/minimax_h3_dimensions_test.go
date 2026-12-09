@@ -60,7 +60,7 @@ func TestMiniMaxH3ResolvedCanvasSurvivesPhotoSettings(t *testing.T) {
 					if conditioning["width"] != width || conditioning["height"] != height {
 						t.Fatalf("photo settings replaced video canvas: %vx%v, want %dx%d", conditioning["width"], conditioning["height"], width, height)
 					}
-					if width%32 != 0 || height%32 != 0 || min(width, height) != quality/32*32 {
+					if width%32 != 0 || height%32 != 0 || min(width, height) != min(quality, miniMaxH3MaxNativeQuality)/32*32 {
 						t.Fatal("invalid video canvas")
 					}
 					if mode == miniMaxH3FrameMode {
@@ -139,24 +139,17 @@ func TestMiniMaxRotatedVideoCanvasForEveryPreset(t *testing.T) {
 }
 
 func TestAIHubCanvasLimitsUseResolvedReferenceDimensions(t *testing.T) {
-	for _, tc := range []struct {
-		quality int
-		reject  bool
-	}{{720, false}, {1440, true}} {
+	for _, quality := range []int{720, 1080, 1440} {
 		in := aiHubTestInput(t)
 		in.InputImage = ""
 		in.Width, in.Height = 4096, 4096
-		in.VideoQuality, in.VideoRTXEnabled, in.VideoRTXScale = tc.quality, true, 2
+		in.VideoQuality, in.VideoRTXEnabled, in.VideoRTXScale = quality, true, 2
 		in.videoReferenceDisplay = [2]int{1080, 1920}
 		err := normalizeAIHubWithCanvas(&in, func() error {
 			return (&App{}).resolveMiniMaxH3ReferenceDimensions(context.Background(), &in)
 		})
-		if tc.reject {
-			if err == nil || !strings.Contains(err.Error(), "после апскейла") {
-				t.Fatalf("%dp: expected final upscale size error, got %v", tc.quality, err)
-			}
-		} else if err != nil || in.Width != 704 || in.Height != 1280 {
-			t.Fatalf("%dp: got %dx%d (%v), want 704x1280", tc.quality, in.Width, in.Height, err)
+		if err != nil || in.VideoQuality != 720 || in.Width != 704 || in.Height != 1280 {
+			t.Fatalf("%dp: got %dp canvas %dx%d (%v), want 720p 704x1280", quality, in.VideoQuality, in.Width, in.Height, err)
 		}
 	}
 }

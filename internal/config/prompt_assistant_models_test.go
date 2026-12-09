@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -38,5 +39,21 @@ func TestPromptAssistantModelCatalog(t *testing.T) {
 	cfg, err := Load()
 	if err != nil || len(cfg.PromptAssistantModels) != 1 || cfg.PromptAssistantModels[0].ID != "gemma-31b" {
 		t.Fatal("catalog not loaded", cfg.PromptAssistantModels, err)
+	}
+}
+
+func TestQwen4PromptAssistantProfile(t *testing.T) {
+	raw, err := os.ReadFile("../../integrations/prompt-assistant/qwen4.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const gemma = `{"id":"gemma-31b","label":"Gemma 31B","model":"huihui_ai/gemma-4-abliterated:31b"}`
+	models, err := parsePromptAssistantModels("[" + gemma + "," + string(raw) + "]")
+	if err != nil || len(models) != 2 {
+		t.Fatal(models, err)
+	}
+	const qwen = "qwen4-uncensored:35b-a3b-q6-k"
+	if models[0].ID != "gemma-31b" || models[1].ID != "qwen4-35b-a3b-q6" || models[1].Model != qwen || models[1].VisionModel != qwen || models[1].ReasoningNumPredict != 8192 {
+		t.Fatal(models)
 	}
 }

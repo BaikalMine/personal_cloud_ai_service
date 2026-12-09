@@ -20,7 +20,7 @@ func TestWorkflowManifestCatalogIsValid(t *testing.T) {
 	if !ok {
 		t.Fatal("MiniMax H3 manifest is missing")
 	}
-	if manifest.Version != "7" || manifest.maximumInput("image") != 4 || manifest.requiresInput("image") {
+	if manifest.Version != "12" || manifest.maximumInput("image") != 4 || manifest.requiresInput("image") {
 		t.Fatalf("unexpected MiniMax manifest summary: %#v", manifest)
 	}
 	body, err := json.Marshal(workflowManifestCatalogValue())
@@ -243,6 +243,9 @@ func TestWorkflowManifestRequiredClassesExistInCompatibilityFixture(t *testing.T
 		info[classType] = node
 	}
 	for classType, node := range loadObjectInfoFixture(t, "minimax-rtx-interpolation.json").Nodes {
+		info[classType] = node
+	}
+	for classType, node := range loadObjectInfoFixture(t, "minimax-h3-v12.json").Nodes {
 		info[classType] = node
 	}
 	for classType, node := range loadObjectInfoFixture(t, "minimax-h3-image.json").Nodes {

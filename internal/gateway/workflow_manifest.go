@@ -220,12 +220,12 @@ func workflowManifestForInput(input generationForm) (workflowManifest, bool) {
 func miniMaxH3WorkflowManifest() workflowManifest {
 	return workflowManifest{
 		ID:                "minimax-h3-video",
-		Version:           "7",
+		Version:           "12",
 		DefinitionID:      "minimax-h3-video",
 		TemplateID:        "minimax-h3-video",
 		Family:            modelFamilyMiniMaxH3,
-		Name:              "MiniMax H3: видео",
-		Description:       "Видео из текста, по ключевым кадрам или по фото-, видео- и аудиореференсам.",
+		Name:              "MiniMax H3 V12: видео",
+		Description:       "Видео из текста, по ключевым кадрам или референсам. Опции V12: Face Pass, Audio Sync, RefMods, RelayVSR и Detailer.",
 		ModelFamilies:     []string{modelFamilyMiniMaxH3},
 		ModelCapabilities: []string{"video_integrated_turbo", "video_reference_only", "video_beta5", "video_beta6"},
 		ModeParameter:     "video_mode",
@@ -237,7 +237,7 @@ func miniMaxH3WorkflowManifest() workflowManifest {
 			{
 				ID: "frames", Name: "T2VA / I2VA / FL2VA · текст и точные кадры", Default: true,
 				Description:     "Текст создаёт ролик; одно фото фиксирует первый кадр, два фото фиксируют начало и финал.",
-				InputLimits:     map[string]workflowLimit{"image": {Minimum: 0, Maximum: 2}, "audio": {Minimum: 0, Maximum: 0}, "video": {Minimum: 0, Maximum: 0}},
+				InputLimits:     map[string]workflowLimit{"image": {Minimum: 0, Maximum: 2}, "audio": {Minimum: 0, Maximum: 1}, "video": {Minimum: 0, Maximum: 0}},
 				RequiredClasses: []string{"MiniMaxH3ImageToVideo", "LCImageMaskResize"},
 				ModelConditions: []workflowCondition{{Field: "video_reference_only", Operator: "equals", Value: false}},
 			},
@@ -276,9 +276,16 @@ func miniMaxH3WorkflowManifest() workflowManifest {
 			{ID: "photo_motion", Name: "Сцена и персонаж с фото", ToggleParameter: "video_photo_motion", RequiredClasses: miniMaxPhotoMotionClasses(), Order: 106},
 			{ID: "photo_motion_parts", Name: "Генерировать фрагментами", ToggleParameter: "video_photo_motion_parts", Conditions: []workflowCondition{{Field: "video_photo_motion", Operator: "equals", Value: true}}, RequiredClasses: []string{miniMaxPhotoMotionLoopClass, "MiniMaxH3DanceMotionSourceEXPT8"}, Order: 107},
 			{ID: "color_match", Name: "ColorMatch", Description: "Приведение палитры к первому фото.", ToggleParameter: "video_color_match", RequiredClasses: []string{"LCColorMatch"}, Order: 110},
-			{ID: "rife", Name: "RIFE", Description: "Интерполяция кадров для повышения FPS.", ToggleParameter: "video_rife_enabled", Conditions: []workflowCondition{{Field: "video_interpolation_engine", Operator: "equals", Value: "rife"}}, RequiredClasses: []string{"RIFE VFI"}, Order: 120},
+			{ID: "rife", Name: "RIFE", Description: "Интерполяция кадров для повышения FPS.", ToggleParameter: "video_rife_enabled", Conditions: []workflowCondition{{Field: "video_interpolation_engine", Operator: "equals", Value: "rife"}, {Field: "video_rife_checkpoint", Operator: "not_equals", Value: "rife426.pth"}}, RequiredClasses: []string{"RIFE VFI"}, Order: 120},
+			{ID: "rife426", Name: "RIFE 4.26", ToggleParameter: "video_rife_enabled", Conditions: []workflowCondition{{Field: "video_interpolation_engine", Operator: "equals", Value: "rife"}, {Field: "video_rife_checkpoint", Operator: "equals", Value: "rife426.pth"}}, RequiredClasses: []string{"LCFrameInterpolate"}, Order: 120},
 			{ID: "rtx_interpolation", Name: "RTX Frame Generation", ToggleParameter: "video_rife_enabled", Conditions: []workflowCondition{{Field: "video_interpolation_engine", Operator: "equals", Value: "rtx"}}, RequiredClasses: []string{"RTXVideoFrameGeneration", "ImageFromBatch", "TrimAudioDuration"}, Order: 121},
 			{ID: "rtx", Name: "RTX Super Resolution", Description: "Финальный NVIDIA-апскейл ролика.", ToggleParameter: "video_rtx_enabled", RequiredClasses: []string{"RTXVideoSuperResolution"}, Order: 130},
+			{ID: "v12_post", Name: "Апскейл RelayVSR", ToggleParameter: "video_v12_post", RequiredClasses: []string{"LCRelayVSRUpscale", "LCSaveVideo"}, Order: 135},
+			{ID: "v12_detailer", Name: "V12 Detailer", ToggleParameter: "video_v12_detailer", RequiredClasses: miniMaxV12DetailerClasses(), Order: 136},
+			{ID: "v12_face", Name: "Face Pass", ToggleParameter: "video_v12_face", RequiredClasses: []string{"LCH3FacePass"}, Order: 115},
+			{ID: "v12_audio_sync", Name: "Audio Sync", ToggleParameter: "video_v12_audio_sync", RequiredClasses: []string{"LCH3AudioSync", "LoadAudio", "TrimAudioDuration"}, Order: 95},
+			{ID: "v12_refmod_1", Name: "RefMod 1", Conditions: []workflowCondition{{Field: "video_v12_refmod_1", Operator: "not_empty", Value: true}}, RequiredClasses: []string{"LCH3RefModLoad", "LCH3RefModApply"}, Order: 92},
+			{ID: "v12_refmod_2", Name: "RefMod 2", Conditions: []workflowCondition{{Field: "video_v12_refmod_2", Operator: "not_empty", Value: true}}, RequiredClasses: []string{"LCH3RefModLoad", "LCH3RefModApply"}, Order: 93},
 			{ID: "sharpen", Name: "Image Sharpen", Description: "Финальная резкость после остальных стадий.", ToggleParameter: "video_sharpen_enabled", RequiredClasses: []string{"ImageSharpenKJ"}, Order: 140},
 		},
 		QualityProfiles: []workflowQualityProfileManifest{
@@ -309,14 +316,14 @@ func miniMaxH3WorkflowManifest() workflowManifest {
 				},
 			},
 		},
-		Output: workflowOutputManifest{Kinds: []string{"video", "audio"}, Container: "mp4", VideoCodec: "h264", PixelFormat: "yuv420p", FrameRate: miniMaxH3VideoFPS, GeneratedAudio: true, Postprocessing: []string{"color_match", "rife", "rtx_interpolation", "rtx", "sharpen"}},
+		Output: workflowOutputManifest{Kinds: []string{"video", "audio"}, Container: "mp4", VideoCodec: "h264", PixelFormat: "yuv420p", FrameRate: miniMaxH3VideoFPS, GeneratedAudio: true, Postprocessing: []string{"color_match", "rife", "rife426", "rtx_interpolation", "rtx", "sharpen", "v12_face", "v12_post"}},
 	}
 }
 
 func miniMaxH3WorkflowParameters() []workflowParameterManifest {
 	return []workflowParameterManifest{
 		enumWorkflowParameter("video_mode", "VideoMode", "Режим", "source", "frames", option("frames", "T2VA / I2VA / FL2VA · текст и точные кадры"), option("references", "REF2VA · промт и свободные референсы")),
-		enumWorkflowParameter("video_quality", "VideoQuality", "Качество", "source", 720, option(360, "360p"), option(480, "480p"), option(720, "720p"), option(1080, "1080p"), option(1440, "1440p")),
+		enumWorkflowParameter("video_quality", "VideoQuality", "Нативное качество", "source", 720, option(360, "360p"), option(480, "480p"), option(720, "720p")),
 		integerWorkflowParameter("video_duration_seconds", "VideoDurationSeconds", "Длительность", "source", 5, 5, 60, 1),
 		booleanWorkflowParameter("video_long_enabled", "VideoLongEnabled", "Длинное видео", "source", false),
 		integerWorkflowParameter("video_long_parts", "VideoLongParts", "Части по 15 секунд", "source", 2, 2, miniMaxLongMaximumParts, 1),
@@ -384,6 +391,20 @@ func miniMaxH3WorkflowParameters() []workflowParameterManifest {
 		booleanWorkflowParameter("video_rife_ensemble", "VideoRIFEEnsemble", "RIFE Ensemble", "postprocessing", true),
 		booleanWorkflowParameter("video_rife_compile", "VideoRIFECompile", "Компиляция RIFE", "postprocessing", true),
 		booleanWorkflowParameter("video_rtx_enabled", "VideoRTXEnabled", "Финальный RTX апскейл", "postprocessing", false),
+		booleanWorkflowParameter("video_v12_post", "VideoV12Post", "RelayVSR 2×", "postprocessing", false),
+		booleanWorkflowParameter("video_v12_detailer", "VideoV12Detailer", "V12 Detailer", "postprocessing", false),
+		enumWorkflowParameter("video_v12_detailer_quality", "VideoV12DetailerQuality", "Разрешение Detailer", "postprocessing", miniMaxDetailerDefaultQuality,
+			option(720, "720p"), option(1080, "1080p"), option(1440, "1440p · Experimental")),
+		booleanWorkflowParameter("video_v12_face", "VideoV12Face", "Face Pass", "postprocessing", false),
+		booleanWorkflowParameter("video_v12_audio_sync", "VideoV12AudioSync", "Audio Sync", "source", false),
+		numberWorkflowParameter("video_v12_audio_start", "VideoV12AudioStart", "Начало дорожки", "source", 0, 0, 60, 0.1),
+		enumWorkflowParameter("video_v12_audio_short", "VideoV12AudioShort", "Короткая дорожка", "source", "silence", option("silence", "Тишина"), option("loop", "Повтор")),
+		stringWorkflowParameter("video_v12_refmod_1", "VideoV12RefMod1", "RefMod 1", "source", "", 240),
+		stringWorkflowParameter("video_v12_refmod_2", "VideoV12RefMod2", "RefMod 2", "source", "", 240),
+		enumWorkflowParameter("video_v12_ref_use_1", "VideoV12RefUse1", "Входы RefMod 1", "source", "everything", option("everything", "Всё"), option("pictures", "Внешность"), option("voice", "Голос")),
+		enumWorkflowParameter("video_v12_ref_use_2", "VideoV12RefUse2", "Входы RefMod 2", "source", "everything", option("everything", "Всё"), option("pictures", "Внешность"), option("voice", "Голос")),
+		numberWorkflowParameter("video_v12_ref_strength_1", "VideoV12RefStrength1", "Сила RefMod 1", "source", 1, 0, 1, 0.05),
+		numberWorkflowParameter("video_v12_ref_strength_2", "VideoV12RefStrength2", "Сила RefMod 2", "source", 1, 0, 1, 0.05),
 		numberWorkflowParameter("video_rtx_scale", "VideoRTXScale", "Масштаб RTX", "postprocessing", 2, 1, 2, 0.1),
 		enumWorkflowParameter("video_rtx_quality", "VideoRTXQuality", "Качество RTX", "postprocessing", "ULTRA", option("LOW", "Low"), option("MEDIUM", "Medium"), option("HIGH", "High"), option("ULTRA", "Ultra")),
 		booleanWorkflowParameter("video_color_match", "VideoColorMatch", "Палитра референса", "postprocessing", false),
@@ -693,6 +714,9 @@ func applyWorkflowManifestForm(manifest workflowManifest, values url.Values, inp
 		case workflowParameterEnum:
 			if field.Kind() == reflect.Int {
 				value, err = strconv.ParseInt(raw, 10, 64)
+				if err == nil && parameter.Target == "VideoQuality" {
+					value = int64(migrateMiniMaxH3NativeQuality(int(value.(int64))))
+				}
 			} else {
 				value = raw
 			}
