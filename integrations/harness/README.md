@@ -249,6 +249,9 @@ and plugins use checked-in lockfiles; Alpine packages are not pinned to a
 repository snapshot. Building does not deploy or restart production.
 The old incremental Dockerfiles and release scripts refer to historical images;
 they are not the rc.5 build chain.
+For the historical `rea.Dockerfile` only, use the repository root as the build
+context and pass `--build-context ghidra=<archive-directory>` to BuildKit.
+Use the same pinned archive as above; do not copy it into the source tree.
 `ui/build.mjs` assembles human-maintained dictionaries and styles without a new
 production dependency. `tools/extract-locales.cjs` reads the public installed
 client bundles through Acorn; `tools/verify-locales.cjs` verifies exact key and
