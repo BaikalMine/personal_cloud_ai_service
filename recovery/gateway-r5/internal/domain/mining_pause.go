@@ -20,5 +20,6 @@ type QuickGenerationMiningLease struct {
 	ProcessName        string
 	ResumeMining       bool
 	ResumeReady        bool
+	ResumeStartClaimed bool
 	CreatedAt          time.Time
 }

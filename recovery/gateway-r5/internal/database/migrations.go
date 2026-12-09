@@ -1631,6 +1631,7 @@ var migrationCatalog = []migration{
 	loraAutoVerificationMigration,
 	loraAutoVerificationPlanMigration,
 	characterDatasetAccessMigration,
+	miningResumeClaimMigration,
 }
 
 func Migrate(ctx context.Context, db *sql.DB) error {
