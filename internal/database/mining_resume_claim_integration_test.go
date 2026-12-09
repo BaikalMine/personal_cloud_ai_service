@@ -6,13 +6,19 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"ai-access-gateway/internal/testdb"
 )
 
 func TestMigration107MiningResumeBackfill(t *testing.T) {
-	if os.Getenv("R5_MINING_LOCAL_PG_TEST") != "1" {
-		t.Skip("enable only for a disposable PostgreSQL cluster on 127.0.0.1:55487")
+	dsn := os.Getenv("TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("TEST_DATABASE_URL is not set")
 	}
-	db, err := sql.Open("postgres", "host=127.0.0.1 port=55487 dbname=postgres user=postgres sslmode=disable")
+	if _, err := testdb.DisposableURL(dsn); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("postgres", dsn)
 	if err != nil {
 		t.Fatal(err)
 	}

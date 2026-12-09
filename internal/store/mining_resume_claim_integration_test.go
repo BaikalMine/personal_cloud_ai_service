@@ -1,24 +1,30 @@
 package store
 
 import (
-	"ai-access-gateway/internal/domain"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
-	_ "github.com/lib/pq"
 	"os"
 	"sync"
 	"testing"
 	"time"
+
+	"ai-access-gateway/internal/domain"
+	"ai-access-gateway/internal/testdb"
+	_ "github.com/lib/pq"
 )
 
-// A fresh synthetic schema in an explicitly enabled disposable loopback database.
+// A fresh synthetic schema in the explicitly configured disposable test database.
 func TestOrdinaryMiningResumePostgres(t *testing.T) {
-	if os.Getenv("R5_MINING_LOCAL_PG_TEST") != "1" {
-		t.Skip("enable only for a disposable PostgreSQL cluster on 127.0.0.1:55487")
+	dsn := os.Getenv("TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("TEST_DATABASE_URL is not set")
 	}
-	dsn := "host=127.0.0.1 port=55487 user=postgres dbname=postgres sslmode=disable"
+	source, err := testdb.DisposableURL(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
 	admin, err := sql.Open("postgres", dsn)
 	if err != nil {
 		t.Fatal(err)
@@ -29,7 +35,10 @@ func TestOrdinaryMiningResumePostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer admin.Exec("DROP SCHEMA " + schema + " CASCADE")
-	db, err := sql.Open("postgres", dsn+" search_path="+schema)
+	query := source.Query()
+	query.Set("search_path", schema)
+	source.RawQuery = query.Encode()
+	db, err := sql.Open("postgres", source.String())
 	if err != nil {
 		t.Fatal(err)
 	}
