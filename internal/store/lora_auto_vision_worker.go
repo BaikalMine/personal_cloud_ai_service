@@ -17,10 +17,11 @@ type AutoVisionCandidate struct {
 
 // AutoVisionSchemaReady requires coordinated, recorded migrations; merely
 // creating similarly named tables is not sufficient to enable either worker.
+// 125 is provisional and intentionally absent from the real catalog.
 func (s *Store) AutoVisionSchemaReady(ctx context.Context) (bool, error) {
 	var count int
-	err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM schema_migrations WHERE (version,name) IN ((104,'lora_auto_verification_progress'),(105,'lora_auto_verification_plans'),(106,'lora_auto_verification_inference'),(108,'lora_auto_verification_finalization'))`).Scan(&count)
-	return count == 4, err
+	err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM schema_migrations WHERE (version,name) IN ((104,'lora_auto_verification_progress'),(105,'lora_auto_verification_plans'),(106,'character_dataset_access'),(107,'ordinary_mining_resume_claim'),(125,'lora_auto_verification_inference'),(108,'lora_auto_verification_finalization'))`).Scan(&count)
+	return count == 6, err
 }
 
 // WithAutoVisionWorker serializes cycles across gateways. A caller must fence

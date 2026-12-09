@@ -14,12 +14,12 @@ import (
 )
 
 func TestLoraPrivatePreviewMigrationDormant(t *testing.T) {
-	if loraPrivatePreviewMigration.version != 107 || len(loraPrivatePreviewMigration.statements) != 8 {
+	if loraPrivatePreviewMigration.version != 126 || len(loraPrivatePreviewMigration.statements) != 8 {
 		t.Fatal("unexpected migration definition")
 	}
 	for _, item := range migrationCatalog {
-		if item.version == 107 {
-			t.Fatal("private previews must stay dormant while 106 is reserved")
+		if item.name == loraPrivatePreviewMigration.name || item.version == loraPrivatePreviewMigration.version {
+			t.Fatal("private previews must stay dormant on the R5 candidate")
 		}
 	}
 }

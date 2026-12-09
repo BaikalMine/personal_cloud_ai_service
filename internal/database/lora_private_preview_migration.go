@@ -1,7 +1,8 @@
 package database
 
-// Deliberately unregistered: migration 106 is reserved and cannot be skipped.
-var loraPrivatePreviewMigration = migration{version: 107, name: "lora_private_previews", statements: []string{
+// Provisional fixture marker only: deployed 106 and ordinary-mining 107 are immutable.
+// Do not register this draft without reviewing its dependent approval schema.
+var loraPrivatePreviewMigration = migration{version: 126, name: "lora_private_previews", statements: []string{
 	`ALTER TABLE content_events DROP CONSTRAINT content_events_service_check,
  ADD CONSTRAINT content_events_service_check CHECK(service IN ('comfyui','openwebui','ollama','lora_preview'))`,
 	`ALTER TABLE content_events DROP CONSTRAINT content_events_kind_check,

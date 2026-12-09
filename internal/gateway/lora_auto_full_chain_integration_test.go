@@ -39,7 +39,7 @@ func TestAutoVerificationFullChainMockIntegration(t *testing.T) {
 	for _, m := range []struct {
 		version int
 		name    string
-	}{{106, "lora_auto_verification_inference"}, {108, "lora_auto_verification_finalization"}} {
+	}{{125, "lora_auto_verification_inference"}, {108, "lora_auto_verification_finalization"}} {
 		result, err := f.db.Exec(`INSERT INTO schema_migrations(version,name,checksum) VALUES($1,$2,$3) ON CONFLICT(version) DO NOTHING`, m.version, m.name, strings.Repeat("0", 64))
 		if err != nil {
 			t.Fatal(err)

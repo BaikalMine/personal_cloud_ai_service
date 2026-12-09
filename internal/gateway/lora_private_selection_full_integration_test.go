@@ -128,8 +128,8 @@ func TestPrivateSelectionPersistenceRetentionAndRetryIntegration(t *testing.T) {
 	if err := database.Migrate(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	applyPrivatePreviewTestMigration(t, ctx, db, "lora_auto_verification_inference_migration.go", 106)
-	applyPrivatePreviewTestMigration(t, ctx, db, "lora_private_preview_migration.go", 107)
+	applyPrivatePreviewTestMigration(t, ctx, db, "lora_auto_verification_inference_migration.go", 0)
+	applyPrivatePreviewTestMigration(t, ctx, db, "lora_private_preview_migration.go", 126)
 	applyPrivatePreviewTestMigration(t, ctx, db, "lora_auto_verification_finalization_migration.go", 108)
 	applyPrivatePreviewTestMigration(t, ctx, db, "lora_private_approval_migration.go", 109)
 	applyPrivatePreviewTestMigration(t, ctx, db, "lora_auto_vision_items_migration.go", 110)
