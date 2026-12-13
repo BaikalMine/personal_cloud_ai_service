@@ -12,8 +12,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"ai-access-gateway/internal/domain"
+	"ai-access-gateway/internal/loratraining"
 	"ai-access-gateway/internal/store"
 )
 
@@ -27,7 +29,7 @@ func loraDatasetTrainingCaptions(manifest domain.LoraDatasetManifest) ([]domain.
 	images := make([]domain.LoraDatasetImage, 0, len(manifest.Images))
 	values := make([]string, 0, len(manifest.Images))
 	for _, item := range manifest.Images {
-		if !item.Excluded {
+		if item.InTraining() {
 			images = append(images, item)
 			values = append(values, item.Caption)
 		}
@@ -42,7 +44,41 @@ func loraDatasetTrainingCaptions(manifest domain.LoraDatasetManifest) ([]domain.
 	return images, captions, nil
 }
 
+func (a *App) loraTrainingSnapshotSettings(ctx context.Context, job domain.LoraTrainingJob) (settings domain.LoraDatasetSettings, err error) {
+	if job.DatasetSnapshotID == "" {
+		return settings, nil
+	}
+	if job.UserID == nil || job.DatasetSnapshotHash == "" {
+		return settings, errors.New("dataset snapshot binding is unavailable")
+	}
+	snapshot, err := a.store.LoraDatasetSnapshot(ctx, *job.UserID, job.DatasetSnapshotID)
+	if err != nil {
+		return settings, err
+	}
+	if snapshot.Hash != job.DatasetSnapshotHash {
+		return settings, errors.New("dataset snapshot binding changed")
+	}
+	manifest, err := a.decodeLoraDatasetManifest(snapshot.ManifestCipher)
+	if err != nil {
+		return settings, err
+	}
+	encoded, err := json.Marshal(manifest)
+	if err != nil {
+		return settings, err
+	}
+	hash := sha256.Sum256(encoded)
+	clear(encoded)
+	if hex.EncodeToString(hash[:]) != snapshot.Hash {
+		return settings, errors.New("dataset snapshot integrity check failed")
+	}
+	return manifest.Settings, nil
+}
+
 func (a *App) writeLoraDatasetTrainingArchive(ctx context.Context, snapshot domain.LoraDatasetSnapshot, target string) (int, error) {
+	return a.writeLoraDatasetTrainingArchiveWithReferences(ctx, snapshot, target, false)
+}
+
+func (a *App) writeLoraDatasetTrainingArchiveWithReferences(ctx context.Context, snapshot domain.LoraDatasetSnapshot, target string, compare bool) (int, error) {
 	manifest, err := a.decodeLoraDatasetManifest(snapshot.ManifestCipher)
 	if err != nil {
 		return 0, err
@@ -59,6 +95,22 @@ func (a *App) writeLoraDatasetTrainingArchive(ctx context.Context, snapshot doma
 	images, captions, err := loraDatasetTrainingCaptions(manifest)
 	if err != nil {
 		return 0, err
+	}
+	referenceHashes := make(map[string]bool)
+	var references []domain.LoraDatasetAsset
+	for _, item := range manifest.Images {
+		if !item.ReferenceOnly {
+			continue
+		}
+		asset, err := a.store.LoraSnapshotAsset(ctx, snapshot.UserID, snapshot.ID, snapshot.Hash, item.AssetID, snapshot.ManifestCipher)
+		if err != nil {
+			return 0, err
+		}
+		if referenceHashes[asset.Hash] {
+			return 0, datasetInputError("Среди эталонов есть одинаковые изображения.")
+		}
+		referenceHashes[asset.Hash] = true
+		references = append(references, asset)
 	}
 	file, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
@@ -81,6 +133,9 @@ func (a *App) writeLoraDatasetTrainingArchive(ctx context.Context, snapshot doma
 		asset, err := a.store.LoraDatasetAsset(ctx, snapshot.UserID, item.AssetID)
 		if err != nil {
 			return 0, err
+		}
+		if referenceHashes[asset.Hash] {
+			return 0, datasetInputError("Эталон дублирует обучающий кадр. Оставьте изображение только в одной роли.")
 		}
 		total += asset.SizeBytes
 		if total > domain.LoraDatasetMaxBytes {
@@ -126,6 +181,37 @@ func (a *App) writeLoraDatasetTrainingArchive(ctx context.Context, snapshot doma
 			return 0, err
 		}
 	}
+	if compare {
+		if len(references) == 0 || len(references) > domain.LoraDatasetMaxReferences {
+			return 0, datasetInputError("Для сравнения версий добавьте от одного до четырёх отдельных эталонов.")
+		}
+		for i, asset := range references {
+			original, err := a.materializeLoraDatasetAsset(ctx, asset)
+			if err != nil {
+				return 0, err
+			}
+			data, err := io.ReadAll(io.LimitReader(original, maxLoraTrainingImageBytes+1))
+			if err = errors.Join(err, original.Close()); err != nil {
+				clear(data)
+				return 0, err
+			}
+			image, _, err := prepareAutoVisionSource(data, asset.MIMEType, asset.Hash)
+			if err != nil {
+				return 0, datasetInputError("Не удалось подготовить эталон для сравнения версий.")
+			}
+			extension := map[string]string{"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}[image.MIMEType]
+			header := &zip.FileHeader{Name: fmt.Sprintf("comparison-references/%d.%s", i+1, extension), Method: zip.Store}
+			header.SetMode(0o600)
+			entry, err := archive.CreateHeader(header)
+			if err == nil {
+				_, err = entry.Write(image.Data)
+			}
+			clear(image.Data)
+			if err != nil {
+				return 0, err
+			}
+		}
+	}
 	if err := archive.Close(); err != nil {
 		return 0, err
 	}
@@ -143,7 +229,59 @@ func (a *App) writeLoraDatasetTrainingArchive(ctx context.Context, snapshot doma
 	return len(images), nil
 }
 
-func (a *App) handleLoraDatasetTraining(w http.ResponseWriter, r *http.Request, row domain.LoraDatasetRow, revision int64) {
+type loraAutoVerificationRequest struct {
+	ImageLimit int    `json:"image_limit"`
+	Prompt     string `json:"prompt,omitempty"`
+	Seed       string `json:"seed,omitempty"`
+}
+
+func (a *App) makeLoraAutoVerificationPlan(userID int64, publicID, prompt string, request *loraAutoVerificationRequest) (*domain.LoraAutoVerificationPlan, error) {
+	if request == nil {
+		return nil, nil
+	}
+	if request.ImageLimit < 3 || request.ImageLimit > 600 {
+		return nil, datasetInputError("Общий лимит автопроверки должен быть от 3 до 600 изображений.")
+	}
+	if len([]rune(request.Prompt)) > 2000 {
+		return nil, datasetInputError("Тестовый промпт должен содержать не больше 2000 символов.")
+	}
+	testPrompt, seed := strings.TrimSpace(request.Prompt), strings.TrimSpace(request.Seed)
+	if testPrompt != "" {
+		testPrompt = ensureLoraCaptionTrigger(prompt, testPrompt)
+	} else {
+		testPrompt = prompt
+	}
+	if seed == "" {
+		seed = "42"
+	}
+	plan, err := domain.NormalizeLoraVerificationPlan(domain.LoraVerificationPlan{Version: 1, Cases: []domain.LoraVerificationCase{{Prompt: testPrompt, Seed: seed}}, Weights: []string{"1"}})
+	if err != nil {
+		return nil, datasetInputError("Не удалось подготовить план автопроверки.")
+	}
+	plain, err := json.Marshal(plan)
+	if err != nil {
+		return nil, err
+	}
+	sum := sha256.Sum256(plain)
+	cipher, err := a.contentCipher.EncryptBytesWithAAD(plain, []byte(fmt.Sprintf("lora-auto-plan:v1:%d:%s", userID, publicID)))
+	if err != nil {
+		return nil, err
+	}
+	return &domain.LoraAutoVerificationPlan{ImageLimit: request.ImageLimit, PlanCipher: cipher, PlanSHA256: hex.EncodeToString(sum[:])}, nil
+}
+
+func (a *App) handleLoraDatasetTraining(w http.ResponseWriter, r *http.Request, row domain.LoraDatasetRow, revision int64, auto *loraAutoVerificationRequest) {
+	if auto != nil && !a.loraAutoVerificationConfigured() {
+		writeGenerationError(w, http.StatusConflict, "Автопроверка пока недоступна. Обучение не запущено.")
+		return
+	}
+	if auto != nil {
+		ready, err := a.store.AutoLoraFeatureSchemaReady(r.Context())
+		if err != nil || !ready {
+			writeGenerationError(w, http.StatusConflict, "Автопроверка пока недоступна. Обучение не запущено.")
+			return
+		}
+	}
 	if row.Revision != revision {
 		writeLoraDatasetError(w, store.ErrLoraDatasetConflict)
 		return
@@ -158,7 +296,8 @@ func (a *App) handleLoraDatasetTraining(w http.ResponseWriter, r *http.Request, 
 		writeLoraDatasetError(w, datasetInputError(err.Error()))
 		return
 	}
-	if _, _, err := loraDatasetTrainingCaptions(manifest); err != nil {
+	included, _, err := loraDatasetTrainingCaptions(manifest)
+	if err != nil {
 		writeLoraDatasetError(w, err)
 		return
 	}
@@ -167,10 +306,30 @@ func (a *App) handleLoraDatasetTraining(w http.ResponseWriter, r *http.Request, 
 		writeLoraDatasetError(w, datasetInputError("Выберите пресет обучения."))
 		return
 	}
+	steps, ok := manifest.Settings.TrainingSteps(preset.Steps, len(included))
+	if !ok {
+		writeLoraDatasetError(w, datasetInputError(fmt.Sprintf("Бюджет обучения для этого набора должен составлять от %d до %d шагов.", domain.LoraTrainingMinSteps, domain.LoraTrainingMaxSteps)))
+		return
+	}
 	profile, err := a.readyLoraTrainingProfile(r.Context(), form.ProfileID)
 	if err != nil {
 		writeGenerationError(w, http.StatusConflict, err.Error())
 		return
+	}
+	if manifest.Settings.SaveCheckpoints && profile.CheckpointsProtocol != loratraining.CheckpointsProtocol {
+		writeGenerationError(w, http.StatusConflict, "Агент обучения пока не поддерживает сохранение промежуточных версий.")
+		return
+	}
+	compare := len(manifest.Settings.CheckpointCases) != 0
+	if compare && (!a.checkpointComparisonAvailable(a.currentUser(r)) || !profile.CheckpointComparison || !hasLoraHeldOutReferences(manifest)) {
+		writeGenerationError(w, http.StatusConflict, "Для сравнения нужны отдельные эталоны и профиль обучения с поддержкой сравнения.")
+		return
+	}
+	if compare {
+		if _, err := trainingCheckpointPlan(manifest.Settings, form.TriggerWord); err != nil {
+			writeLoraDatasetError(w, datasetInputError("Проверьте промпты и сиды сравнения."))
+			return
+		}
 	}
 	_, hash, err := a.encryptLoraDatasetManifest(manifest)
 	if err != nil {
@@ -184,6 +343,11 @@ func (a *App) handleLoraDatasetTraining(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	publicID := newRequestID()
+	autoPlan, err := a.makeLoraAutoVerificationPlan(user.ID, publicID, form.TriggerWord, auto)
+	if err != nil {
+		writeLoraDatasetError(w, err)
+		return
+	}
 	workspace := filepath.Join(a.mediaSpoolDir(), "lora-training", publicID)
 	if err := os.MkdirAll(workspace, 0o700); err != nil {
 		writeLoraDatasetError(w, err)
@@ -196,9 +360,13 @@ func (a *App) handleLoraDatasetTraining(w http.ResponseWriter, r *http.Request, 
 		}
 	}()
 	archivePath := filepath.Join(workspace, "dataset.zip")
-	count, err := a.writeLoraDatasetTrainingArchive(r.Context(), snapshot, archivePath)
+	count, err := a.writeLoraDatasetTrainingArchiveWithReferences(r.Context(), snapshot, archivePath, compare)
 	if err != nil {
 		writeLoraDatasetError(w, err)
+		return
+	}
+	if count != len(included) {
+		writeLoraDatasetError(w, errors.New("training archive count differs from dataset"))
 		return
 	}
 	info, err := os.Stat(archivePath)
@@ -207,10 +375,11 @@ func (a *App) handleLoraDatasetTraining(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	job, err := a.store.CreateLoraTrainingJob(r.Context(), domain.CreateLoraTrainingJobParams{
-		PublicID: publicID, UserID: user.ID, UsernameSnapshot: user.Username, RequestID: publicID,
+		AutoVerification: autoPlan,
+		PublicID:         publicID, UserID: user.ID, UsernameSnapshot: user.Username, RequestID: publicID,
 		ProfileID: profile.ID, Family: profile.Family, BaseModel: profile.BaseModel, Name: form.Name, OutputName: form.OutputName,
 		TriggerWord: form.TriggerWord, ConceptType: form.ConceptType, Preset: preset.ID, Resolution: form.Resolution,
-		MaxTrainSteps: preset.Steps, NetworkDim: preset.NetworkDim, NetworkAlpha: preset.NetworkAlpha, LearningRate: preset.LearningRate,
+		MaxTrainSteps: steps, NetworkDim: preset.NetworkDim, NetworkAlpha: preset.NetworkAlpha, LearningRate: preset.LearningRate,
 		Seed: randomTrainingSeed(), SampleCount: count, DatasetBytes: info.Size(), DatasetPath: archivePath,
 		DatasetSnapshotID: snapshot.ID, DatasetSnapshotHash: snapshot.Hash,
 	})
@@ -221,6 +390,35 @@ func (a *App) handleLoraDatasetTraining(w http.ResponseWriter, r *http.Request, 
 	keep = true
 	a.audit(r.Context(), &user.ID, "lora_training_created", "lora_training_job", &job.ID, a.clientIP(r), r.UserAgent(), map[string]any{
 		"profile_id": profile.ID, "family": profile.Family, "samples": count, "preset": preset.ID, "resolution": form.Resolution, "dataset_snapshot_id": snapshot.ID, "dataset_snapshot_hash": snapshot.Hash,
+		"epochs": manifest.Settings.Epochs, "max_steps": steps,
 	})
 	writeJSON(w, http.StatusCreated, map[string]any{"job": loraTrainingJSON(job, nil, false), "version": snapshot})
+}
+
+func trainingCheckpointPlan(settings domain.LoraDatasetSettings, trigger string) (*domain.LoraVerificationPlan, error) {
+	if len(settings.CheckpointCases) == 0 {
+		return nil, nil
+	}
+	cases := append([]domain.LoraVerificationCase(nil), settings.CheckpointCases...)
+	for i := range cases {
+		prompt := strings.TrimSpace(cases[i].Prompt)
+		if prompt == "" || validateGenerationPrompt(prompt) != nil {
+			return nil, domain.ErrLoraVerification
+		}
+		cases[i].Prompt = ensureLoraCaptionTrigger(trigger, prompt)
+	}
+	plan, err := loratraining.CheckpointComparisonPlan(cases)
+	if err != nil {
+		return nil, err
+	}
+	return &plan, nil
+}
+
+// A partial deployment must never accept a plan that cannot reach assessment
+// and private preview; it would spend generation quota without the result.
+func (a *App) loraAutoVerificationConfigured() bool {
+	return a != nil && a.store != nil && a.store.GPUAdmissionDurableFenceEnabled() && a.contentCipher != nil && a.gpuCoordinator != nil &&
+		a.promptAssistant.VisionConfigured() && a.loraTraining.Configured() && a.cfg.LoraAutoBatchWorkerEnabled &&
+		a.cfg.LoraAutoVisionWorkerEnabled && a.cfg.LoraAutoVisionGPUEnabled && a.cfg.LoraPrivateSelectionEnabled &&
+		a.cfg.ComfyGPUGuardRequired && a.cfg.OllamaGPUGuardRequired && a.cfg.MiningFencedCommands
 }

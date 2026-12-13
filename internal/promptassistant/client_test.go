@@ -57,6 +57,56 @@ func TestEnhanceRejectsEmptyPrompt(t *testing.T) {
 	}
 }
 
+func TestCharacterDatasetAssistantBuildsSharedDirectionWithoutImages(t *testing.T) {
+	if ValidProfile(ModeTextToImage, ProfileCharacterDataset) {
+		t.Fatal("dataset profile is only valid for identity edit")
+	}
+	base, _ := url.Parse("http://localhost:11434")
+	client := NewClient(base, "fixture:text").WithVisionModel("fixture:vision", time.Minute, "30s")
+	prepared, err := client.PrepareEnhancementWithEditContext(ModeImageToImage, ProfileCharacterDataset, " ", nil, VideoContext{}, EditContext{
+		DatasetScenes: []string{"Front portrait in soft window light.", "Wide shot outdoors on a cloudy day."},
+	}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body chatRequest
+	if err := json.Unmarshal(prepared.Body, &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Model != "fixture:text" || len(body.Messages) != 2 || len(body.Messages[1].Images) != 0 || !strings.Contains(body.Messages[1].Content, "neutral shared finishing direction") {
+		t.Fatalf("unexpected dataset transport: %+v", body)
+	}
+	for _, text := range []string{"not a complete image prompt", "Do not use Picture tags", "Front portrait in soft window light", "Wide shot outdoors", "empty references array"} {
+		if !strings.Contains(body.Messages[0].Content, text) {
+			t.Errorf("missing dataset instruction: %q", text)
+		}
+	}
+}
+
+func TestCharacterDatasetSceneAssistantSeparatesSceneAndRequestedChange(t *testing.T) {
+	base, _ := url.Parse("http://localhost:11434")
+	client := NewClient(base, "fixture:text")
+	prepared, err := client.PrepareEnhancementWithEditContext(ModeImageToImage, ProfileCharacterScene, "Medium portrait indoors.", nil, VideoContext{}, EditContext{SceneDirection: "Move the setting outdoors."}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body chatRequest
+	if err := json.Unmarshal(prepared.Body, &body); err != nil {
+		t.Fatal(err)
+	}
+	if !prepared.CharacterScene || len(body.Messages) != 2 || !strings.Contains(body.Messages[0].Content, "Rewrite only one Krea2 Identity Edit scene") || len(body.Messages[1].Images) != 0 {
+		t.Fatal("scene profile instructions and response metadata were not selected")
+	}
+	var fields map[string]string
+	if err := json.Unmarshal([]byte(body.Messages[1].Content), &fields); err != nil || fields["scene"] != "Medium portrait indoors." || fields["requested_change"] != "Move the setting outdoors." {
+		t.Fatalf("wrong scene edit fields: %+v, %v", fields, err)
+	}
+	resultJSON, _ := json.Marshal(map[string]any{"message": Message{Content: strings.Repeat("a", MaxDatasetSceneCharacters+1)}})
+	if _, err := ParseEnhancementResponse(prepared, http.StatusOK, resultJSON); err == nil {
+		t.Fatal("accepted an overlong scene")
+	}
+}
+
 func TestReferenceCorrectionIsUserDataForOnePicture(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body chatRequest
@@ -244,6 +294,7 @@ func TestEnhanceVideoUsesMiniMaxContextForReferenceAudio(t *testing.T) {
 			t.Fatal(err)
 		}
 		system := body.Messages[0].Content
+		_, structured := body.Format.(map[string]any)
 		if !strings.Contains(system, "dedicated MiniMax H3 REF2VA prompt assistant") ||
 			!strings.Contains(system, "prompt-driven Ref2VA with 2 attached image reference") ||
 			!strings.Contains(system, "subject_definitions, summary, retention_analysis, detailed_description, overall_soundscape, non_diegetic_music") ||
@@ -252,16 +303,16 @@ func TestEnhanceVideoUsesMiniMaxContextForReferenceAudio(t *testing.T) {
 			!strings.Contains(system, "<Video 1> reference is attached") ||
 			!strings.Contains(system, "<Picture 1> (attached image 1): the base scene") ||
 			!strings.Contains(system, "<Picture 2> (attached image 2): the person or character's identity") ||
-			!strings.Contains(system, "at least three concrete visible attributes") ||
+			!strings.Contains(system, "Carry only role-relevant retained attributes") ||
 			!strings.Contains(system, "keyframe completion, reference generation, video editing, video continuation, audio reuse, audio reference") ||
 			!strings.Contains(system, "Target 1500-2500 characters for detailed_description") ||
 			!strings.Contains(system, "Danbooru-style tags") ||
 			!strings.Contains(system, "which body part contacts which") ||
 			!strings.Contains(system, "<Subject 1>") ||
-			body.Format != "json" || body.Options.NumPredict != DefaultVideoNumPredict || len(body.Messages[1].Images) != 2 || body.Messages[1].Images[0] != "aW1hZ2UtMQ==" || body.Messages[1].Images[1] != "aW1hZ2UtMg==" {
+			!structured || body.Options.NumPredict != DefaultVideoNumPredict || len(body.Messages[1].Images) != 2 || body.Messages[1].Images[0] != "aW1hZ2UtMQ==" || body.Messages[1].Images[1] != "aW1hZ2UtMg==" {
 			t.Fatalf("wrong MiniMax context: %#v", body)
 		}
-		writeAssistantResponse(t, w, `{"prompt":"summary: a concise video.","references":[{"id":"Picture 1","summary":"A dancer in a bright studio.","use":"Use as the base scene."},{"id":"Picture 2","summary":"The same dancer's face and costume.","use":"Preserve identity."},{"id":"Video 1","summary":"Attached motion reference.","use":"Use for motion timing."},{"id":"Audio 1","summary":"Attached voice reference.","use":"Use for voice and synchronization."}]}`)
+		writeAssistantResponse(t, w, `{"prompt":"summary: a concise video.","references":{"Picture 1":{"summary":"A dancer in a bright studio.","use":"Use as the base scene."},"Picture 2":{"summary":"The same dancer's face and costume.","use":"Preserve identity."},"Video 1":{"summary":"Attached motion reference.","use":"Use for motion timing."},"Audio 1":{"summary":"Attached voice reference.","use":"Use for voice and synchronization."}}}`)
 	}))
 	defer server.Close()
 	base, err := url.Parse(server.URL)

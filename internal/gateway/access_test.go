@@ -23,23 +23,26 @@ func TestRequireServiceAccess(t *testing.T) {
 		user   User
 		status int
 	}{
-		{name: "allowed user", user: User{CanUseComfyUI: true}, status: http.StatusNoContent},
+		{name: "legacy grants denied", user: User{CanUseComfyUI: true, CanUseOpenWebUI: true}, status: http.StatusForbidden},
 		{name: "denied user", user: User{CanUseComfyUI: false}, status: http.StatusForbidden},
 		{name: "admin bypass", user: User{Role: "admin"}, status: http.StatusNoContent},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/comfyui/", nil)
-			req = req.WithContext(context.WithValue(req.Context(), userCtxKey, &tt.user))
-			response := httptest.NewRecorder()
-			app.requireServiceAccess("comfyui", next).ServeHTTP(response, req)
-			if response.Code != tt.status {
-				t.Fatalf("status = %d, want %d", response.Code, tt.status)
-			}
-			if tt.status == http.StatusForbidden && !strings.Contains(response.Body.String(), "Доступ запрещён") {
-				t.Fatal("missing localized access denied page")
-			}
-		})
+		for _, service := range []string{"comfyui", "openwebui"} {
+			t.Run(tt.name, func(t *testing.T) {
+				req := httptest.NewRequest(http.MethodGet, "/"+service+"/", nil)
+				req.Header.Set("Accept", "text/html")
+				req = req.WithContext(context.WithValue(req.Context(), userCtxKey, &tt.user))
+				response := httptest.NewRecorder()
+				app.requireServiceAccess(service, next).ServeHTTP(response, req)
+				if response.Code != tt.status {
+					t.Fatalf("status = %d, want %d", response.Code, tt.status)
+				}
+				if tt.status == http.StatusForbidden && !strings.Contains(response.Body.String(), "Доступ запрещён") {
+					t.Fatal("missing localized access denied page")
+				}
+			})
+		}
 	}
 }
 

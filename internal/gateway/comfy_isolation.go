@@ -44,7 +44,7 @@ type comfyPromptNode struct {
 // through the full ComfyUI interface. The body is restored unchanged so later
 // isolation and capture stages can keep processing it normally.
 func (a *App) enforceComfyPromptSafety(r *http.Request) error {
-	if r.Method != http.MethodPost || r.URL.Path != "/prompt" {
+	if !isComfyPromptSubmission(r) {
 		return nil
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxComfyControlBody+1))
@@ -64,6 +64,9 @@ func (a *App) enforceComfyPromptSafety(r *http.Request) error {
 	}
 	if err := json.Unmarshal(body, &document); err != nil {
 		return err
+	}
+	if comfyPromptUsesRetiredFlux2(document.Prompt) {
+		return errFlux2Retired
 	}
 	if user := a.currentUser(r); user == nil || user.Role != "admin" {
 		if err := validateComfyPromptWorkload(document.Prompt); err != nil {

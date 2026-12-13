@@ -56,26 +56,29 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-test('task shortcuts share counts and return focus to the visible opener', async ({ page }) => {
+test('task shortcuts navigate while the notification bell keeps its panel', async ({ page }) => {
   await installPreviewClock(page);
   await page.goto('/preview/generate');
   await settlePage(page);
   const nav = page.viewportSize().width < 760 ? page.locator('.workspace-mobile-nav') : page.locator('.workspace-navigation');
-  const trigger = nav.getByRole('button', { name: 'Задачи', exact: true });
-  await expect(trigger.locator('[data-shell-active-count]')).toHaveText('2');
+  const trigger = nav.getByRole('link', { name: 'Задачи', exact: true });
+  await expect(trigger).toHaveAttribute('href', '/tasks');
   await trigger.click();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await expect(page.locator('[data-task-count]')).toHaveText('Найдено задач: 11');
+  const bell = page.locator('.notification-trigger');
+  await bell.click();
   const panel = page.getByRole('dialog', { name: 'Задачи и уведомления' });
   await expect(panel).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(trigger).toBeFocused();
+  await expect(bell).toBeFocused();
   if (page.viewportSize().width < 1100) {
     await page.getByRole('button', { name: 'Открыть меню', exact: true }).click();
-    await page.locator('.workspace-navigation').getByRole('button', { name: 'Задачи', exact: true }).click();
-    await expect(panel).toBeVisible();
+    await page.locator('.workspace-navigation').getByRole('link', { name: 'Задачи', exact: true }).click();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await expect(page.locator('[data-task-count]')).toHaveText('Найдено задач: 11');
     await expect(page.locator('#workspace-navigation')).not.toHaveAttribute('role', 'dialog');
     await expect(page.locator('main')).not.toHaveAttribute('inert', '');
-    await page.keyboard.press('Escape');
-    await expect(page.locator(':focus')).toBeVisible();
   }
 });
 
@@ -89,10 +92,11 @@ test('drawer resize and narrow account menu leave the workspace usable', async (
     await assertNoViewportOverflow(page, `shell at ${width}`);
     if (width < 1100) {
       await page.getByRole('button', { name: 'Открыть меню', exact: true }).click();
+      await expect(page.locator('[data-navigation-close]')).toBeFocused();
       await page.setViewportSize({ width: 1440, height: 900 });
       await expect(page.locator('main')).not.toHaveAttribute('inert', '');
       await expect(page.locator('body')).not.toHaveClass(/workspace-overlay-open/);
-      await expect(page.locator(':focus')).toBeVisible();
+      await expect(page.locator('.workspace-sidebar [aria-current="page"]')).toBeFocused();
     }
     await page.getByRole('button', { name: 'Настройки аккаунта', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Выйти из аккаунта' })).toBeVisible();

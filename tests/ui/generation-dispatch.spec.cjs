@@ -14,17 +14,17 @@ test("durable waiting has no progress bar and can be cancelled before ComfyUI", 
   let cancelled = false;
   let launches = 0;
   let requestID = "";
-  const response = () => ({ job_id: "durable-job", request_id: requestID, state: cancelled ? "cancelled" : "submitting", job_state: cancelled ? "cancelled" : "waiting_for_resources", dispatch_waiting: !cancelled, message: cancelled ? "Задание отменено до запуска." : "Задание сохранено и ожидает запуска на сервере." });
+  const response = () => ({ job_id: "durable-job-00000001", request_id: requestID, kind: "single", state: cancelled ? "cancelled" : "submitting", job_state: cancelled ? "cancelled" : "waiting_for_resources", dispatch_waiting: !cancelled, message: cancelled ? "Задание отменено до запуска." : "Задание сохранено и ожидает запуска на сервере." });
   await page.route("**/generate/run", async route => {
     launches++;
     requestID = new URLSearchParams(route.request().postData()).get("client_request_id");
     await route.fulfill({ status: 202, json: response() });
   });
-  await page.route("**/generate/recover?**", route => route.fulfill({ status: 202, json: response() }));
+  await page.route("**/generate/submission?**", route => route.fulfill({ json: response() }));
   await page.route("**/generate/jobs/cancel", async route => {
-    expect(new URLSearchParams(route.request().postData()).get("job_id")).toBe("durable-job");
+    expect(new URLSearchParams(route.request().postData()).get("job_id")).toBe("durable-job-00000001");
     cancelled = true;
-    await route.fulfill({ json: { cancelled: true, job: { state: "cancelled" } } });
+    await route.fulfill({ json: { cancelled: true, job: response() } });
   });
   await launch(page);
   await expect(page.locator("#generation-result-title")).toHaveText("В очереди Gateway");
@@ -47,20 +47,20 @@ test("failed pre-dispatch job ends waiting and does not resend", async ({ page }
   let failed = false;
   let launches = 0;
   let requestID = "";
-  const response = () => ({ job_id: "failed-job", request_id: requestID, state: failed ? "error" : "submitting", dispatch_waiting: !failed, message: failed ? "Модель больше недоступна." : "Ожидаем запуска на сервере." });
+  const response = () => ({ job_id: "failed-job-00000001", request_id: requestID, kind: "single", state: failed ? "error" : "submitting", dispatch_waiting: !failed, message: failed ? "Модель больше недоступна." : "Ожидаем запуска на сервере." });
   await page.route("**/generate/run", async route => {
     launches++;
     requestID = new URLSearchParams(route.request().postData()).get("client_request_id");
     await route.fulfill({ status: 202, json: response() });
   });
-  await page.route("**/generate/recover?**", route => route.fulfill({ json: response() }));
+  await page.route("**/generate/submission?**", route => route.fulfill({ json: response() }));
   await launch(page, "light");
   await expect(page.locator("#generation-result-title")).toHaveText("В очереди Gateway");
   await expect(page.locator("#generation-progressbar")).toBeHidden();
   await page.screenshot({ path: info.outputPath("durable-queue-light.png") });
   failed = true;
   await expect(page.locator("#generation-result")).toHaveClass(/has-error/);
-  await expect(page.locator("#generation-result-title")).toHaveText("Запуск завершён");
+  await expect(page.locator("#generation-result-title")).toHaveText("Генерация завершилась с ошибкой");
   await expect(page.locator("#generation-result")).toContainText("Модель больше недоступна.");
   await expect(page.locator("#generation-cancel")).toBeHidden();
   await expect(page.locator("#generation-submit")).toBeEnabled();

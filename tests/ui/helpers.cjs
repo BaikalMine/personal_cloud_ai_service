@@ -26,6 +26,16 @@ const installPreviewClock = async (page) => {
 
 const settlePage = async (page) => {
   await page.waitForLoadState("domcontentloaded");
+  if (await page.locator("[data-admin-content-page]").count()) {
+    await expect(page.locator("[data-admin-content-page]")).toHaveAttribute("data-content-state", "ready");
+  }
+  if (await page.locator("[data-operations-page]").count()) {
+    await expect(page.locator("[data-operations-page]")).toHaveAttribute("data-ops-state", "ready");
+  }
+  if (await page.locator("[data-training-page]").count()) {
+    await expect(page.locator("[data-training-page]")).toHaveAttribute("data-training-state", "ready");
+    await expect(page.locator("[data-training-gpu]:not([hidden])").filter({ hasText: /проверяем состояние|данные не получены/ })).toHaveCount(0);
+  }
   if (await page.locator("#generation-draft-bar").count()) {
     await expect(page.locator("#generation-draft-bar")).not.toHaveAttribute("data-state", /^(loading|dirty|saving)$/);
   }
@@ -76,11 +86,32 @@ const expectFocusInside = async (page, selector) => {
   expect(inside).toBe(true);
 };
 
-const openStudioOptions = async (page) => {
-  await page.locator("#studio-settings-open").click();
-  for (const group of await page.locator("[data-studio-option-group]:not([hidden])").all()) {
-    if (await group.getAttribute("open") === null) await group.locator(":scope > summary").click();
+const openStudioOptions = async (page, tab) => {
+  const settings = page.locator("#studio-settings");
+  if (!await settings.isVisible()) {
+    const configure = page.locator('#studio-configure-tab[aria-selected="false"]:visible');
+    if (await configure.isVisible()) await configure.click();
+    await page.locator("#studio-settings-open:visible, #studio-settings-mobile-open:visible").click();
+  }
+  const button = settings.locator(`[data-studio-settings-tab="${tab}"]`);
+  await button.click();
+  await expect(button).toHaveAttribute("aria-selected", "true");
+};
+
+const closeStudioOptions = async (page, { mobileOnly = false } = {}) => {
+  const settings = page.locator(mobileOnly ? "#studio-settings:modal" : "#studio-settings");
+  if (await settings.isVisible()) {
+    await settings.locator(mobileOnly ? "#studio-settings-done" : "#studio-settings-close").click();
+    await expect(page.locator("#studio-settings")).toBeHidden();
   }
 };
 
-module.exports = { installPreviewClock, settlePage, assertNoViewportOverflow, expectFocusInside, openStudioOptions };
+const chooseWorkflow = async (page, id) => {
+  await closeStudioOptions(page);
+  const dialog = page.locator("#studio-workflow-dialog");
+  if (!await dialog.isVisible()) await page.locator("#studio-workflow-open").click();
+  await dialog.locator(`[data-preset-id="${id}"]`).click();
+  await expect(dialog).not.toBeVisible();
+};
+
+module.exports = { installPreviewClock, settlePage, assertNoViewportOverflow, expectFocusInside, openStudioOptions, closeStudioOptions, chooseWorkflow };

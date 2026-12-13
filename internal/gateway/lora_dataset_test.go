@@ -25,6 +25,7 @@ import (
 	"ai-access-gateway/internal/domain"
 	"ai-access-gateway/internal/loratraining"
 	"ai-access-gateway/internal/security"
+	"ai-access-gateway/internal/store"
 )
 
 func datasetTestPNG(t *testing.T, width, height int) []byte {
@@ -142,6 +143,64 @@ func assertLoraDatasetAPI(t *testing.T, ctx context.Context, db *sql.DB, app *Ap
 		return response.Asset
 	}
 	asset := upload(imageBytes, http.StatusCreated)
+	qualityURL := "/api/lora-datasets/assets/" + asset.ID + "/quality"
+	var qualityResponse struct {
+		AssetID string             `json:"asset_id"`
+		Hash    string             `json:"sha256"`
+		Quality loraDatasetQuality `json:"quality"`
+	}
+	if err := json.Unmarshal(post(userID, qualityURL, map[string]any{}, http.StatusOK).Body.Bytes(), &qualityResponse); err != nil {
+		t.Fatal(err)
+	}
+	if qualityResponse.AssetID != asset.ID || qualityResponse.Hash != asset.Hash || qualityResponse.Quality.Version != 1 {
+		t.Fatalf("invalid quality response: %+v", qualityResponse)
+	}
+	savedQuality, err := app.store.LoraDatasetAsset(ctx, userID, asset.ID)
+	app.restoreLoraDatasetQuality(&savedQuality)
+	if err != nil || !savedQuality.Quality.Valid() {
+		t.Fatalf("quality was not persisted: %+v %v", savedQuality.Quality, err)
+	}
+	foreignAsset := asset
+	foreignAsset.UserID = foreignID
+	if bytes.Contains(savedQuality.QualityCipher, []byte(`"colors"`)) {
+		t.Fatal("quality persisted in plaintext")
+	}
+	if err := app.store.SaveLoraDatasetQuality(ctx, foreignAsset, savedQuality.QualityCipher); !errors.Is(err, store.ErrLoraDatasetAsset) {
+		t.Fatalf("foreign quality write: %v", err)
+	}
+	post(foreignID, qualityURL, map[string]any{}, http.StatusNotFound)
+	request(userID, http.MethodPost, qualityURL, []byte(`{}`), "application/json", "", http.StatusForbidden)
+	request(userID, http.MethodGet, qualityURL, nil, "", "", http.StatusNotFound)
+	func() {
+		limiter := app.mediaByteLimiter()
+		reserved := limiter.snapshot().Capacity - chunkedMediaMemoryReservation
+		release, ok := limiter.tryAcquire(reserved)
+		if !ok {
+			t.Fatal("cannot reserve test image budget")
+		}
+		defer release()
+		post(userID, qualityURL, map[string]any{}, http.StatusOK)
+		if _, err := db.ExecContext(ctx, `UPDATE lora_dataset_assets SET quality_cipher=$2 WHERE id=$1`, asset.ID, []byte("invalid-derived-state")); err != nil {
+			t.Fatal(err)
+		}
+		post(userID, qualityURL, map[string]any{}, http.StatusTooManyRequests)
+		if limiter.snapshot().InUse != reserved {
+			t.Fatal("quality failure leaked decode reservation")
+		}
+		entries, err := os.ReadDir(app.mediaSpoolDir())
+		if err != nil || len(entries) != 0 {
+			t.Fatalf("quality failure leaked spool: %v %v", entries, err)
+		}
+	}()
+	cancelled, cancel := context.WithCancel(ctx)
+	post(userID, qualityURL, map[string]any{}, http.StatusOK)
+	cancel()
+	if _, err := app.analyzeLoraDatasetAsset(cancelled, asset, true); err == nil {
+		t.Fatal("cancelled quality analysis succeeded")
+	}
+	if app.mediaByteLimiter().snapshot().InUse != 0 {
+		t.Fatal("cancelled quality analysis leaked memory reservation")
+	}
 	if asset.Width != 768 || asset.Height != 768 || asset.MIMEType != "image/png" {
 		t.Fatalf("uploaded metadata: %+v", asset)
 	}
@@ -263,6 +322,17 @@ func assertLoraDatasetAPI(t *testing.T, ctx context.Context, db *sql.DB, app *Ap
 		t.Fatal(err)
 	}
 	app.loraTraining = loratraining.NewClient(agentURL, strings.Repeat("x", 32))
+	manifest.Settings.Epochs = 19
+	view = decodeView(post(userID, base+"/save", loraDatasetRequest{Revision: view.Dataset.Revision, Manifest: manifest}, http.StatusOK))
+	post(userID, base+"/train", loraDatasetRequest{Revision: view.Dataset.Revision}, http.StatusBadRequest)
+	manifest.Settings.Epochs = 30
+	duplicateReference := upload(imageBytes, http.StatusCreated)
+	manifest.Images = append(manifest.Images, domain.LoraDatasetImage{ID: "assessment-only", AssetID: duplicateReference.ID, ReferenceOnly: true})
+	view = decodeView(post(userID, base+"/save", loraDatasetRequest{Revision: view.Dataset.Revision, Manifest: manifest}, http.StatusOK))
+	post(userID, base+"/train", loraDatasetRequest{Revision: view.Dataset.Revision}, http.StatusBadRequest)
+	reference := upload(datasetTestPNG(t, 256, 256), http.StatusCreated)
+	manifest.Images[len(manifest.Images)-1].AssetID = reference.ID
+	view = decodeView(post(userID, base+"/save", loraDatasetRequest{Revision: view.Dataset.Revision, Manifest: manifest}, http.StatusOK))
 	var trainingResponse struct {
 		Job     loraTrainingJobJSON        `json:"job"`
 		Version domain.LoraDatasetSnapshot `json:"version"`
@@ -274,8 +344,23 @@ func assertLoraDatasetAPI(t *testing.T, ctx context.Context, db *sql.DB, app *Ap
 	if err != nil {
 		t.Fatal(err)
 	}
-	if job.SampleCount != 5 || job.DatasetSnapshotID == "" || job.DatasetSnapshotHash != trainingResponse.Version.Hash || trainingResponse.Job.DatasetSnapshotID != job.DatasetSnapshotID {
+	if job.SampleCount != 5 || job.MaxTrainSteps != 150 || job.DatasetSnapshotID == "" || job.DatasetSnapshotHash != trainingResponse.Version.Hash || trainingResponse.Job.DatasetSnapshotID != job.DatasetSnapshotID {
 		t.Fatalf("queued dataset provenance: %+v %+v", job, trainingResponse)
+	}
+	if len(trainingResponse.Version.ManifestCipher) != 0 {
+		t.Fatal("submission exposed the encrypted manifest")
+	}
+	savedSnapshot, err := app.store.LoraDatasetSnapshot(ctx, userID, job.DatasetSnapshotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assessmentSnapshot, err := app.decodeLoraDatasetManifest(savedSnapshot.ManifestCipher)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refs, err := selectAutoVisionReferences(assessmentSnapshot)
+	if err != nil || len(refs) != 1 || refs[0] != reference.ID {
+		t.Fatalf("held-out frame missing from snapshot: %v %v", refs, err)
 	}
 	post(userID, "/api/lora-datasets/versions/"+job.DatasetSnapshotID+"/delete", nil, http.StatusConflict)
 	manifest.Images[0].Caption = "manual edit after training started"

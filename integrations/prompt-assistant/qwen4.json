@@ -1,0 +1,8 @@
+{
+  "id": "qwen4-35b-a3b-q6",
+  "label": "Qwen4 35B A3B Uncensored Q6",
+  "model": "qwen4-uncensored:35b-a3b-q6-k",
+  "vision_model": "qwen4-uncensored:35b-a3b-q6-k",
+  "timeout_seconds": 600,
+  "reasoning_num_predict": 8192
+}

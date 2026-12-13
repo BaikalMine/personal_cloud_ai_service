@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -11,21 +12,35 @@ import (
 	"path/filepath"
 	"time"
 
+	"ai-access-gateway/internal/buildinfo"
+	"ai-access-gateway/internal/database"
 	"ai-access-gateway/internal/miningagent"
+	"ai-access-gateway/internal/store"
 )
 
 type config struct {
-	ListenAddress          string   `json:"listen_address"`
-	MiningRoot             string   `json:"mining_root"`
-	Token                  string   `json:"token"`
-	LogFile                string   `json:"log_file"`
-	MinerLogFile           string   `json:"miner_log_file"`
-	AllowedArchivePrefixes []string `json:"allowed_archive_prefixes"`
+	ListenAddress             string   `json:"listen_address"`
+	MiningRoot                string   `json:"mining_root"`
+	Token                     string   `json:"token"`
+	LogFile                   string   `json:"log_file"`
+	MinerLogFile              string   `json:"miner_log_file"`
+	AllowedArchivePrefixes    []string `json:"allowed_archive_prefixes"`
+	RequireFencedCommands     bool     `json:"require_fenced_commands"`
+	CommandReceiptDirectory   string   `json:"command_receipt_directory"`
+	RequireGPUStartPermit     bool     `json:"require_gpu_start_permit"`
+	GPUStartPermitDatabaseURL string   `json:"gpu_start_permit_database_url"`
 }
 
 func main() {
 	configPath := flag.String("config", "mining-agent.json", "path to the agent configuration file")
+	version := flag.Bool("version-json", false, "print the running build and API contracts without starting services")
 	flag.Parse()
+	if *version {
+		if err := buildinfo.Write(os.Stdout, buildinfo.MiningAgent); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if err := run(*configPath); err != nil {
 		log.Fatal(err)
 	}
@@ -44,13 +59,49 @@ func run(configPath string) error {
 	log.SetOutput(logFile)
 	log.SetFlags(log.Ldate | log.Ltime | log.LUTC)
 
-	controller, err := miningagent.NewController(settings.MiningRoot, settings.MinerLogFile, settings.AllowedArchivePrefixes...)
+	createController := miningagent.NewController
+	if settings.RequireFencedCommands {
+		createController = miningagent.NewOwnedController
+	}
+	controller, err := createController(settings.MiningRoot, settings.MinerLogFile, settings.AllowedArchivePrefixes...)
 	if err != nil {
 		return err
 	}
+	if closer, ok := controller.(interface{ Close() error }); ok {
+		defer closer.Close()
+	}
 	agent, err := miningagent.NewServer(settings.Token, controller)
+	if settings.RequireFencedCommands {
+		agent, err = miningagent.NewFencedServer(settings.Token, controller)
+	}
 	if err != nil {
 		return err
+	}
+	if settings.CommandReceiptDirectory != "" {
+		if !settings.RequireFencedCommands {
+			return errors.New("command receipts require fenced commands")
+		}
+		if err := agent.EnableDurableReceipts(settings.CommandReceiptDirectory); err != nil {
+			return err
+		}
+		defer agent.CloseDurableReceipts()
+	}
+	if settings.RequireGPUStartPermit {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		db, err := database.Open(ctx, settings.GPUStartPermitDatabaseURL)
+		if err != nil {
+			return fmt.Errorf("GPU permit database unavailable: %w", err)
+		}
+		defer db.Close()
+		var ready bool
+		err = db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('gpu_executor_permits') AND conname='gpu_executor_permits_executor_check' AND pg_get_constraintdef(oid) LIKE '%vision_mining%') AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('gpu_executor_permits') AND attname='vision_mining_command_sha256' AND NOT attisdropped)`).Scan(&ready)
+		if err != nil || !ready {
+			return errors.New("GPU permit schema unavailable")
+		}
+		if err := agent.EnableGPUStartPermits(store.New(db)); err != nil {
+			return err
+		}
 	}
 	server := &http.Server{
 		Addr:              settings.ListenAddress,
@@ -85,6 +136,12 @@ func loadConfig(path string) (config, error) {
 	}
 	if settings.MiningRoot == "" || len(settings.Token) < 32 {
 		return config{}, errors.New("mining_root and a token of at least 32 characters are required")
+	}
+	if settings.RequireGPUStartPermit && (!settings.RequireFencedCommands || settings.GPUStartPermitDatabaseURL == "") {
+		return config{}, errors.New("GPU start permits require fenced commands and a permit database URL")
+	}
+	if !settings.RequireGPUStartPermit && settings.GPUStartPermitDatabaseURL != "" {
+		return config{}, errors.New("permit database URL requires GPU start permits")
 	}
 	base := filepath.Dir(path)
 	if settings.LogFile == "" {

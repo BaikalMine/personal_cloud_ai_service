@@ -1,0 +1,141 @@
+{
+  "captured_at": "2026-11-25T03:10:19.7439127Z",
+  "source_fingerprint": "9a25ec2be235b48087b2fd2e35c74d94776a339ea494d87fc1b2d23c79723643",
+  "family": "minimax-rtx-interpolation",
+  "nodes": {
+    "RTXVideoFrameGeneration": {
+      "input": {
+        "required": {
+          "images": [
+            "IMAGE",
+            {}
+          ],
+          "generation_type": [
+            "COMFY_DYNAMICCOMBO_V3",
+            {
+              "options": [
+                {
+                  "key": "frame rate multiplier",
+                  "inputs": {
+                    "required": {
+                      "multiplier": [
+                        "INT",
+                        {
+                          "tooltip": "Output frame-rate multiplier.",
+                          "default": 2,
+                          "min": 2,
+                          "max": 16
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "specific timestep",
+                  "inputs": {
+                    "required": {
+                      "timestep": [
+                        "FLOAT",
+                        {
+                          "tooltip": "Position between each adjacent input pair.",
+                          "default": 0.5,
+                          "min": 0.01,
+                          "max": 0.99,
+                          "step": 0.01
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "mode": [
+            "COMBO",
+            {
+              "tooltip": "Frame-generation quality mode.",
+              "default": "MEDIUM",
+              "multiselect": false,
+              "options": [
+                "LOW",
+                "MEDIUM",
+                "HIGH"
+              ]
+            }
+          ],
+          "automatic_shot_change_detection": [
+            "BOOLEAN",
+            {
+              "default": true
+            }
+          ],
+          "shot_change": [
+            "BOOLEAN",
+            {
+              "tooltip": "Mark every submitted pair as a shot change. Useful when processing a single pair.",
+              "default": false
+            }
+          ],
+          "image_encoding": [
+            "COMBO",
+            {
+              "tooltip": "SDK pixel encoding. 10-bit preserves more precision but does not by itself convert SDR content to HDR.",
+              "default": "8-bit RGB",
+              "multiselect": false,
+              "options": [
+                "8-bit RGB",
+                "10-bit RGB (RGB10A2)"
+              ]
+            }
+          ]
+        }
+      },
+      "input_order": {
+        "required": [
+          "images",
+          "generation_type",
+          "mode",
+          "automatic_shot_change_detection",
+          "shot_change",
+          "image_encoding"
+        ]
+      },
+      "is_input_list": false,
+      "output": [
+        "IMAGE"
+      ],
+      "output_is_list": [
+        false
+      ],
+      "output_name": [
+        "interpolated_images"
+      ],
+      "output_tooltips": [
+        null
+      ],
+      "output_matchtypes": null,
+      "name": "RTXVideoFrameGeneration",
+      "display_name": "RTX Video Frame Generation",
+      "description": "Generate intermediate video frames with NVIDIA Video Effects.",
+      "python_module": "custom_nodes.comfyui_nvidia_rtx_nodes",
+      "category": "video",
+      "output_node": false,
+      "deprecated": false,
+      "experimental": false,
+      "dev_only": false,
+      "api_node": false,
+      "price_badge": null,
+      "search_aliases": [
+        "rtx",
+        "nvidia",
+        "frame generation",
+        "interpolation",
+        "slow motion",
+        "vfi"
+      ],
+      "essentials_category": null,
+      "has_intermediate_output": false
+    }
+  },
+  "schema_version": 1
+}

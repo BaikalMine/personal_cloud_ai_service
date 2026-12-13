@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "family": "minimax_h3_image",
+  "nodes": {
+    "MiniMaxH3ImageConditioning": {
+      "input": {
+        "required": {
+          "clip": ["CLIP", {}],
+          "prompt": ["STRING", {"multiline": true}],
+          "width": ["INT", {"default": 0, "min": 0, "max": 16384, "step": 32}],
+          "height": ["INT", {"default": 0, "min": 0, "max": 16384, "step": 32}]
+        },
+        "optional": {"vae": ["VAE", {}]}
+      },
+      "output": ["CONDITIONING", "LATENT"]
+    }
+  }
+}

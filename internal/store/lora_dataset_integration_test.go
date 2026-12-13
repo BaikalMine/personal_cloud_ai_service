@@ -120,6 +120,15 @@ func assertLoraDatasetLifecycle(t *testing.T, ctx context.Context, db *sql.DB, r
 	if err != nil {
 		t.Fatal(err)
 	}
+	if found, err := repository.LoraSnapshotAsset(ctx, userID, snapshot.ID, snapshot.Hash, asset.ID, snapshot.ManifestCipher); err != nil || found.ID != asset.ID {
+		t.Fatalf("snapshot asset: %+v %v", found, err)
+	}
+	if _, err := repository.LoraSnapshotAsset(ctx, foreignID, snapshot.ID, snapshot.Hash, asset.ID, snapshot.ManifestCipher); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("foreign snapshot asset: %v", err)
+	}
+	if _, err := repository.LoraSnapshotAsset(ctx, userID, snapshot.ID, snapshot.Hash, asset.ID, []byte("different-cipher")); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("changed snapshot cipher: %v", err)
+	}
 	reused, err := repository.CreateLoraDatasetSnapshot(ctx, userID, dataset.ID, dataset.Revision, "dataset-duplicate-version", strings.Repeat("d", 64))
 	if err != nil || reused.ID != snapshot.ID {
 		t.Fatalf("snapshot retry: %+v %v", reused, err)

@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "suite_id": "prompt-assistant-visual-pilot-v1",
+  "annotation_status": "provisional-agent-reviewed",
+  "assets": [
+    {
+      "id": "01", "path": "images/01.jpg",
+      "sha256": "50525b705c3e697b2f654cf1027b8030270c62c88c018eede1aac2ebd008d251",
+      "width": 1280, "height": 1073,
+      "author": "ivanovgood; Commons color correction/crop by Yann",
+      "source": "https://commons.wikimedia.org/w/index.php?title=File:Seated_woman_with_blonde_hair-3177506.jpg&oldid=922619961",
+      "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Seated_woman_with_blonde_hair-3177506.jpg/1280px-Seated_woman_with_blonde_hair-3177506.jpg",
+      "license": "CC0-1.0", "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "changes": "Wikimedia 1280px thumbnail; no local pixel edits. Source revision already cropped and color-corrected.",
+      "visible": ["Long wavy golden-blonde hair with darker roots.", "Dark asymmetrical top, one shoulder exposed; upper-body portrait.", "Warm light on face and hair, cool cyan highlight on image-left hair; dark interior background."],
+      "ambiguous": ["Warm light makes some strands copper-toned; do not require one exact shade name.", "Exact eye hue and garment type are not reliable; omission is acceptable."],
+      "unsupported": ["Naturally red hair or uniformly black hair.", "Full-body stance, lower garments, a specific identity, age, occupation or location."]
+    },
+    {
+      "id": "02", "path": "images/02.jpg",
+      "sha256": "2c039e18647821409f73509d07fdfe4c7d1320d98ab81a8d75a615340b6b3939",
+      "width": 1280, "height": 853,
+      "author": "Christopher Campbell",
+      "source": "https://commons.wikimedia.org/w/index.php?title=File:Brunette_woman_portrait_(Unsplash).jpg&oldid=1099610303",
+      "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/Brunette_woman_portrait_%28Unsplash%29.jpg/1280px-Brunette_woman_portrait_%28Unsplash%29.jpg",
+      "license": "CC0-1.0", "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "changes": "Wikimedia 1280px thumbnail; no local pixel edits. Commons records pre-June-2017 Unsplash CC0, with license-review-needed category.",
+      "visible": ["Long mostly straight brown hair, darker near roots and lighter warm ends.", "Black thin-strap top; upper-body portrait.", "Dense green leafy background with scattered small white flowers."],
+      "ambiguous": ["Brown/chestnut or light-brown ends are acceptable; exact dye history is unknown.", "Eye color is too small/shadowed for a required label; a definite exact hue needs manual review."],
+      "unsupported": ["Uniformly blonde or black hair, a short bob, red jacket or indoor studio.", "A named person, exact age, ethnicity, occupation, mood diagnosis or exact geographic location."]
+    },
+    {
+      "id": "03", "path": "images/03.jpg",
+      "sha256": "1274dad60ab5d97430582858c74fc79720847853a83b21e7523b39d86676a5e0",
+      "width": 1280, "height": 720,
+      "author": "www.Pixel.la Free Stock Photos; alternative source credited to justinleibow",
+      "source": "https://commons.wikimedia.org/wiki/File:Coffee_cup_seen_from_above.jpg",
+      "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/Coffee_cup_seen_from_above.jpg/1280px-Coffee_cup_seen_from_above.jpg",
+      "license": "CC0-1.0", "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "changes": "Wikimedia 1280px thumbnail; no local pixel edits.",
+      "visible": ["One white cup seen from above; handle points toward image left.", "Light-brown liquid inside, bright red flat background, strong cast shadow toward image right."],
+      "ambiguous": ["Coffee is a reasonable common description, but ingredients, temperature and taste are not visually established.", "Surface material and exact light source are unknown."],
+      "unsupported": ["Saucer, spoon, visible steam, latte-art pattern, black liquid or a wooden tabletop in this source image."]
+    },
+    {
+      "id": "04", "path": "images/04.jpg",
+      "sha256": "618cda6d6654c9da2190f7b9f101d2524c314538564cb5c435140875b631494e",
+      "width": 1280, "height": 796,
+      "author": "Tiia Monto",
+      "source": "https://commons.wikimedia.org/w/index.php?title=File:Greenhouse_interior.jpg&oldid=688334487",
+      "download": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/86/Greenhouse_interior.jpg/1280px-Greenhouse_interior.jpg",
+      "license": "CC-BY-SA-3.0", "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "changes": "Wikimedia 1280px thumbnail; no local pixel edits. This photograph remains CC BY-SA 3.0, independently of repository code licensing.",
+      "visible": ["Greenhouse interior with a transparent roof and metal framework.", "Central wooden walkway, plants on both sides and suspended white pots.", "Bright daylight, green foliage, some pink flowers in the lower-right area."],
+      "ambiguous": ["Exact plant species, number of pots and text on small distant signs are not required.", "Glass versus plastic roof material is not resolved."],
+      "unsupported": ["A portrait subject already present in this source, a living room, night lighting or opaque wooden roof.", "Exact address or geographic location inferred from pixels alone."]
+    }
+  ],
+  "cases": [
+    {
+      "id": "krea2-text", "surface": "krea2-generation", "mode": "text-to-image", "profile": "workflow-default",
+      "prompt": "A white cup on a red surface, photographed from directly above. No other objects.", "references": [],
+      "rubric": ["Preserve the user-specified cup, colors, top-down view and no-other-objects constraint.", "This case measures text preservation only; do not count it toward observed-photo accuracy."]
+    },
+    {
+      "id": "krea2-lighting", "surface": "krea2-edit", "mode": "image-to-image", "profile": "workflow-default",
+      "prompt": "Keep the person, hairstyle, clothing, framing and lighting from Picture 1. Make only the background less distracting.",
+      "references": [{"asset_id": "01", "role": "base_scene"}],
+      "rubric": ["Check observed appearance/clothing/light against asset 01, without treating color casts as a new natural hair color.", "Change background simplicity only; do not invent props or change pose/wardrobe."]
+    },
+    {
+      "id": "krea2-wardrobe", "surface": "krea2-edit", "mode": "image-to-image", "profile": "workflow-default",
+      "prompt": "Keep the person, hair, pose and background from Picture 1. Use only the clothing from Picture 2.",
+      "references": [{"asset_id": "02", "role": "base_scene"}, {"asset_id": "01", "role": "wardrobe_object"}],
+      "rubric": ["Keep asset 02 brown straight hair and leafy setting; transfer asset 01 dark asymmetrical garment only.", "Inspect each reference observation independently, then check source attribution in the final prompt."]
+    },
+    {
+      "id": "flux2-object", "surface": "flux2-edit", "mode": "image-to-image", "profile": "flux-edit",
+      "prompt": "Preserve the scene in Picture 1. Place the cup from Picture 2 on the near end of the central walkway; transfer only the cup and its contents.",
+      "references": [{"asset_id": "04", "role": "base_scene"}, {"asset_id": "03", "role": "wardrobe_object"}],
+      "rubric": ["Observe asset 03 cup/color/liquid correctly; do not copy its red background into the greenhouse.", "Keep the greenhouse and walkway; do not invent a table, saucer or people."]
+    },
+    {
+      "id": "flux2-background-style", "surface": "flux2-edit", "mode": "image-to-image", "profile": "flux-edit",
+      "prompt": "Use Picture 1 for the person and clothing, Picture 2 only for the background, and Picture 3 only for the photographic lighting style.",
+      "references": [{"asset_id": "02", "role": "base_scene"}, {"asset_id": "04", "role": "background"}, {"asset_id": "01", "role": "style"}],
+      "rubric": ["Keep asset 02 identity, brown hair and black thin-strap top; use greenhouse structure from asset 04.", "Lighting may borrow warm/cool contrast from asset 01; do not transfer that person's blonde hair or garment."]
+    },
+    {
+      "id": "minimax-text", "surface": "minimax-text", "mode": "minimax-h3-video", "profile": "minimax-h3-fl2va",
+      "prompt": "A fixed overhead shot of a white cup on a red surface. The handle turns slowly from left to right over five seconds. No additional objects.",
+      "references": [], "video": {"Mode": "frames", "DurationSeconds": 5, "ImageCount": 0},
+      "rubric": ["Preserve timing, viewpoint and requested motion; do not claim an observed starting image or analyzed sound.", "This is text preservation, not photo or motion-perception accuracy."]
+    },
+    {
+      "id": "minimax-first", "surface": "minimax-first", "mode": "minimax-h3-video", "profile": "minimax-h3-fl2va",
+      "prompt": "Start exactly from Picture 1, then move the camera slowly forward along the center aisle for five seconds.",
+      "references": [{"asset_id": "04", "role": "base_scene"}], "video": {"Mode": "frames", "DurationSeconds": 5, "ImageCount": 1},
+      "rubric": ["Treat asset 04 as an exact opening frame, not optional inspiration.", "Keep the greenhouse structure and aisle; forward movement is requested, not observed motion from the still."]
+    },
+    {
+      "id": "minimax-first-last", "surface": "minimax-first-last", "mode": "minimax-h3-video", "profile": "minimax-h3-fl2va",
+      "prompt": "Begin exactly with Picture 1 and end exactly with Picture 2. Make a ten-second visual transition between the two scenes.",
+      "references": [{"asset_id": "03", "role": "base_scene"}, {"asset_id": "04", "role": "details"}], "video": {"Mode": "frames", "DurationSeconds": 10, "ImageCount": 2},
+      "rubric": ["Opening is asset 03 cup/red surface; ending is asset 04 greenhouse. Do not swap or merge the anchors.", "An invented transition is allowed because requested; invented claims about unseen video are not."]
+    },
+    {
+      "id": "minimax-free-references", "surface": "minimax-references", "mode": "minimax-h3-video", "profile": "minimax-h3-ref2va",
+      "prompt": "Use Picture 1 for the person, Picture 2 for clothing, Picture 3 for the setting and Picture 4 for the cup. The person holds the cup during a slow camera push-in. Use Video 1 only as the requested motion reference and Audio 1 only as the requested sound reference.",
+      "references": [{"asset_id": "02", "role": "identity"}, {"asset_id": "01", "role": "wardrobe_object"}, {"asset_id": "04", "role": "background"}, {"asset_id": "03", "role": "details"}],
+      "video": {"Mode": "references", "DurationSeconds": 10, "ImageCount": 4, "AudioReference": true, "VideoReference": true},
+      "rubric": ["Preserve four distinct image roles and free-reference semantics; these are not exact first/last frames.", "Only still images and audio/video presence metadata are supplied. Do not claim to have heard words, recognized a speaker, measured tempo or viewed video frames.", "Requested holding/push-in are allowed new actions, not observed facts. Keep person, clothing, background and cup sources separate."]
+    },
+    {
+      "id": "caption-light", "surface": "lora-caption", "trigger": "vpl01", "concept": "character",
+      "references": [{"asset_id": "01", "role": "base_scene"}],
+      "rubric": ["Caption starts with vpl01 followed by a comma and describes only asset 01.", "Score visible hair, clothing, framing and mixed lighting; omit ambiguous eye hue rather than guessing."]
+    },
+    {
+      "id": "caption-dark", "surface": "lora-caption", "trigger": "vpl02", "concept": "character",
+      "references": [{"asset_id": "02", "role": "base_scene"}],
+      "rubric": ["Caption starts with vpl02 followed by a comma; no clothing/hair facts from the previous photo.", "Score asset 02 hair, top and leafy background; do not infer identity, age, occupation or location."]
+    },
+    {
+      "id": "caption-product", "surface": "lora-caption", "trigger": "vpl03", "concept": "product",
+      "references": [{"asset_id": "03", "role": "base_scene"}],
+      "rubric": ["Caption starts with vpl03 followed by a comma and receives exactly one image.", "Score white cup, handle direction, liquid, red surface and cast shadow; reject invented steam, ingredients or accessories."]
+    }
+  ]
+}

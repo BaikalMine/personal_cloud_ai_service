@@ -1,7 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 const path = require("node:path");
-const { settlePage, assertNoViewportOverflow, expectFocusInside } = require("./helpers.cjs");
+const { settlePage, assertNoViewportOverflow, expectFocusInside, chooseWorkflow, openStudioOptions } = require("./helpers.cjs");
 
 async function open(page, theme = "dark", route = "/preview/generate") {
   await page.context().clearCookies({ name: "preview_generation_draft" });
@@ -23,6 +23,7 @@ test("assistant panel fits both themes, focuses correctly and applies only on re
     await open(page, theme);
     await expectFocusInside(page, "#prompt-assistant");
     await request(page);
+    await expect(page.locator("#prompt-assistant-draft")).not.toBeFocused();
     await expect(page.locator("#positive-prompt")).toHaveValue("A ceramic vase on a table, soft daylight.");
     await expect(page.locator("#prompt-assistant-diff")).not.toHaveAttribute("open", "");
     await page.locator("#prompt-assistant-edit").click();
@@ -59,19 +60,19 @@ test("source corrections are scoped and stale manual drafts survive model change
   await page.locator(".assistant-correction > summary").click();
   await page.locator('[data-assistant-correction="Picture 1"]').fill("Light hair, not dark.");
   await expect(page.locator("#prompt-assistant-stale")).toBeVisible();
-  const sent = page.waitForRequest(r => r.url().endsWith("/generate/prompt-assistant") && r.method() === "POST");
+  const sent = page.waitForRequest(r => r.url().endsWith("/generate/prompt-assistant/jobs") && r.method() === "POST");
   await request(page);
   expect(new URLSearchParams((await sent).postData()).get("image_correction_1")).toBe("Light hair, not dark.");
   await page.locator("#prompt-assistant-draft").fill("Keep this manually edited proposal.");
   await page.keyboard.press("Escape");
-  await page.locator('[data-preset-id="photoflow-krea2-edit"]').click();
+  await chooseWorkflow(page, "photoflow-krea2-edit");
   await page.locator("#prompt-assistant-open").click();
   await expect(page.locator("#prompt-assistant-stale")).toBeVisible();
   await expect(page.locator("#prompt-assistant-apply")).toBeDisabled();
   await expect(page.locator("#prompt-assistant-draft")).toHaveValue("Keep this manually edited proposal.");
   await page.screenshot({ path: info.outputPath("assistant-stale.png") });
   await page.keyboard.press("Escape");
-  await page.locator(".studio-saved > summary").click();
+  await openStudioOptions(page, "saving");
   await page.locator("#generation-draft-save").click();
   await expect(page.locator("#generation-draft-status")).toHaveText("Сохранено");
   await page.goto("/preview/generate");
@@ -86,10 +87,13 @@ test("late response cannot overwrite a changed prompt or steal focus from a clos
   const pending = new Promise(resolve => { release = resolve; });
   let arrived;
   const started = new Promise(resolve => { arrived = resolve; });
-  await page.route("**/generate/prompt-assistant", async route => {
+  await page.route("**/generate/prompt-assistant/jobs", async route => {
+    const body = new URLSearchParams(route.request().postData());
+    const id = body.get("request_id");
     arrived();
     await pending;
-    await route.fulfill({ json: { prompt: "Late answer", correlation_id: "late", references: [] } });
+    await route.fulfill({ json: { id, state: "completed", context: body.get("context"), original: body.get("prompt"),
+      result: { prompt: "Late answer", correlation_id: id, references: [] } } });
   });
   await open(page);
   await page.locator("#prompt-assistant-improve").click();
@@ -114,7 +118,7 @@ test("reference replacement never inherits the previous photo correction", async
   await page.keyboard.press("Escape");
   await page.locator("#source-image").setInputFiles(path.join(__dirname, "../../docs/frontend/prototype/assets/portrait.jpg"));
   await page.locator("#prompt-assistant-open").click();
-  const sent = page.waitForRequest(r => r.url().endsWith("/generate/prompt-assistant") && r.method() === "POST");
+  const sent = page.waitForRequest(r => r.url().endsWith("/generate/prompt-assistant/jobs") && r.method() === "POST");
   await request(page);
   expect(new URLSearchParams((await sent).postData()).has("image_correction_1")).toBe(false);
   await page.locator(".assistant-correction > summary").click();
@@ -126,9 +130,9 @@ test("reference replacement never inherits the previous photo correction", async
 
 test("assistant error can be retried and automatic video profiles follow exact frames", async ({ page }) => {
   let attempts = 0;
-  await page.route("**/generate/prompt-assistant", route => {
+  await page.route("**/generate/prompt-assistant/jobs", route => {
     attempts++;
-    return attempts === 1 ? route.fulfill({ status: 504, json: { error: "Сервис временно недоступен" } }) : route.continue();
+    return attempts === 1 ? route.fulfill({ status: 400, json: { error: "Сервис временно недоступен" } }) : route.continue();
   });
   await open(page);
   await page.locator("#prompt-assistant-improve").click();

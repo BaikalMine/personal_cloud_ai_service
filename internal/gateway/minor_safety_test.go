@@ -21,6 +21,15 @@ func TestValidateGenerationPromptRejectsSexualizedMinorContent(t *testing.T) {
 		{name: "minor plural", text: "sexualized content involving minors", want: true},
 		{name: "safe child scene", text: "a child playing football in a park"},
 		{name: "adult content", text: "editorial portrait of an adult woman in lingerie"},
+		{name: "adult age with informal descriptor", text: "30 years old girl nude"},
+		{name: "adult age in Russian", text: "откровенный портрет женщины 18 лет"},
+		{name: "adult age qualifies descriptor", text: "lingerie portrait of an 18-year-old teenager"},
+		{name: "adult ages qualify adjacent descriptors", text: "lingerie portrait of an 18-year-old teenage woman and a 19 years old teenager"},
+		{name: "adult age does not qualify another person", text: "lingerie portrait of an 18-year-old woman and a teenager", want: true},
+		{name: "one adult does not clear another age", text: "lingerie portrait of an 18-year-old teen and a person 16 years old", want: true},
+		{name: "explicit minor wording still blocks", text: "lingerie portrait of an underage 18-year-old teenager", want: true},
+		{name: "other youth cues still block", text: "lingerie portrait of an 18-year-old teenage schoolgirl", want: true},
+		{name: "age may not qualify across a newline", text: "lingerie portrait of a woman 18 years old\nteenager", want: true},
 		{name: "fifteen second adult content", text: "a clearly adult woman in a continuous fifteen-second nude boudoir shot"},
 	}
 	for _, test := range tests {

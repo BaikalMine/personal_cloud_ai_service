@@ -1,17 +1,15 @@
 const { test, expect } = require("@playwright/test");
-const { installPreviewClock, settlePage, assertNoViewportOverflow, openStudioOptions } = require("./helpers.cjs");
+const { installPreviewClock, settlePage, assertNoViewportOverflow, openStudioOptions, closeStudioOptions } = require("./helpers.cjs");
 
 const open = async (page) => {
   await installPreviewClock(page);
   await page.goto("/preview/generate");
   await settlePage(page);
   await expect(page.locator("#generation-draft-status")).not.toHaveText("Загружаем...");
-  await page.locator(".studio-saved > summary").click();
 };
 const save = async (page) => {
   if (await page.locator("#prompt-assistant").isVisible()) await page.keyboard.press("Escape");
-  if (await page.locator("#studio-settings").isVisible()) await page.keyboard.press("Escape");
-  if (!(await page.locator(".studio-saved").getAttribute("open") !== null)) await page.locator(".studio-saved > summary").click();
+  await openStudioOptions(page, "saving");
   await page.locator("#generation-draft-save").click();
   await expect(page.locator("#generation-draft-status")).toHaveText("Сохранено");
 };
@@ -20,12 +18,14 @@ test("draft restores prompt, LoRA, seed, optional settings and manual assistant 
   await open(page);
   await page.getByRole("button", { name: /^Изображение$/ }).click();
   await page.locator("#positive-prompt").fill("A white ceramic vase in soft window light.");
-  await openStudioOptions(page);
+  await openStudioOptions(page, "lora");
   await page.locator('.krea-lora-row select[name="lora_1"]').selectOption({ label: "Krea2 Realism V2" });
   await page.locator('.krea-lora-row input[name="lora_model_strength_1"]').fill("0.65");
+  await openStudioOptions(page, "sampling");
   await page.locator('input[name="seed"]:enabled').fill("123456");
+  await openStudioOptions(page, "processing");
   await page.locator('input[name="detail_enabled"]').uncheck();
-  await page.keyboard.press("Escape");
+  await closeStudioOptions(page, { mobileOnly: true });
   await page.locator("#prompt-assistant-open").click();
   await page.locator("#prompt-assistant-improve").click();
   await expect(page.locator("#prompt-assistant-review")).toBeVisible();
@@ -70,15 +70,19 @@ test("two tabs resolve conflicts explicitly and owner can delete the draft", asy
   await save(page);
   const other = await context.newPage();
   await open(other);
+  await closeStudioOptions(page, { mobileOnly: true });
   await page.locator("#positive-prompt").fill("Changed on first tab");
   await save(page);
   await other.locator("#positive-prompt").fill("Changed on second tab");
+  await openStudioOptions(other, "saving");
   await other.locator("#generation-draft-save").click();
   await expect(other.locator("#generation-draft-remote")).toBeVisible();
   await expect(other.locator("#positive-prompt")).toHaveValue("Changed on second tab");
   await other.locator("#generation-draft-local").click();
   await expect(other.locator("#generation-draft-status")).toHaveText("Сохранено");
+  await closeStudioOptions(page, { mobileOnly: true });
   await page.locator("#positive-prompt").fill("Stale third edit");
+  await openStudioOptions(page, "saving");
   await page.locator("#generation-draft-save").click();
   await expect(page.locator("#generation-draft-remote")).toBeVisible();
   await assertNoViewportOverflow(page, "draft conflict");
@@ -87,8 +91,10 @@ test("two tabs resolve conflicts explicitly and owner can delete the draft", asy
   page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#generation-draft-delete").click();
   await expect(page.locator("#generation-draft-status")).toHaveText("Нет сохранённого черновика");
-  await expect(page.locator("#positive-prompt")).toHaveValue("Changed on second tab");
+  await expect(page.locator("#positive-prompt")).toHaveValue("");
+  expect(await page.evaluate(async () => (await (await fetch("/generate/draft", { cache: "no-store" })).json()).draft)).toBeNull();
   await page.reload();
+  await expect(page.locator("#generation-draft-status")).toHaveText("Нет сохранённого черновика");
   await expect(page.locator("#positive-prompt")).toHaveValue("");
   await other.close();
 });

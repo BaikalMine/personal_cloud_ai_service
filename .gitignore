@@ -4,6 +4,7 @@
 postgres-data/
 *.log
 backups/
+/artifacts/**/private-backup/
 *.dump
 *.zip
 coverage.out
@@ -11,8 +12,18 @@ coverage.html
 dist/
 bin/
 artifacts/playwright/
+artifacts/comfy-guard-venv/
 playwright-report/
 test-results/
 *.exe
 __pycache__/
 *.py[cod]
+/artifacts/
+/integrations/harness*/
+/.tmp-memory*/
+**/skills/
+**/SKILL.md
+**/.codex/
+**/.agents/
+*.pem
+*.key

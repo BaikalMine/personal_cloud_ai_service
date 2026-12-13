@@ -21,9 +21,10 @@ import (
 )
 
 type loraDatasetZIPImage struct {
-	File     string `json:"file"`
-	Caption  string `json:"caption"`
-	Excluded bool   `json:"excluded"`
+	File          string `json:"file"`
+	Caption       string `json:"caption"`
+	Excluded      bool   `json:"excluded"`
+	ReferenceOnly bool   `json:"reference_only,omitempty"`
 }
 type loraDatasetZIPManifest struct {
 	Version  int                        `json:"version"`
@@ -99,7 +100,7 @@ func (a *App) exportLoraDataset(ctx context.Context, row domain.LoraDatasetRow) 
 		if _, err = io.WriteString(caption, item.Caption); err != nil {
 			return nil, err
 		}
-		portable.Images = append(portable.Images, loraDatasetZIPImage{File: stem + ext, Caption: stem + ".txt", Excluded: item.Excluded})
+		portable.Images = append(portable.Images, loraDatasetZIPImage{File: stem + ext, Caption: stem + ".txt", Excluded: item.Excluded, ReferenceOnly: item.ReferenceOnly})
 	}
 	entry, err := writer.Create("dataset.json")
 	if err != nil {
@@ -178,6 +179,25 @@ func readLoraDatasetZIPEntry(entry *zip.File, limit int64) ([]byte, error) {
 	return data, nil
 }
 
+func discoverLoraDatasetZIPImages(entries map[string]*zip.File) []loraDatasetZIPImage {
+	names := []string{}
+	foldedNames := make(map[string]string, len(entries))
+	for name := range entries {
+		foldedNames[strings.ToLower(name)] = name
+		switch strings.ToLower(path.Ext(name)) {
+		case ".png", ".jpg", ".jpeg", ".webp":
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	images := make([]loraDatasetZIPImage, 0, len(names))
+	for _, name := range names {
+		caption := foldedNames[strings.ToLower(strings.TrimSuffix(name, path.Ext(name))+".txt")]
+		images = append(images, loraDatasetZIPImage{File: name, Caption: caption})
+	}
+	return images
+}
+
 func (a *App) importLoraDataset(ctx context.Context, row domain.LoraDatasetRow, revision int64, archive *zip.Reader) (domain.LoraDatasetRow, error) {
 	if row.Revision != revision {
 		return row, store.ErrLoraDatasetConflict
@@ -200,21 +220,7 @@ func (a *App) importLoraDataset(ctx context.Context, row domain.LoraDatasetRow, 
 			return row, datasetInputError("Неизвестный формат dataset.json.")
 		}
 	} else {
-		names := []string{}
-		for name := range entries {
-			switch strings.ToLower(path.Ext(name)) {
-			case ".png", ".jpg", ".jpeg", ".webp":
-				names = append(names, name)
-			}
-		}
-		sort.Strings(names)
-		for _, name := range names {
-			caption := strings.TrimSuffix(name, path.Ext(name)) + ".txt"
-			if entries[caption] == nil {
-				caption = ""
-			}
-			portable.Images = append(portable.Images, loraDatasetZIPImage{File: name, Caption: caption})
-		}
+		portable.Images = discoverLoraDatasetZIPImages(entries)
 	}
 	if len(portable.Images) > domain.LoraDatasetMaxImages {
 		return row, store.ErrLoraDatasetQuota
@@ -228,8 +234,15 @@ func (a *App) importLoraDataset(ctx context.Context, row domain.LoraDatasetRow, 
 	}
 	// Validate the complete caption map before persisting any new image.
 	captions := make([]string, len(portable.Images))
+	references := 0
 	var declared uint64
 	for index, item := range portable.Images {
+		if item.ReferenceOnly {
+			references++
+			if references > domain.LoraDatasetMaxReferences {
+				return row, datasetInputError("В наборе может быть не больше 4 эталонов.")
+			}
+		}
 		entry := entries[item.File]
 		if entry == nil {
 			return row, datasetInputError("В ZIP отсутствует изображение из dataset.json.")
@@ -264,7 +277,7 @@ func (a *App) importLoraDataset(ctx context.Context, row domain.LoraDatasetRow, 
 			return row, err
 		}
 		ids = append(ids, asset.ID)
-		manifest.Images = append(manifest.Images, domain.LoraDatasetImage{ID: newRequestID(), AssetID: asset.ID, Caption: captions[index], Excluded: item.Excluded})
+		manifest.Images = append(manifest.Images, domain.LoraDatasetImage{ID: newRequestID(), AssetID: asset.ID, Caption: captions[index], Excluded: item.Excluded, ReferenceOnly: item.ReferenceOnly})
 	}
 	cipher, _, err := a.encryptLoraDatasetManifest(manifest)
 	if err != nil {

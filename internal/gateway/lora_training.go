@@ -15,6 +15,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -78,39 +79,50 @@ type loraTrainingJobView struct {
 }
 
 type loraTrainingJobJSON struct {
-	ID                  string   `json:"id"`
-	Name                string   `json:"name"`
-	OutputName          string   `json:"output_name"`
-	ProfileID           string   `json:"profile_id"`
-	Family              string   `json:"family"`
-	FamilyLabel         string   `json:"family_label"`
-	BaseModel           string   `json:"base_model"`
-	State               string   `json:"state"`
-	StateLabel          string   `json:"state_label"`
-	StateClass          string   `json:"state_class"`
-	Stage               string   `json:"stage"`
-	Progress            int      `json:"progress"`
-	Message             string   `json:"message"`
-	Error               string   `json:"error,omitempty"`
-	LogTail             []string `json:"log_tail,omitempty"`
-	SampleCount         int      `json:"sample_count"`
-	ConceptLabel        string   `json:"concept_label"`
-	PresetLabel         string   `json:"preset_label"`
-	Resolution          int      `json:"resolution"`
-	MaxTrainSteps       int      `json:"max_train_steps"`
-	CanCancel           bool     `json:"can_cancel"`
-	CanDownload         bool     `json:"can_download"`
-	CanDelete           bool     `json:"can_delete"`
-	DownloadURL         string   `json:"download_url,omitempty"`
-	CancelURL           string   `json:"cancel_url,omitempty"`
-	DeleteURL           string   `json:"delete_url,omitempty"`
-	CreatedAt           int64    `json:"created_at"`
-	UpdatedAt           int64    `json:"updated_at"`
-	ArtifactName        string   `json:"artifact_name,omitempty"`
-	ArtifactBytes       int64    `json:"artifact_bytes,omitempty"`
-	Username            string   `json:"username,omitempty"`
-	DatasetSnapshotID   string   `json:"dataset_snapshot_id,omitempty"`
-	DatasetSnapshotHash string   `json:"dataset_snapshot_hash,omitempty"`
+	PassportURL          string                            `json:"passport_url"`
+	ID                   string                            `json:"id"`
+	Name                 string                            `json:"name"`
+	OutputName           string                            `json:"output_name"`
+	ProfileID            string                            `json:"profile_id"`
+	Family               string                            `json:"family"`
+	FamilyLabel          string                            `json:"family_label"`
+	BaseModel            string                            `json:"base_model"`
+	State                string                            `json:"state"`
+	StateLabel           string                            `json:"state_label"`
+	StateClass           string                            `json:"state_class"`
+	Stage                string                            `json:"stage"`
+	Progress             int                               `json:"progress"`
+	TrainingStep         *int                              `json:"training_step,omitempty"`
+	TrainingTotalSteps   *int                              `json:"training_total_steps,omitempty"`
+	TrainingTelemetry    *loratraining.TrainingTelemetry   `json:"training_telemetry,omitempty"`
+	TrainingComparison   *loraTrainingComparisonProgress   `json:"training_comparison,omitempty"`
+	TrainingRun          *loratraining.TrainingRunProgress `json:"training_run,omitempty"`
+	NetworkRank          int                               `json:"network_rank,omitempty"`
+	NetworkAlpha         int                               `json:"network_alpha,omitempty"`
+	LearningRate         float64                           `json:"learning_rate,omitempty"`
+	TrainingSeed         string                            `json:"training_seed,omitempty"`
+	Message              string                            `json:"message"`
+	Error                string                            `json:"error,omitempty"`
+	LogTail              []string                          `json:"log_tail,omitempty"`
+	SampleCount          int                               `json:"sample_count"`
+	ConceptLabel         string                            `json:"concept_label"`
+	PresetLabel          string                            `json:"preset_label"`
+	Resolution           int                               `json:"resolution"`
+	MaxTrainSteps        int                               `json:"max_train_steps"`
+	CanCancel            bool                              `json:"can_cancel"`
+	CanDownload          bool                              `json:"can_download"`
+	CanDelete            bool                              `json:"can_delete"`
+	DownloadURL          string                            `json:"download_url,omitempty"`
+	CancelURL            string                            `json:"cancel_url,omitempty"`
+	DeleteURL            string                            `json:"delete_url,omitempty"`
+	CreatedAt            int64                             `json:"created_at"`
+	UpdatedAt            int64                             `json:"updated_at"`
+	ArtifactName         string                            `json:"artifact_name,omitempty"`
+	ArtifactRelativePath string                            `json:"artifact_relative_path,omitempty"`
+	ArtifactBytes        int64                             `json:"artifact_bytes,omitempty"`
+	Username             string                            `json:"username,omitempty"`
+	DatasetSnapshotID    string                            `json:"dataset_snapshot_id,omitempty"`
+	DatasetSnapshotHash  string                            `json:"dataset_snapshot_hash,omitempty"`
 }
 
 type uploadedTrainingImage struct {
@@ -122,6 +134,19 @@ type uploadedTrainingImage struct {
 }
 
 func (a *App) registerLoraTrainingRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("/api/lora-training/repeats", a.handleLoraTrainingRepeat)
+	mux.HandleFunc("/api/lora-training/repeats/", a.handleLoraTrainingRepeat)
+	mux.HandleFunc("/api/lora-training/passports/", a.handleLoraTrainingPassport)
+	mux.HandleFunc("/api/lora-training/checkpoint-versions/", a.handleLoraCheckpointVersions)
+	mux.HandleFunc("/api/lora-training/usage/", a.handleLoraUsage)
+	mux.HandleFunc("/api/lora-training/source/", a.handleLoraUsage)
+	mux.HandleFunc("/api/lora-training/verifications", a.handleLoraVerificationRead)
+	mux.HandleFunc("/api/lora-training/verifications/quote", a.handleLoraVerificationWrite)
+	mux.HandleFunc("/api/lora-training/verifications/enqueue", a.handleLoraVerificationWrite)
+	mux.HandleFunc("/api/lora-training/auto-results/", a.handleLoraAutoResults)
+	mux.HandleFunc("/api/lora-training/auto-retry/", a.handleAutoFluxRetry)
+	mux.HandleFunc("/api/lora-training/auto-select/", a.handleLoraAutoSelection)
+	mux.HandleFunc("/api/lora-training/private-review/", a.handleLoraPrivateReview)
 	access := func(next http.Handler) http.Handler {
 		return a.requireAuth(a.requireLoraTrainingAccess(next))
 	}
@@ -139,9 +164,7 @@ func (a *App) requireLoraTrainingAccess(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user := a.currentUser(r)
 		if user == nil || (user.Role != "admin" && !user.CanTrainImageLora) {
-			a.renderStatus(w, r, http.StatusForbidden, "service_forbidden", map[string]any{
-				"Title": "Доступ закрыт", "Service": "обучению LoRA для изображений",
-			})
+			a.forbiddenPage(w, r, "Вашему аккаунту не разрешён доступ к обучению LoRA для изображений.")
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -155,6 +178,10 @@ func (a *App) handleLoraTraining(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
+		if !loraTrainingEditorRequested(r) {
+			a.render(w, r, "lora_library", map[string]any{"Title": "Мои LoRA", "Message": loraTrainingPageMessage(r), "PrivateSelectionEnabled": a.cfg.LoraPrivateSelectionEnabled})
+			return
+		}
 		a.renderLoraTrainingPage(w, r, http.StatusOK, defaultLoraTrainingForm(), "", loraTrainingPageMessage(r))
 	case http.MethodPost:
 		a.createLoraTrainingJob(w, r)
@@ -164,45 +191,9 @@ func (a *App) handleLoraTraining(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (a *App) handleAdminLoraTraining(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		w.Header().Set("Allow", http.MethodGet)
-		http.Error(w, "метод не поддерживается", http.StatusMethodNotAllowed)
-		return
-	}
-	profiles, agentMessage := a.loraTrainingProfiles(r.Context())
-	jobs, err := a.store.ListLoraTrainingJobs(r.Context(), 200)
-	if err != nil {
-		http.Error(w, "не удалось загрузить задания обучения", http.StatusInternalServerError)
-		return
-	}
-	readyProfiles := 0
-	activeJobs := 0
-	completedJobs := 0
-	failedJobs := 0
-	for _, profile := range profiles {
-		if profile.Ready {
-			readyProfiles++
-		}
-	}
-	views := make([]loraTrainingJobView, 0, len(jobs))
-	for _, job := range jobs {
-		views = append(views, newLoraTrainingJobView(job))
-		switch {
-		case !job.State.Terminal():
-			activeJobs++
-		case job.State == domain.LoraTrainingCompleted:
-			completedJobs++
-		case job.State == domain.LoraTrainingFailed:
-			failedJobs++
-		}
-	}
-	a.render(w, r, "admin_lora_training", map[string]any{
-		"Title": "Обучение LoRA", "Profiles": profiles, "ReadyProfiles": readyProfiles,
-		"AgentMessage": agentMessage, "Jobs": views, "ActiveJobs": activeJobs,
-		"CompletedJobs": completedJobs, "FailedJobs": failedJobs, "Cancelled": r.URL.Query().Get("cancelled") == "1",
-		"Deleted": r.URL.Query().Get("deleted") == "1",
-	})
+func loraTrainingEditorRequested(r *http.Request) bool {
+	query := r.URL.Query()
+	return query.Has("dataset") || query.Has("version") || query.Has("run") || query.Get("new") == "1"
 }
 
 func (a *App) handleAdminLoraTrainingAction(w http.ResponseWriter, r *http.Request, rawPath string) {
@@ -250,7 +241,7 @@ func (a *App) handleAdminLoraTrainingAction(w http.ResponseWriter, r *http.Reque
 			a.releaseMiningPauseForLoraTraining(r.Context(), job.ID)
 		}
 		a.audit(r.Context(), &admin.ID, "lora_training_cancel_requested", "lora_training_job", &job.ID, a.clientIP(r), r.UserAgent(), map[string]any{"public_id": job.PublicID, "owner": job.UsernameSnapshot})
-		http.Redirect(w, r, "/admin/lora-training?cancelled=1", http.StatusFound)
+		http.Redirect(w, r, adminTrainingRedirect(r, "cancelled"), http.StatusFound)
 	case "delete":
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", http.MethodPost)
@@ -267,12 +258,16 @@ func (a *App) handleAdminLoraTrainingAction(w http.ResponseWriter, r *http.Reque
 		}
 		admin := a.currentUser(r)
 		if err := a.deleteLoraTrainingJob(r.Context(), job); err != nil {
+			if errors.Is(err, store.ErrLoraDeletionActive) {
+				http.Error(w, "Автопроверка ещё использует GPU; повторите удаление после завершения.", http.StatusConflict)
+				return
+			}
 			log.Printf("admin delete LoRA training %s: %v", job.PublicID, err)
 			http.Error(w, "не удалось удалить LoRA и файлы задания", http.StatusBadGateway)
 			return
 		}
 		a.audit(r.Context(), &admin.ID, "lora_training_deleted", "lora_training_job", &job.ID, a.clientIP(r), r.UserAgent(), map[string]any{"public_id": job.PublicID, "owner": job.UsernameSnapshot, "artifact": job.ArtifactName})
-		http.Redirect(w, r, "/admin/lora-training?deleted=1", http.StatusFound)
+		http.Redirect(w, r, adminTrainingRedirect(r, "deleted"), http.StatusFound)
 	default:
 		http.NotFound(w, r)
 	}
@@ -304,6 +299,10 @@ func (a *App) handleLoraTrainingAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		job, err = a.store.RequestLoraTrainingCancellation(r.Context(), job.PublicID, user.ID, admin)
+		if errors.Is(err, sql.ErrNoRows) && strings.Contains(r.Header.Get("Accept"), "application/json") {
+			writeGenerationError(w, http.StatusConflict, "Задача уже изменилась. Обновите её состояние.")
+			return
+		}
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			http.Error(w, "не удалось отменить обучение", http.StatusInternalServerError)
 			return
@@ -318,7 +317,15 @@ func (a *App) handleLoraTrainingAction(w http.ResponseWriter, r *http.Request) {
 			a.releaseMiningPauseForLoraTraining(r.Context(), job.ID)
 		}
 		a.audit(r.Context(), &user.ID, "lora_training_cancel_requested", "lora_training_job", &job.ID, a.clientIP(r), r.UserAgent(), map[string]any{"public_id": job.PublicID})
-		http.Redirect(w, r, "/train-lora?cancelled=1#training-history", http.StatusFound)
+		if strings.Contains(r.Header.Get("Accept"), "application/json") {
+			writeJSON(w, http.StatusAccepted, map[string]any{"cancel_requested": true})
+			return
+		}
+		returnKey := "job"
+		if r.FormValue("return_view") == "workspace" {
+			returnKey = "run"
+		}
+		http.Redirect(w, r, "/train-lora?cancelled=1&"+returnKey+"="+url.QueryEscape(job.PublicID), http.StatusFound)
 	case "download":
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", http.MethodGet)
@@ -341,39 +348,41 @@ func (a *App) handleLoraTrainingAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := a.deleteLoraTrainingJob(r.Context(), job); err != nil {
+			if errors.Is(err, store.ErrLoraDeletionActive) {
+				http.Error(w, "Автопроверка ещё использует GPU; повторите удаление после завершения.", http.StatusConflict)
+				return
+			}
 			log.Printf("delete LoRA training %s: %v", job.PublicID, err)
 			http.Error(w, "не удалось удалить LoRA и файлы задания", http.StatusBadGateway)
 			return
 		}
 		a.audit(r.Context(), &user.ID, "lora_training_deleted", "lora_training_job", &job.ID, a.clientIP(r), r.UserAgent(), map[string]any{"public_id": job.PublicID, "artifact": job.ArtifactName})
-		http.Redirect(w, r, "/train-lora?deleted=1#training-history", http.StatusFound)
+		http.Redirect(w, r, "/train-lora?deleted=1", http.StatusFound)
 	default:
 		http.NotFound(w, r)
 	}
 }
 
 func (a *App) renderLoraTrainingPage(w http.ResponseWriter, r *http.Request, status int, form loraTrainingForm, errorMessage, message string) {
-	user := a.currentUser(r)
 	profiles, agentMessage := a.loraTrainingProfiles(r.Context())
-	jobs, err := a.store.ListLoraTrainingJobsByUser(r.Context(), user.ID, 30)
-	if err != nil {
-		http.Error(w, "не удалось загрузить историю обучения", http.StatusInternalServerError)
-		return
-	}
 	readyProfiles := 0
-	for _, profile := range profiles {
+	for i, profile := range profiles {
+		profiles[i].CheckpointComparison = profile.CheckpointComparison && a.checkpointComparisonAvailable(a.currentUser(r))
 		if profile.Ready {
 			readyProfiles++
 		}
 	}
-	views := make([]loraTrainingJobView, 0, len(jobs))
-	for _, job := range jobs {
-		views = append(views, newLoraTrainingJobView(job))
+	autoReady := false
+	if user := a.currentUser(r); user != nil && user.CanUseService("quick_generation") && a.loraAutoVerificationConfigured() {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		autoReady, _ = a.store.AutoLoraFeatureSchemaReady(ctx)
 	}
 	a.renderStatus(w, r, status, "lora_training", map[string]any{
 		"Title": "Обучение LoRA", "Profiles": profiles, "ReadyProfiles": readyProfiles,
 		"AgentMessage": agentMessage, "Presets": loraTrainingPresets, "Form": form,
-		"Jobs": views, "Error": errorMessage, "Message": message,
+		"Error": errorMessage, "Message": message,
+		"AutoVerificationReady": autoReady,
 	})
 }
 
@@ -413,6 +422,11 @@ func (a *App) createLoraTrainingJob(w http.ResponseWriter, r *http.Request) {
 		a.renderLoraTrainingPage(w, r, http.StatusBadRequest, form, fmt.Sprintf("Добавьте от %d до %d изображений.", minLoraTrainingImages, maxLoraTrainingImages), "")
 		return
 	}
+	steps, err := directTrainingSteps(fields, preset.Steps, len(images))
+	if err != nil {
+		a.renderLoraTrainingPage(w, r, http.StatusBadRequest, form, err.Error(), "")
+		return
+	}
 	captions, err := trainingCaptions(fields["caption"], form.Caption, form.TriggerWord, len(images))
 	if err != nil {
 		a.renderLoraTrainingPage(w, r, http.StatusBadRequest, form, err.Error(), "")
@@ -449,7 +463,7 @@ func (a *App) createLoraTrainingJob(w http.ResponseWriter, r *http.Request) {
 		PublicID: publicID, UserID: user.ID, UsernameSnapshot: user.Username, RequestID: requestPublicID,
 		ProfileID: profile.ID, Family: profile.Family, BaseModel: profile.BaseModel, Name: form.Name,
 		OutputName: form.OutputName, TriggerWord: form.TriggerWord, ConceptType: form.ConceptType,
-		Preset: preset.ID, Resolution: form.Resolution, MaxTrainSteps: preset.Steps,
+		Preset: preset.ID, Resolution: form.Resolution, MaxTrainSteps: steps,
 		NetworkDim: preset.NetworkDim, NetworkAlpha: preset.NetworkAlpha, LearningRate: preset.LearningRate,
 		Seed: randomTrainingSeed(), SampleCount: len(images), DatasetBytes: archiveInfo.Size(), DatasetPath: archivePath,
 	})
@@ -465,7 +479,31 @@ func (a *App) createLoraTrainingJob(w http.ResponseWriter, r *http.Request) {
 	a.audit(r.Context(), &user.ID, "lora_training_created", "lora_training_job", &job.ID, a.clientIP(r), r.UserAgent(), map[string]any{
 		"profile_id": profile.ID, "family": profile.Family, "samples": len(images), "preset": preset.ID, "resolution": form.Resolution,
 	})
-	http.Redirect(w, r, "/train-lora?created=1#training-history", http.StatusFound)
+	http.Redirect(w, r, "/train-lora?created=1&job="+url.QueryEscape(job.PublicID), http.StatusFound)
+}
+
+func directTrainingSteps(fields map[string][]string, preset, included int) (int, error) {
+	invalid := errors.New("Проверьте режим обучения: итоговый бюджет должен составлять от 100 до 5000 шагов.")
+	settings := domain.LoraDatasetSettings{DurationMode: firstField(fields, "training_duration")}
+	if len(fields["training_duration"]) > 1 {
+		return 0, invalid
+	}
+	for key, target := range map[string]*int{"epochs": &settings.Epochs, "steps": &settings.Steps} {
+		values := fields[key]
+		if len(values) == 0 || (len(values) == 1 && values[0] == "" && key == "steps") {
+			continue
+		}
+		n, err := strconv.Atoi(values[0])
+		if len(values) != 1 || err != nil || n < 1 {
+			return 0, invalid
+		}
+		*target = n
+	}
+	steps, ok := settings.TrainingSteps(preset, included)
+	if !ok {
+		return 0, invalid
+	}
+	return steps, nil
 }
 
 func (a *App) readLoraTrainingSubmission(w http.ResponseWriter, r *http.Request, workspace string) (loraTrainingForm, map[string][]string, []uploadedTrainingImage, error) {
@@ -746,15 +784,24 @@ func (a *App) handleLoraTrainingJobAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var agentStatus *loratraining.JobStatus
-	if job.AgentJobID != "" && !job.State.Terminal() && a.loraTraining != nil {
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	if job.AgentJobID != "" && a.loraTraining != nil {
+		timeout := 10 * time.Second
+		if job.State.Terminal() {
+			timeout = 2 * time.Second
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		status, statusErr := a.loraTraining.Status(ctx, job.AgentJobID)
 		cancel()
-		if statusErr == nil {
+		if statusErr == nil && status.ID == job.AgentJobID && status.GatewayJobID == job.PublicID {
 			agentStatus = &status
 		}
 	}
-	writeJSONResponse(w, http.StatusOK, loraTrainingJSON(job, agentStatus, user.Role == "admin"))
+	result := loraTrainingJSON(job, agentStatus, user.Role == "admin")
+	if result.TrainingComparison != nil && (job.UserID == nil || *job.UserID != user.ID) {
+		result.TrainingComparison.Preview = ""
+		result.TrainingComparison.Frames = nil
+	}
+	writeJSONResponse(w, http.StatusOK, result)
 }
 
 func (a *App) downloadLoraTrainingArtifact(w http.ResponseWriter, r *http.Request, job domain.LoraTrainingJob) {
@@ -785,6 +832,9 @@ func (a *App) downloadLoraTrainingArtifact(w http.ResponseWriter, r *http.Reques
 func (a *App) deleteLoraTrainingJob(ctx context.Context, job domain.LoraTrainingJob) error {
 	if !job.State.Terminal() {
 		return errors.New("LoRA training job is still active")
+	}
+	if err := a.store.BeginLoraDeletion(ctx, job.ID); err != nil {
+		return err
 	}
 	if job.AgentJobID != "" {
 		if a.loraTraining == nil || !a.loraTraining.Configured() {
@@ -897,6 +947,7 @@ func (a *App) refreshLoraTrainingJobs(ctx context.Context) (int64, error) {
 			State: state, Stage: truncateLoraText(status.Stage, 120), Progress: clampLoraProgress(status.Progress),
 			Message: truncateLoraText(status.Message, 1000), ErrorMessage: truncateLoraText(status.Error, 2000),
 			ArtifactName: truncateLoraText(status.ArtifactName, 255), ArtifactBytes: status.ArtifactBytes,
+			Provenance: status.Provenance,
 		}); err != nil {
 			refreshErrors = append(refreshErrors, err)
 			continue
@@ -909,7 +960,7 @@ func (a *App) refreshLoraTrainingJobs(ctx context.Context) (int64, error) {
 		}
 	}
 
-	job, claimErr := a.store.ClaimNextLoraTrainingJob(ctx)
+	job, claimErr := a.store.ClaimNextLoraTrainingJob(ctx, newRequestID())
 	if errors.Is(claimErr, sql.ErrNoRows) {
 		return processed, errors.Join(refreshErrors...)
 	}
@@ -917,6 +968,42 @@ func (a *App) refreshLoraTrainingJobs(ctx context.Context) (int64, error) {
 		return processed, errors.Join(append(refreshErrors, claimErr)...)
 	}
 	processed++
+	var repeat *domain.LoraTrainingRepeatConstraint
+	receipt, repeatErr := a.store.LoraTrainingRepeatForJob(ctx, job.ID)
+	if repeatErr == nil {
+		profile, err := a.matchingLoraRepeatProfile(ctx, job)
+		if err != nil || profile.ProfileSHA256 != receipt.Constraint.ProfileSHA256 ||
+			receipt.Constraint.InitialAdapter != nil && profile.ContinuationProtocol != 1 {
+			_ = a.store.UpdateLoraTrainingJob(ctx, job.ID, store.UpdateLoraTrainingJobParams{State: domain.LoraTrainingFailed, Stage: "Повтор недоступен", Progress: 100, Message: "Профиль точного повтора изменился или недоступен."})
+			a.removeLoraTrainingDataset(job)
+			_ = a.store.ClearLoraTrainingDatasetPath(ctx, job.ID)
+			return processed, errors.Join(refreshErrors...)
+		}
+		repeat = receipt.Constraint
+	} else if !errors.Is(repeatErr, sql.ErrNoRows) {
+		_, requeueErr := a.store.RequeueLoraTrainingJob(ctx, job.ID, job.DispatchToken, "Проверяем параметры повторного обучения.")
+		return processed, errors.Join(append(refreshErrors, repeatErr, requeueErr)...)
+	}
+	settings, checkpointErr := a.loraTrainingSnapshotSettings(ctx, job)
+	saveCheckpoints := settings.SaveCheckpoints
+	var comparison *domain.LoraVerificationPlan
+	if checkpointErr == nil && repeat == nil {
+		comparison, checkpointErr = trainingCheckpointPlan(settings, job.TriggerWord)
+	}
+	if checkpointErr == nil && saveCheckpoints {
+		profile, err := a.readyLoraTrainingProfile(ctx, job.ProfileID)
+		if err != nil {
+			checkpointErr = err
+		} else if profile.CheckpointsProtocol != loratraining.CheckpointsProtocol {
+			checkpointErr = errors.New("training agent does not support checkpoint storage")
+		} else if comparison != nil && !profile.CheckpointComparison {
+			checkpointErr = errors.New("training agent or GPU fence does not support checkpoint comparison")
+		}
+	}
+	if checkpointErr != nil {
+		_, requeueErr := a.store.RequeueLoraTrainingJob(ctx, job.ID, job.DispatchToken, "Проверяем настройки промежуточных версий и агента.")
+		return processed, errors.Join(append(refreshErrors, checkpointErr, requeueErr)...)
+	}
 	file, openErr := os.Open(job.DatasetPath)
 	if openErr != nil {
 		_ = a.store.UpdateLoraTrainingJob(ctx, job.ID, store.UpdateLoraTrainingJobParams{State: domain.LoraTrainingFailed, Stage: "Ошибка датасета", Progress: 100, Message: "Исходный датасет не найден.", ErrorMessage: openErr.Error()})
@@ -934,10 +1021,52 @@ func (a *App) refreshLoraTrainingJobs(ctx context.Context) (int64, error) {
 		a.releaseMiningPauseForLoraTraining(ctx, job.ID)
 		return processed, errors.Join(refreshErrors...)
 	}
+	if comparison != nil && !a.checkpointComparisonAvailable(&user) {
+		file.Close()
+		_, err := a.store.RequeueLoraTrainingJob(ctx, job.ID, job.DispatchToken, "Сравнение чекпойнтов недоступно для этой учётной записи.")
+		return processed, errors.Join(append(refreshErrors, err)...)
+	}
+	var gpuWork domain.GPUWork
+	var gpuErr error
+	if a.trainingMiningStopEnabled() {
+		gpuErr = a.prepareTrainingMiningStop(ctx, job, &user)
+	}
+	if gpuErr == nil {
+		gpuWork, gpuErr = a.gpuCoordinator.admit(ctx, domain.GPUWorkTraining, job.PublicID, &user, job.DispatchToken, job.CreatedAt)
+	}
+	if gpuErr != nil {
+		file.Close()
+		requeued, requeueErr := a.store.RequeueLoraTrainingJob(ctx, job.ID, job.DispatchToken, gpuErr.Error())
+		if requeueErr == nil && requeued.State.Terminal() {
+			a.releaseMiningPauseForLoraTraining(ctx, job.ID)
+		}
+		var waiting *gpuAdmissionWait
+		if errors.As(gpuErr, &waiting) {
+			gpuErr = nil
+		}
+		return processed, errors.Join(append(refreshErrors, gpuErr, requeueErr)...)
+	}
 	_, miningWarning, pauseErr := a.pauseMiningForLoraTraining(ctx, &user, job.ID)
+	if pauseErr == nil && comparison != nil && !a.trainingMiningStopEnabled() {
+		probe, cancel := context.WithTimeout(ctx, 12*time.Second)
+		defer cancel()
+		for {
+			pauseErr = a.verifyCheckpointPilotGPU(probe)
+			if pauseErr == nil {
+				break
+			}
+			select {
+			case <-probe.Done():
+			case <-time.After(time.Second):
+			}
+			if probe.Err() != nil {
+				break
+			}
+		}
+	}
 	if pauseErr != nil {
 		file.Close()
-		requeued, requeueErr := a.store.RequeueLoraTrainingJob(ctx, job.ID, "Ждём освобождения GPU: "+pauseErr.Error())
+		requeued, requeueErr := a.store.RequeueLoraTrainingJob(ctx, job.ID, job.DispatchToken, "Ждём освобождения GPU: "+pauseErr.Error())
 		if requeueErr == nil && requeued.State.Terminal() {
 			a.removeLoraTrainingDataset(requeued)
 			_ = a.store.ClearLoraTrainingDatasetPath(ctx, requeued.ID)
@@ -946,23 +1075,37 @@ func (a *App) refreshLoraTrainingJobs(ctx context.Context) (int64, error) {
 		if requeueErr != nil {
 			refreshErrors = append(refreshErrors, requeueErr)
 		}
+		if requeueErr == nil {
+			a.releaseMiningPauseForLoraTraining(ctx, job.ID)
+		}
 		return processed, errors.Join(append(refreshErrors, pauseErr)...)
 	}
-	submission, beginErr := a.store.BeginLoraTrainingSubmission(ctx, job.ID)
+	if gpuErr := a.gpuCoordinator.dispatch(ctx, gpuWork); gpuErr != nil {
+		file.Close()
+		_, requeueErr := a.store.RequeueLoraTrainingJob(ctx, job.ID, job.DispatchToken, "Повторяем получение GPU.")
+		if requeueErr == nil {
+			a.releaseMiningPauseForLoraTraining(ctx, job.ID)
+		}
+		return processed, errors.Join(append(refreshErrors, gpuErr, requeueErr)...)
+	}
+	submission, beginErr := a.store.BeginLoraTrainingSubmission(ctx, job.ID, job.DispatchToken)
 	if beginErr != nil {
 		file.Close()
 		recoveryCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		requeued, requeueErr := a.store.RequeueLoraTrainingJob(recoveryCtx, job.ID, "Повторяем подготовку передачи.")
+		requeued, requeueErr := a.store.RequeueLoraTrainingJob(recoveryCtx, job.ID, job.DispatchToken, "Повторяем подготовку передачи.")
 		if requeueErr == nil && requeued.State.Terminal() {
 			a.removeLoraTrainingDataset(requeued)
 			_ = a.store.ClearLoraTrainingDatasetPath(recoveryCtx, job.ID)
+		}
+		if requeueErr == nil {
 			a.releaseMiningPauseForLoraTraining(recoveryCtx, job.ID)
 		}
 		return processed, errors.Join(append(refreshErrors, beginErr, requeueErr)...)
 	}
 	job = submission
 	status, submitErr := a.loraTraining.Submit(ctx, loratraining.JobSpec{
+		Repeat: repeat, SaveCheckpoints: saveCheckpoints, CheckpointComparison: comparison,
 		GatewayJobID: job.PublicID, ProfileID: job.ProfileID, Owner: job.UsernameSnapshot, Name: job.Name,
 		OutputName: job.OutputName, TriggerWord: job.TriggerWord, ConceptType: job.ConceptType,
 		Resolution: job.Resolution, MaxSteps: job.MaxTrainSteps, NetworkDim: job.NetworkDim,
@@ -1012,17 +1155,19 @@ func loraTrainingStateFromAgent(state string) domain.LoraTrainingState {
 func loraTrainingJSON(job domain.LoraTrainingJob, agent *loratraining.JobStatus, includeUsername bool) loraTrainingJobJSON {
 	view := newLoraTrainingJobView(job)
 	result := loraTrainingJobJSON{
-		ID: job.PublicID, Name: job.Name, OutputName: job.OutputName, ProfileID: job.ProfileID,
+		PassportURL: "/api/lora-training/passports/" + url.PathEscape(job.PublicID),
+		ID:          job.PublicID, Name: job.Name, OutputName: job.OutputName, ProfileID: job.ProfileID,
 		Family: job.Family, FamilyLabel: view.FamilyLabel, BaseModel: job.BaseModel,
 		State: string(job.State), StateLabel: view.StateLabel, StateClass: view.StateClass,
 		Stage: job.Stage, Progress: job.Progress, Message: job.Message, Error: job.ErrorMessage,
 		SampleCount: job.SampleCount, ConceptLabel: view.ConceptLabel, PresetLabel: view.PresetLabel,
 		Resolution: job.Resolution, MaxTrainSteps: job.MaxTrainSteps, CanCancel: view.CanCancel,
+		NetworkRank: job.NetworkDim, NetworkAlpha: job.NetworkAlpha, LearningRate: job.LearningRate, TrainingSeed: strconv.FormatInt(job.Seed, 10),
 		CanDownload: view.CanDownload, CanDelete: view.CanDelete, CreatedAt: job.CreatedAt.UnixMilli(), UpdatedAt: job.UpdatedAt.UnixMilli(),
 		ArtifactName: job.ArtifactName, ArtifactBytes: job.ArtifactBytes,
 		DatasetSnapshotID: job.DatasetSnapshotID, DatasetSnapshotHash: job.DatasetSnapshotHash,
 	}
-	if agent != nil && loraTrainingStateFromAgent(agent.State).Valid() && !agent.ExecutionUnconfirmed {
+	if agent != nil && !job.State.Terminal() && loraTrainingStateFromAgent(agent.State).Valid() && !agent.ExecutionUnconfirmed {
 		agentState := loraTrainingStateFromAgent(agent.State)
 		result.State = string(agentState)
 		result.StateLabel = loraTrainingStateLabel(agentState)
@@ -1030,7 +1175,13 @@ func loraTrainingJSON(job domain.LoraTrainingJob, agent *loratraining.JobStatus,
 		result.CanCancel = agentState.Cancellable()
 		result.Stage, result.Progress, result.Message, result.Error, result.LogTail = agent.Stage, clampLoraProgress(agent.Progress), agent.Message, agent.Error, agent.LogTail
 	}
+	if agent != nil {
+		addLoraTrainingTelemetry(&result, job, *agent)
+	}
 	if result.CanDownload {
+		if job.UsernameSnapshot != "" {
+			result.ArtifactRelativePath, _ = loratraining.ArtifactRelativeName(job.UsernameSnapshot, job.Family, job.ArtifactName)
+		}
 		result.DownloadURL = "/train-lora/" + job.PublicID + "/download"
 	}
 	if result.CanCancel {

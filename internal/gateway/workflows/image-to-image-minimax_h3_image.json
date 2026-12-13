@@ -1,0 +1,9 @@
+{
+  "id": "image-to-image-minimax_h3_image",
+  "name": "MiniMax H3 Image Edit",
+  "description": "Native six-step reference editing workflow.",
+  "requires_image": true,
+  "allows_images": true,
+  "max_input_images": 4,
+  "builder": "minimax_h3_image"
+}

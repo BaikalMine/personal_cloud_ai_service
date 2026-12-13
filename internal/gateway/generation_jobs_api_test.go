@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -11,6 +12,49 @@ import (
 	contentcrypto "ai-access-gateway/internal/content"
 	"ai-access-gateway/internal/domain"
 )
+
+func TestGenerationJobMissingComfyStatusDoesNotMoveArchivingBackwards(t *testing.T) {
+	userID := int64(1)
+	job := domain.GenerationJob{State: domain.GenerationJobArchiving, UserID: &userID, PromptID: "lost-prompt"}
+	app := &App{}
+	for _, status := range []generationStatus{
+		{Known: false, State: "queued"},
+		{Known: true, State: "queued"},
+		{Known: true, State: "running"},
+	} {
+		updated, err := app.reconcileGenerationJobStatus(context.Background(), job, status)
+		if err != nil || updated.State != domain.GenerationJobArchiving {
+			t.Fatalf("status %#v moved archived job to %s: %v", status, updated.State, err)
+		}
+	}
+}
+
+func TestGenerationJobElapsedUsesActualStartAndFreezesAtFinish(t *testing.T) {
+	created := time.Date(2026, 11, 22, 15, 0, 0, 0, time.UTC)
+	started := created.Add(2 * time.Minute)
+	now := started.Add(74*time.Second + 500*time.Millisecond)
+	finished := started.Add(82 * time.Second)
+	job := domain.GenerationJob{State: domain.GenerationJobQueued, CreatedAt: created}
+	if got := generationJobElapsed(job, now); got != nil {
+		t.Fatalf("queue waiting counted as generation: %+v", got)
+	}
+	job.State, job.StartedAt = domain.GenerationJobRunning, &started
+	if got := generationJobElapsed(job, now); got == nil || *got != (generationElapsed{Milliseconds: 74500, Running: true}) {
+		t.Fatalf("wrong active elapsed duration: %+v", got)
+	}
+	job.State, job.FinishedAt = domain.GenerationJobCompleted, &finished
+	a := &App{}
+	want := generationElapsed{Milliseconds: 82000}
+	for _, got := range []*generationElapsed{
+		generationStatusForJob(job, generationStatus{}).Elapsed,
+		a.generationJobResponse(context.Background(), job)["elapsed"].(*generationElapsed),
+		a.generationJobView(job).Elapsed,
+	} {
+		if got == nil || *got != want {
+			t.Fatalf("wrong restored final duration: %+v", got)
+		}
+	}
+}
 
 func TestGenerationJobViewTranslatesTerminalJob(t *testing.T) {
 	cipher, err := contentcrypto.NewCipher("generation-job-view-test")

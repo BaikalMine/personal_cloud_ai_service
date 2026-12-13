@@ -4,6 +4,17 @@ const { test, expect } = require('@playwright/test');
 // Mirrors the existing Gateway response policy; the preview normally omits it.
 const gatewayCSP = "default-src 'self'; img-src 'self' blob: data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'";
 
+async function expectLoginTheme(page, theme) {
+  const dark = theme === 'dark';
+  // WebKit can report an unstyled body while video shows the correct canvas.
+  // Assert the canvas and visible controls without screenshot preparation CSS.
+  await expect(page.locator('html')).toHaveCSS('background-color', dark ? 'rgb(23, 25, 29)' : 'rgb(245, 246, 248)');
+  const field = page.locator('#auth-login');
+  await expect(field).toBeVisible();
+  await expect(field).toHaveCSS('background-color', dark ? 'rgb(27, 30, 35)' : 'rgb(255, 255, 255)');
+  await expect(field).toHaveCSS('color', dark ? 'rgb(238, 240, 244)' : 'rgb(32, 36, 42)');
+}
+
 async function startCSPPreview(upstream) {
   // A real loopback response preserves address-space identity, unlike route.fulfill.
   const server = http.createServer(async (request, response) => {
@@ -46,7 +57,7 @@ for (const browserName of ['chromium', 'firefox', 'webkit']) {
       await page.goto('/preview/login');
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
       try {
-        await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(245, 246, 248)');
+        await expectLoginTheme(page, 'light');
       } catch (error) {
         const state = await page.evaluate(() => ({
           theme: document.documentElement.dataset.theme,
@@ -58,8 +69,9 @@ for (const browserName of ['chromium', 'firefox', 'webkit']) {
         throw error;
       }
       await page.getByRole('combobox', { name: 'Цветовая тема' }).selectOption('dark');
+      await expectLoginTheme(page, 'dark');
       await page.reload();
-      await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(23, 25, 29)');
+      await expectLoginTheme(page, 'dark');
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
       expect(errors).toEqual([]);
 
@@ -69,9 +81,9 @@ for (const browserName of ['chromium', 'firefox', 'webkit']) {
           await context.addCookies([{ name: 'ai_gateway_theme', value: preference, url: preview.url }]);
           const fallback = await context.newPage();
           await fallback.goto(`${preview.url}/preview/login`);
-          await expect(fallback.locator('body')).toHaveCSS('background-color', preference === 'light' ? 'rgb(245, 246, 248)' : 'rgb(23, 25, 29)');
+          await expectLoginTheme(fallback, preference === 'light' ? 'light' : 'dark');
           await fallback.emulateMedia({ colorScheme: 'light' });
-          await expect(fallback.locator('body')).toHaveCSS('background-color', preference === 'dark' ? 'rgb(23, 25, 29)' : 'rgb(245, 246, 248)');
+          await expectLoginTheme(fallback, preference === 'dark' ? 'dark' : 'light');
         } finally { await context.close(); }
       }
     } finally {

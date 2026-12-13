@@ -1,0 +1,7 @@
+{
+  "id": "text-to-image-minimax_h3_image",
+  "name": "MiniMax H3 Image",
+  "description": "Native six-step text-to-image workflow.",
+  "requires_image": false,
+  "builder": "minimax_h3_image"
+}

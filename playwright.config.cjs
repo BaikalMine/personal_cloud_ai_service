@@ -2,6 +2,7 @@ const path = require("node:path");
 const { defineConfig } = require("@playwright/test");
 
 const outputRoot = process.env.PLAYWRIGHT_OUTPUT_DIR || path.join(__dirname, "artifacts", "playwright");
+const browserName = process.env.PLAYWRIGHT_BROWSER || "chromium";
 
 module.exports = defineConfig({
   testDir: path.join(__dirname, "tests", "ui"),
@@ -23,10 +24,11 @@ module.exports = defineConfig({
     ["html", { outputFolder: path.join(outputRoot, "report"), open: "never" }],
   ],
   outputDir: path.join(outputRoot, "test-results"),
-  snapshotPathTemplate: path.join(__dirname, "tests", "ui", "__screenshots__", "{testFilePath}", "{projectName}", "{arg}{ext}"),
+  snapshotPathTemplate: path.join(__dirname, "tests", "ui", "__screenshots__", ...(browserName === "chromium" ? [] : [browserName]), "{testFilePath}", "{projectName}", "{arg}{ext}"),
   use: {
     baseURL: process.env.UI_PREVIEW_URL || "http://127.0.0.1:18080",
-    browserName: "chromium",
+    browserName,
+    channel: process.env.PLAYWRIGHT_CHROME_CHANNEL || undefined,
     colorScheme: "dark",
     locale: "ru-RU",
     timezoneId: "Europe/Moscow",

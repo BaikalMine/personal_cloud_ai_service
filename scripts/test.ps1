@@ -13,12 +13,17 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 $composeFile = Join-Path $projectRoot 'docker-compose.e2e.yml'
 $restoreComposeFile = Join-Path $projectRoot 'docker-compose.restore.yml'
 $testDatabaseURL = 'postgres://gateway_e2e:gateway-e2e-password@postgres:5432/gateway_e2e?sslmode=disable'
-$goImage = 'golang:1.26.5-alpine@sha256:0178a641fbb4858c5f1b48e34bdaabe0350a330a1b1149aabd498d0699ff5fb2'
+$goImage = 'ai-access-gateway-thumbnail-tests:local'
 $nodeImage = 'node:24-alpine@sha256:d32cdf619f63fe0471182d08996dd516c6275bb5fd31ae06e55a570bd9e1ad43'
 $integrationStarted = $false
 
 Push-Location $projectRoot
 try {
+    docker build --pull=false -f scripts/thumbnail.Dockerfile -t $goImage .
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Cannot build the Go/FFmpeg test image.'
+    }
+    & (Join-Path $PSScriptRoot 'test-training-backup.ps1')
     foreach ($scriptPath in @(
         (Join-Path $PSScriptRoot 'backup.ps1'),
         (Join-Path $PSScriptRoot 'restore.ps1')
@@ -69,8 +74,14 @@ try {
         throw 'Unit checks failed.'
     }
 
+    docker run --rm --network none -v "${projectRoot}:/src:ro" -w /src $goImage `
+        go test -race -count=1 ./internal/thumbnail ./internal/mediaprobe
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Media derivative and probe concurrency checks failed.'
+    }
+
     docker run --rm -v "${projectRoot}:/src:ro" -w /src $nodeImage `
-        sh -c 'for file in internal/gateway/static/*.js; do node --check "$file"; done'
+        node scripts/check-js-syntax.cjs
     if ($LASTEXITCODE -ne 0) {
         throw 'JavaScript syntax checks failed.'
     }
@@ -87,7 +98,11 @@ try {
 
     & (Join-Path $PSScriptRoot 'test-ui.ps1')
 
+    & (Join-Path $PSScriptRoot 'test-comfy-gpu-guard.ps1')
+    & (Join-Path $PSScriptRoot 'test-ollama-gpu-guard.ps1')
+
     if ($Deep) {
+        & (Join-Path $PSScriptRoot 'test-training-restore.ps1')
         docker run --rm -v "${projectRoot}:/src" -w /src $goImage `
             sh -c '/usr/local/go/bin/go run honnef.co/go/tools/cmd/staticcheck@v0.7.0 ./...'
         if ($LASTEXITCODE -ne 0) {
@@ -129,6 +144,47 @@ try {
         sh -c '/usr/local/go/bin/go test -count=1 -v ./internal/gateway -run TestGatewayIntegrationComfyOwnership'
     if ($LASTEXITCODE -ne 0) {
         throw 'Gateway integration checks failed.'
+    }
+
+    docker run --rm --network ai-gateway-e2e_default `
+        -e "TEST_DATABASE_URL=$testDatabaseURL" `
+        -v "${projectRoot}:/src:ro" -w /src $goImage `
+        go test -p 1 -count=1 -run 'Lora(Provenance|Passport|Verification)|PostprocessInputInventory' ./internal/database ./internal/store ./internal/gateway
+    if ($LASTEXITCODE -ne 0) {
+        throw 'LoRA passport, verification persistence, access or unresolved input inventory checks failed.'
+    }
+
+    docker run --rm --network ai-gateway-e2e_default `
+        -e "TEST_DATABASE_URL=$testDatabaseURL" `
+        -v "${projectRoot}:/src:ro" -w /src $goImage `
+        go test -p 1 -count=1 -run 'MediaMeasurement|GenerationOutputMeasurement' ./internal/database ./internal/gateway
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Completed-media measurement migration and access checks failed.'
+    }
+
+    docker run --rm --network ai-gateway-e2e_default `
+        -e "TEST_DATABASE_URL=$testDatabaseURL" `
+        -v "${projectRoot}:/src:ro" -w /src $goImage `
+        go test -p 1 -count=1 -timeout 240s -run 'DatabasePreflight|ValidationSmoke|RuntimeBinding|DockerGateway|DockerDatabaseConfiguration|DockerHostPlan|HostJournal|HostRecovery|HostPlan|HostDatabaseConfiguration|HostDatabaseArchive|PostgreSQLDump' ./internal/release ./cmd/release-tool ./internal/gateway
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Release database observation, runtime binding, host journal or candidate route smoke checks failed.'
+    }
+
+    docker run --rm --network ai-gateway-e2e_default `
+        -e "TEST_DATABASE_URL=$testDatabaseURL" `
+        -v "${projectRoot}:/src:ro" -w /src $goImage `
+        go test -count=1 -timeout 240s -run 'RuntimeFence|RuntimeBinding' ./internal/database
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Release runtime fence, recovery and actual process startup checks failed.'
+    }
+
+    $releaseDockerEndpoint = (& docker context inspect --format '{{json .Endpoints.docker.Host}}' | ConvertFrom-Json)
+    if ($LASTEXITCODE -ne 0 -or -not $releaseDockerEndpoint) { throw 'Cannot identify the local Docker endpoint for the native release gate.' }
+    & (Join-Path $PSScriptRoot 'test-release-archive.ps1') -DockerEndpoint $releaseDockerEndpoint -BuildImage $goImage
+    if ($env:OS -eq 'Windows_NT') {
+        & (Join-Path $PSScriptRoot 'test-release-runtime.ps1') -DockerEndpoint $releaseDockerEndpoint -BuildImage $goImage
+    } else {
+        Write-Host 'Native Windows Docker/DPAPI checks require a Windows host. The Linux release and archive gates ran above.'
     }
 } finally {
     if ($integrationStarted) {

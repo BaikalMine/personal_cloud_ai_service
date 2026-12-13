@@ -1,0 +1,12 @@
+{
+  "repository": "https://github.com/lonecatone23/ComfyUI_LC123_nodes",
+  "revision": "6be1ab3fc8f14e6cf69f9d1eedc8567ac11cdc57",
+  "files": {
+    "LICENSE": "ef7be470ba8c778bba6ce112901a17fdfbf8991328cf94687d79c302a4e0fc68",
+    "lc_sigmas.py": "af7fdbaab00b24e779ba5382b3a07acc8924c27ec08893d1bb05e72e127da7f8",
+    "lc_sigma_curve.py": "a87e30347d9520390f7704194828f9c7315b97403be72bfc8c7e1ae6720d5e34",
+    "lc_detail_daemon.py": "9ab080a33052ba4bd2775bf5287e897cda36e71760894e5af31e03db63ce412a",
+    "lc_speed_boost.py": "b5641a38c4f6f906c9efd13a68d263e6fa319193c7bbec4f71541ed33c710b6f",
+    "lc_sampler_configure.py": "efc74e8d326ae14324776abb65c4834682381f6593ddc18c156b859ced7158fa"
+  }
+}

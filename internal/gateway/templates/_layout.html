@@ -17,16 +17,17 @@
   <script src="/static/dialog-focus.js?v={{.AssetVersion}}" defer></script>
   <script src="/static/vendor/lucide.js?v={{.AssetVersion}}" defer></script>
   <script src="/static/shell.js?v={{.AssetVersion}}" defer></script>
+  <script src="/static/live-events.js?v={{.AssetVersion}}" defer></script>
   <script src="/static/app.js?v={{.AssetVersion}}" defer></script>
   <script src="/static/notifications.js?v={{.AssetVersion}}" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">К содержимому</a>
-{{if not .CurrentUser}}<div class="auth-theme">{{template "theme_picker" .}}</div>{{end}}
+{{if or (not .CurrentUser) .AuthPage}}<div class="auth-theme">{{template "theme_picker" .}}</div>{{end}}
 {{end}}
 
 {{define "theme_picker"}}
-<label class="theme-picker" data-theme-picker hidden>
+<label class="theme-picker" title="Цветовая тема" data-theme-picker hidden>
   <i data-lucide="sun-moon" aria-hidden="true"></i>
   <span class="visually-hidden">Цветовая тема</span>
   <select aria-label="Цветовая тема" data-theme-preference-control>
@@ -65,7 +66,7 @@
       <td data-label="Данные">{{formatBytes .Bytes}}</td>
     </tr>
   {{else}}
-    <tr><td colspan="6" class="muted">Понятных действий пока нет.</td></tr>
+    <tr><td colspan="6" class="muted">Активности пока нет.</td></tr>
   {{end}}
   </tbody>
 </table></div>

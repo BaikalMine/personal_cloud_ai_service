@@ -61,6 +61,18 @@ func (c *Client) Profiles(ctx context.Context) (ProfilesResponse, error) {
 	return response, err
 }
 
+func (c *Client) Activity(ctx context.Context) (Activity, error) {
+	var result Activity
+	err := c.doJSON(c.http, ctx, http.MethodGet, "/v1/activity", nil, "", &result)
+	if err != nil {
+		return result, err
+	}
+	if result.ProtocolVersion != 1 || result.ActiveJobs < 0 || result.PendingSubmissions < 0 || result.UnconfirmedJobs < 0 || (result.State != "idle" && result.State != "busy" && result.State != "uncertain") || (result.State == "idle" && (result.ActiveJobs+result.PendingSubmissions+result.UnconfirmedJobs != 0 || result.StorageCleanupActive)) {
+		return result, errors.New("training agent returned an invalid activity observation")
+	}
+	return result, nil
+}
+
 func (c *Client) Submit(ctx context.Context, spec JobSpec, dataset io.Reader, datasetBytes int64) (JobStatus, error) {
 	if !c.Configured() {
 		return JobStatus{}, ErrUnavailable
@@ -105,6 +117,28 @@ func (c *Client) Status(ctx context.Context, id string) (JobStatus, error) {
 	var response JobStatus
 	err := c.doJSON(c.http, ctx, http.MethodGet, "/v1/jobs/"+url.PathEscape(id), nil, "", &response)
 	return response, err
+}
+
+func (c *Client) InspectCheckpoints(ctx context.Context, id string) (CheckpointsResponse, error) {
+	var result CheckpointsResponse
+	if id == "" || len(id) > 96 || strings.ContainsAny(id, "/\\") || id == "." || id == ".." {
+		return result, errors.New("invalid job ID")
+	}
+	if err := c.doJSON(c.artifact, ctx, http.MethodGet, "/v1/jobs/"+url.PathEscape(id)+"/checkpoints", nil, "", &result); err != nil {
+		return CheckpointsResponse{}, err
+	}
+	if result.ProtocolVersion != CheckpointsProtocol || result.JobID != id || len(result.Checkpoints) > 3 {
+		return CheckpointsResponse{}, errors.New("invalid checkpoint inspection")
+	}
+	seenSteps, seenNames := make(map[int]bool), make(map[string]bool)
+	for _, cp := range result.Checkpoints {
+		name := strings.ToLower(cp.Name)
+		if cp.Step <= 0 || cp.Step >= 5000 || !cp.LoraFileIdentity.Valid() || strings.ContainsAny(cp.Name, "/\\") || !strings.HasSuffix(cp.Name, fmt.Sprintf("-step%08d.safetensors", cp.Step)) || seenSteps[cp.Step] || seenNames[name] || (cp.State != "verified" && cp.State != "missing" && cp.State != "changed" && cp.State != "unavailable") {
+			return CheckpointsResponse{}, errors.New("invalid checkpoint inspection entry")
+		}
+		seenSteps[cp.Step], seenNames[name] = true, true
+	}
+	return result, nil
 }
 
 // StatusByGatewayID is read-only: an unavailable/old agent or missing record
@@ -179,6 +213,34 @@ func (c *Client) Artifact(ctx context.Context, id string) (io.ReadCloser, string
 	name := strings.TrimSpace(response.Header.Get("X-Artifact-Name"))
 	size, _ := strconv.ParseInt(response.Header.Get("Content-Length"), 10, 64)
 	return response.Body, name, size, nil
+}
+
+func (c *Client) ComparisonFrame(ctx context.Context, id string, caseIndex, step int) ([]byte, error) {
+	if !c.Configured() {
+		return nil, ErrUnavailable
+	}
+	target := c.endpoint("/v1/jobs/" + url.PathEscape(id) + "/comparison-frames/" + strconv.Itoa(caseIndex) + "/" + strconv.Itoa(step))
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return nil, err
+	}
+	c.authorize(request)
+	response, err := c.artifact.Do(request)
+	if err != nil {
+		return nil, ErrUnavailable
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return nil, decodeHTTPError(response)
+	}
+	if response.Header.Get("Content-Type") != "image/png" || response.ContentLength < 1 || response.ContentLength > MaxCheckpointFrameBytes {
+		return nil, errors.New("invalid comparison frame")
+	}
+	data, err := io.ReadAll(io.LimitReader(response.Body, MaxCheckpointFrameBytes+1))
+	if err != nil || int64(len(data)) != response.ContentLength || http.DetectContentType(data) != "image/png" {
+		return nil, errors.New("invalid comparison frame")
+	}
+	return data, nil
 }
 
 func (c *Client) doJSON(client *http.Client, ctx context.Context, method, endpoint string, body io.Reader, contentType string, result any) error {

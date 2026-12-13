@@ -10,7 +10,9 @@
 <header class="workspace-topbar{{if not .Admin}} user-topbar{{end}}">
   <button class="workspace-menu-toggle" type="button" data-navigation-toggle aria-label="Открыть меню" aria-controls="workspace-navigation" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i><span>Меню</span></button>
   <a class="workspace-context" href="{{.Navigation.Home}}">{{.Navigation.Context}}</a>
+  <span class="workspace-mobile-title" title="{{.Data.Title}}">{{.Data.Title}}</span>
   <div class="workspace-topbar-actions">
+    <button class="workspace-icon-button workspace-find-open" type="button" data-workspace-find aria-label="Найти раздел или настройку" aria-haspopup="dialog" title="Найти раздел или настройку"><i data-lucide="search" aria-hidden="true"></i><span>Быстрый переход</span></button>
     {{template "theme_picker" .Data}}
     {{template "workspace_notifications" .Data}}
     <button class="workspace-account-toggle" type="button" data-account-toggle aria-label="Настройки аккаунта" aria-controls="workspace-account" aria-expanded="false" title="Настройки аккаунта"><i data-lucide="user-round" aria-hidden="true"></i><span>{{.Data.CurrentUser.Username}}</span><i class="workspace-account-chevron" data-lucide="chevron-down" aria-hidden="true"></i></button>
@@ -31,6 +33,15 @@
   </nav>
   <a class="workspace-sidebar-profile workspace-link" href="/account/profile" title="Профиль" aria-label="Профиль"><i data-lucide="circle-user-round" aria-hidden="true"></i><span class="workspace-link-label">Профиль</span></a>
 </aside>
+<dialog class="workspace-finder" aria-label="Быстрый переход">
+  <header>
+    <i data-lucide="search" aria-hidden="true"></i>
+    <input type="search" autocomplete="off" placeholder="Раздел или настройка" aria-label="Раздел или настройка" autofocus>
+    <button class="workspace-icon-button" type="button" aria-label="Закрыть поиск" title="Закрыть"><i data-lucide="x" aria-hidden="true"></i></button>
+  </header>
+  <div class="workspace-find-results"></div>
+  <p role="status" hidden>Ничего не найдено</p>
+</dialog>
 <div class="workspace-backdrop" data-navigation-backdrop hidden></div>
 <noscript><div class="workspace-noscript"><a href="/account/profile">Профиль и настройки</a><form method="post" action="/logout"><input type="hidden" name="csrf" value="{{.Data.CSRF}}"><button type="submit">Выйти из аккаунта</button></form></div></noscript>
 {{if not .Admin}}
@@ -55,13 +66,13 @@
 {{end}}
 
 {{define "workspace_notifications"}}
-<div class="notification-center" data-notification-center data-notification-revision="{{or .NotificationSummary.Revision 0}}" data-notification-csrf="{{.CSRF}}">
+<div class="notification-center" data-notification-center data-notification-owner="{{.CurrentUser.ID}}" data-notification-revision="{{or .NotificationSummary.Revision 0}}" data-notification-csrf="{{.CSRF}}">
   <button class="notification-trigger" type="button" data-notification-open aria-expanded="false" aria-controls="notification-panel" aria-label="Задачи: активных {{or .NotificationSummary.ActiveCount 0}}, непрочитанных {{or .NotificationSummary.UnreadCount 0}}" title="Задачи и уведомления"><i data-lucide="bell" aria-hidden="true"></i><span class="notification-count is-unread" data-notification-unread-count {{if not .NotificationSummary.UnreadCount}}hidden{{end}}>{{or .NotificationSummary.UnreadCount 0}}</span></button>
   <section class="notification-panel" id="notification-panel" role="dialog" aria-modal="true" aria-label="Задачи и уведомления" hidden>
     <header class="notification-panel-header"><div><strong>Задачи и уведомления</strong><span data-notification-connection>Подключаем обновления...</span></div><button class="notification-close" type="button" data-notification-close aria-label="Закрыть уведомления"><i data-lucide="x" aria-hidden="true"></i></button></header>
     <dl class="notification-overview"><div><dt>В работе</dt><dd data-notification-active-total>{{or .NotificationSummary.ActiveCount 0}}</dd></div><div><dt>Новые</dt><dd data-notification-unread-total>{{or .NotificationSummary.UnreadCount 0}}</dd></div></dl>
     <div class="notification-list" data-notification-list aria-live="polite"><p class="notification-empty">Загружаем последние события...</p></div>
-    <footer class="notification-panel-footer"><button class="button ghost" type="button" data-notification-read-all {{if not .NotificationSummary.UnreadCount}}disabled{{end}}>Прочитать все</button><a href="/account/profile#notification-settings">Настроить</a></footer>
+    <footer class="notification-panel-footer"><button class="button ghost" type="button" data-notification-read-all {{if not .NotificationSummary.UnreadCount}}disabled{{end}}>Прочитать все</button><a href="/account/profile?tab=notifications#notification-settings">Настроить</a></footer>
   </section>
 </div>
 {{end}}

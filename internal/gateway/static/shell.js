@@ -71,7 +71,8 @@
     if (event.detail !== 'account') closeAccount({ restore: false });
   });
   const resize = () => {
-    const focusWasInSidebar = sidebar.contains(document.activeElement);
+    // The media query can hide the focused close button before this callback runs.
+    const focusWasInSidebar = navigationOpen || sidebar.contains(document.activeElement);
     const focusWasInAccount = account.contains(document.activeElement);
     closeNavigation({ restore: false });
     closeAccount({ restore: false });
@@ -92,4 +93,109 @@
     matching?.setAttribute('aria-current', 'page');
   }
   document.documentElement.classList.add('shell-ready');
+
+  // Build from the current view, never from a global list of privileged routes.
+  const finder = document.querySelector('.workspace-finder');
+  if (!finder) return;
+  const search = finder.querySelector('input');
+  const results = finder.querySelector('.workspace-find-results');
+  const normalize = value => value.toLowerCase().replaceAll('ё', 'е').trim();
+  const entries = [];
+  function renderMatches() {
+    const terms = normalize(search.value).split(/\s+/);
+    results.replaceChildren();
+    let lastGroup;
+    for (const { group, label, action, keywords } of entries) {
+      if (!terms.every(term => keywords.includes(term))) continue;
+      if (group !== lastGroup) {
+        const heading = document.createElement('strong');
+        heading.textContent = group;
+        results.append(heading);
+        lastGroup = group;
+      }
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.textContent = label;
+      item.addEventListener('click', () => { finder.close(); action(); });
+      results.append(item);
+    }
+    results.scrollTop = 0;
+    finder.querySelector('[role=status]').hidden = !!results.childElementCount;
+  }
+  function openFinder(event) {
+    overlayEvent('finder');
+    entries.length = 0;
+    const add = (group, title, action, alias = '') => {
+      const label = (title || '').trim().replace(/\s+/g, ' ').replace(/\s+\?$/, '');
+      if (label) entries.push({ group, label, action, keywords: normalize(label + ' ' + group + ' ' + alias) });
+    };
+    const local = event.currentTarget.closest('#studio-settings');
+    if (!local) {
+      const main = document.querySelector('main');
+      const shortcuts = new Map();
+      if (document.querySelector('.workspace-topbar:not(.user-topbar)')) {
+        const targets = main?.querySelectorAll('h2, [data-storage-filters], [data-storage-list], .storage-pagination') || [];
+        for (const el of targets) {
+          if (el.closest('dialog, [hidden], [inert], [role=dialog]') || !el.getClientRects().length) continue;
+          const label = el.matches('[data-storage-filters]') ? 'Поиск и фильтры'
+            : el.matches('[data-storage-list]') ? 'Записи хранилища'
+            : el.matches('.storage-pagination') ? 'Страницы записей' : el.textContent;
+          shortcuts.set(el, label);
+        }
+        for (const [el, label] of shortcuts) {
+          add('На этой странице', label, () => {
+            if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
+            el.scrollIntoView({ block: 'start', behavior: 'instant' });
+            el.focus({ preventScroll: true });
+          });
+        }
+      }
+      for (const link of sidebar.querySelectorAll('a.workspace-link[href]:not([aria-current])')) {
+        add('Разделы', link.getAttribute('aria-label'), () => link.click());
+      }
+      const targets = main?.querySelectorAll('h2, h3, summary, label.ui-field') || [];
+      for (const el of targets) {
+        if (shortcuts.has(el)) continue;
+        if (el.closest('[hidden], [inert], dialog, [role=dialog], .studio-help, .media-library-card, .task-list')) continue;
+        const field = el.matches('label') && el.control;
+        const title = field ? el.querySelector('.ui-field-label') : el;
+        if (!title || field?.disabled || !el.getClientRects().length) continue;
+        add('На странице', title.textContent, () => {
+          if (el.matches('summary')) el.parentElement.open = true;
+          if (el.matches('h2, h3')) el.tabIndex = -1;
+          el.scrollIntoView({ block: 'center' });
+          (field || el).focus({ preventScroll: true });
+        });
+      }
+    }
+    document.dispatchEvent(new CustomEvent('workspace-find-settings', { detail: add }));
+    search.value = '';
+    search.placeholder = local ? 'Найти настройку' : 'Раздел или настройка';
+    renderMatches();
+    finder.showModal();
+  }
+  document.querySelectorAll('[data-workspace-find]').forEach(button => button.addEventListener('click', openFinder));
+  finder.querySelector('button').addEventListener('click', () => finder.close());
+  finder.addEventListener('close', () => {
+    results.replaceChildren();
+    entries.length = 0;
+  });
+  search.addEventListener('input', renderMatches);
+  finder.addEventListener('keydown', event => {
+    if (event.isComposing) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      finder.close();
+      return;
+    }
+    if (event.target === search && event.key === 'Enter') {
+      event.preventDefault();
+      results.querySelector('button')?.click();
+    }
+    if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+    event.preventDefault();
+    const items = [search, ...results.querySelectorAll('button')];
+    const delta = event.key === 'ArrowDown' ? 1 : -1;
+    items[(items.indexOf(event.target) + delta + items.length) % items.length].focus();
+  });
 })();

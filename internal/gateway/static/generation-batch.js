@@ -59,7 +59,7 @@
   const parameterOptions = (context = {}) => {
     const family = String(context.family || "");
     const template = String(context.templateID || "");
-    const image = family === "krea2" || family === "flux2";
+    const image = family === "krea2" || family === "flux2" || family === "moss";
     const krea = family === "krea2";
     const flux = family === "flux2";
     const video = family === "minimax_h3";
@@ -80,7 +80,7 @@
       { name: "video_shift_audio", label: "Сдвиг Audio Sigma", min: 1, max: 30, step: 1, available: video },
       { name: "video_duration_seconds", label: "Длительность видео", min: 5, max: 15, step: 5, available: video },
       { name: "video_sparse_budget", label: "Бюджет Sparse Attention", min: 0.05, max: 1, step: 0.05, available: video && Boolean(context.sparseAttention) },
-      { name: "video_rife_multiplier", label: "Множитель кадров RIFE", min: 2, max: 4, step: 1, available: video && Boolean(context.rife) },
+      { name: "video_rife_multiplier", label: "Множитель FPS", min: 2, max: 4, step: 1, available: video && Boolean(context.rife) },
       { name: "video_rtx_scale", label: "Масштаб RTX", min: 1, max: 2, step: 0.25, available: video && Boolean(context.rtx) },
       { name: "video_color_strength", label: "Сила ColorMatch", min: 0, max: 1, step: 0.05, available: video && Boolean(context.colorMatch) },
       { name: "video_sharpen_strength", label: "Сила резкости видео", min: 0, max: Number(context.sharpenMax) || 1, step: 0.05, available: video && Boolean(context.sharpen) },
@@ -105,9 +105,22 @@
   const validate = (config = {}, options = [], quota = {}) => {
     if (!config.enabled) return { valid: true, count: 1, error: "" };
     const count = boundedCount(config.count);
+    if (String(config.count ?? "").trim() === "" || !Number.isInteger(Number(config.count)) || Number(config.count) < MIN_COUNT || Number(config.count) > MAX_COUNT) {
+      return { valid: false, count, error: `Укажите целое количество вариантов от ${MIN_COUNT} до ${MAX_COUNT}.` };
+    }
     const remaining = remainingQuota(quota);
     if (remaining < count) return { valid: false, count, error: `Доступно запусков: ${remaining}. Уменьшите количество вариантов.` };
     if (config.mode === "seeds") return { valid: true, count, error: "" };
+    if (config.mode === "character_dataset") {
+      if (!config.characterAvailable) return { valid: false, count, error: "Выберите Krea2: редактирование фото." };
+      if (!config.hasReference) return { valid: false, count, error: "Добавьте основное фото персонажа." };
+      if (!config.scenePack || !config.sceneTotal) return { valid: false, count, error: "Выберите серию кадров." };
+      const start = Number(config.sceneStart);
+      if (!Number.isSafeInteger(start) || start < 1 || start - 1 + count > config.sceneTotal) {
+        return { valid: false, count, error: `Выберите диапазон в пределах серии (${config.sceneTotal} кадров).` };
+      }
+      return { valid: true, count, error: "" };
+    }
     if (config.mode !== "parameter") return { valid: false, count, error: "Выберите способ изменения вариантов." };
     const option = options.find((item) => item.name === config.parameter);
     if (!option) return { valid: false, count, error: "Выберите параметр текущего workflow." };

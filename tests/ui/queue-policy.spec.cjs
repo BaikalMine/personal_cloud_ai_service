@@ -41,7 +41,7 @@ test("admin priority save leaves mining policy untouched and rolls back on error
     requests.push(Object.fromEntries(form));
     await route.fulfill({ status: fail ? 503 : 200, contentType: "application/json", body: JSON.stringify(fail ? { error: "unavailable" } : { enabled: form.get("enabled") === "on" }) });
   });
-  await page.goto("/preview/profile");
+  await page.goto("/account/profile?tab=access");
   await settlePage(page);
   const priority = page.locator('.header-priority-form input[name="enabled"]');
   const mining = page.locator('#generation-resources input[name="pause_mining_for_quick_generation"]');

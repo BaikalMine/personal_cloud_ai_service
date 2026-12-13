@@ -1,6 +1,7 @@
 const { test, expect, firefox, webkit } = require("@playwright/test");
 const path = require("node:path");
 const { settlePage, assertNoViewportOverflow } = require("./helpers.cjs");
+const { inline, captionAt } = require('./lora-workspace-helpers.cjs');
 for (const [browserName, engine] of [["firefox", firefox], ["webkit", webkit]]) {
   test(`${browserName} dialogs preserve applied prompts and trigger-first captions`, async ({ baseURL }, info) => {
     test.skip(info.project.name !== "desktop-1440", "browser-engine smoke uses the canonical viewport");
@@ -28,16 +29,17 @@ for (const [browserName, engine] of [["firefox", firefox], ["webkit", webkit]]) 
     await page.locator('[name="trigger_word"]').fill("person_x");
     await page.locator("[data-lora-images]").setInputFiles(path.join(__dirname, "../../docs/frontend/prototype/assets/portrait.jpg"));
     await expect(page.locator("[data-dataset-save-state]")).toHaveAttribute("data-state", "saved");
-    await page.locator("[data-caption-open]").click();
-    await page.locator("[data-caption-image]").evaluate(image => image.decode());
-    await page.locator("[data-caption-text]").fill("Blue coat, window light.");
-    await page.locator("[data-caption-save]").click();
-    await expect(page.locator("[data-caption-save-state]")).toHaveText("Сохранено");
+    await captionAt(page); await inline(page).locator('[data-caption-enlarge]').click();
+    const panel = page.locator('[data-caption-panel]');
+    await panel.locator("[data-caption-image]").evaluate(image => image.decode());
+    await panel.locator("[data-caption-text]").fill("Blue coat, window light.");
+    await panel.locator("[data-caption-save]").click();
+    await expect(panel.locator("[data-caption-save-state]")).toHaveText("Сохранено");
     await assertNoViewportOverflow(page, "caption engine smoke");
     await page.screenshot({ path: info.outputPath(`caption-${browserName}.png`) });
     await page.keyboard.press("Escape");
-    await expect(page.locator("[data-caption-open]")).toBeFocused();
-    await expect(page.locator(".lora-dataset-item textarea")).toHaveValue("person_x, Blue coat, window light.");
+    await expect(inline(page).locator('[data-caption-enlarge]')).toBeFocused();
+    await expect(await captionAt(page)).toHaveValue("Blue coat, window light.");
     expect(errors).toEqual([]);
     } finally { await browser.close(); }
   });

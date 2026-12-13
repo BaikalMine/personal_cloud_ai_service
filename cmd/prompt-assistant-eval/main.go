@@ -44,7 +44,31 @@ func run() error {
 	imageTimeout := flag.Duration("image-timeout", promptassistant.DefaultImageTimeout, "timeout for each image case")
 	videoTimeout := flag.Duration("video-timeout", promptassistant.DefaultVideoTimeout, "timeout for each video case")
 	keepAlive := flag.String("keep-alive", promptassistant.DefaultKeepAlive, "Ollama keep_alive duration")
+	visualCorpus := flag.String("visual-corpus", "", "directory containing a real-photo manifest.json")
+	validateOnly := flag.Bool("validate-only", false, "validate the visual corpus offline without a model")
+	allowDirect := flag.Bool("allow-direct-model-requests", false, "explicitly allow visual eval to call a dedicated Ollama endpoint outside Gateway admission")
 	flag.Parse()
+
+	var visual *promptassistant.VisualEvaluationSuite
+	if *visualCorpus != "" {
+		if *baselinePath != "" || *failOnRegression {
+			return errors.New("visual quality requires rubric review; synthetic baseline/scoring flags do not apply")
+		}
+		var err error
+		visual, err = promptassistant.LoadVisualEvaluation(*visualCorpus)
+		if err != nil {
+			return fmt.Errorf("visual corpus: %w", err)
+		}
+		if *validateOnly {
+			fmt.Printf("suite=%s cases=%d fingerprint=%s validation=passed model_requests=0 annotations=provisional\n", visual.ID(), visual.CaseCount(), visual.Fingerprint())
+			return nil
+		}
+		if !*allowDirect {
+			return errors.New("visual evaluation requires -allow-direct-model-requests and an operator-approved isolated model endpoint; use -validate-only for offline checks")
+		}
+	} else if *validateOnly || *allowDirect {
+		return errors.New("visual evaluation flags require -visual-corpus")
+	}
 
 	*model = strings.TrimSpace(*model)
 	if *model == "" {
@@ -72,6 +96,9 @@ func run() error {
 	})
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if visual != nil {
+		return runVisual(ctx, client, visual, *model, *label, *output, *think)
+	}
 	report := promptassistant.RunFixedEvaluation(ctx, client, *model, *label, *think, func(index, total int, caseID string) {
 		fmt.Fprintf(os.Stderr, "[%d/%d] %s\n", index, total, caseID)
 	})
@@ -111,6 +138,36 @@ func run() error {
 	fmt.Println("report=" + *output)
 	if *failOnRegression && regressed {
 		return errors.New("candidate regressed against the fixed baseline")
+	}
+	return nil
+}
+
+func runVisual(ctx context.Context, client *promptassistant.Client, suite *promptassistant.VisualEvaluationSuite, model, label, output string, think bool) error {
+	if err := os.MkdirAll(filepath.Dir(output), 0o755); err != nil {
+		return err
+	}
+	// Reserve before any model request; never overwrite an existing baseline.
+	file, err := os.OpenFile(output, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return fmt.Errorf("reserve new visual report: %w", err)
+	}
+	defer file.Close()
+	report := promptassistant.RunVisualEvaluation(ctx, client, suite, model, label, think, func(index, total int, id string) {
+		fmt.Fprintf(os.Stderr, "[%d/%d] %s\n", index, total, id)
+	})
+	encoder := json.NewEncoder(file)
+	encoder.SetIndent("", "  ")
+	if err := encoder.Encode(report); err != nil {
+		return err
+	}
+	if err := file.Sync(); err != nil {
+		return err
+	}
+	fmt.Printf("suite=%s cases=%d quality=needs_review report=%s\n", suite.ID(), suite.CaseCount(), output)
+	for _, row := range report.Cases {
+		if row.Status != "response_received" || row.Execution != promptassistant.ExecutionCompleted {
+			return errors.New("visual run incomplete; inspect report and resolve any unconfirmed model execution before retry")
+		}
 	}
 	return nil
 }

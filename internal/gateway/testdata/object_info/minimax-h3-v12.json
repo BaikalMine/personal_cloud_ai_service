@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "family": "minimax-h3-v12",
+  "nodes": {
+    "LCFrameInterpolate": {
+      "output": ["IMAGE", "FLOAT", "STRING"],
+      "input": {
+        "required": {
+          "images": ["IMAGE"], "source_fps": ["FLOAT"], "target_fps": ["FLOAT"],
+          "model": [["rife426.pth"]], "scene_cut": ["FLOAT"]
+        },
+        "optional": {"batch_size": ["INT", {"min": 1, "max": 32}], "audio": ["AUDIO"]}
+      }
+    },
+    "LCH3FacePass": {
+      "output": ["IMAGE", "STRING"],
+      "input": {
+        "required": {
+          "images": ["IMAGE"], "model": ["MODEL"], "clip": ["CLIP"],
+          "video_vae": ["VAE"], "audio_vae": ["VAE"], "prompt": ["STRING"],
+          "strength": ["FLOAT", {"min": 0.2, "max": 0.9}],
+          "max_face_px": ["INT"], "min_face_px": ["INT"], "max_face_pct": ["INT"], "max_faces": ["INT"], "seed": ["INT"]
+        },
+        "optional": {"audio": ["AUDIO"], "color_lock": ["BOOLEAN"], "redraw_size": [["auto", "640x800", "768x960", "896x1120"]], "steps": ["INT", {"min": 2, "max": 12}]}
+      }
+    },
+    "LCH3AudioSync": {
+      "output": ["LATENT", "AUDIO", "STRING", "CONDITIONING"],
+      "input": {
+        "required": {"latent": ["LATENT"], "audio_vae": ["VAE"], "audio": ["AUDIO"], "start_seconds": ["FLOAT"], "when_short": [["silence", "loop"]]},
+        "optional": {"positive": ["CONDITIONING"]}
+      }
+    },
+    "LCH3RefModLoad": {
+      "output": ["LC_H3_REFMOD", "STRING"],
+      "input": {"required": {
+        "refmod": [["gateway-shared/example.safetensors", "private/example.safetensors"]],
+        "use": [["everything", "pictures", "voice"]]
+      }}
+    },
+    "LCH3RefModApply": {
+      "output": ["CONDITIONING", "STRING"],
+      "input": {
+        "required": {"conditioning": ["CONDITIONING"], "strength": ["FLOAT", {"min": 0, "max": 1}]},
+        "optional": {"refmod": ["LC_H3_REFMOD"], "voice": ["AUDIO"], "audio_vae": ["VAE"], "voice_seconds": ["FLOAT"]}
+      }
+    },
+    "LCSaveVideo": {
+      "display_name": "LC Save Video",
+      "output": ["STRING"],
+      "output_node": true,
+      "input": {
+        "required": {
+          "frame_rate": ["FLOAT", {"min": 0, "max": 240}],
+          "loop_count": ["INT", {"min": 0, "max": 100}],
+          "filename_prefix": ["STRING"],
+          "format": [["video/h264-mp4", "video/h265-mp4"]],
+          "pix_fmt": [["yuv420p", "yuv420p10le", "yuv444p"]],
+          "crf": ["INT", {"min": 0, "max": 51}],
+          "save_metadata": ["BOOLEAN"],
+          "civitai_lookup": ["BOOLEAN"],
+          "pingpong": ["BOOLEAN"],
+          "save_output": ["BOOLEAN"],
+          "prune_outputs": ["BOOLEAN"]
+        },
+        "optional": {
+          "images": ["IMAGE"],
+          "audio": ["AUDIO"],
+          "relay": ["LC_RELAY"]
+        }
+      }
+    }
+  }
+}

@@ -2,11 +2,48 @@ param(
     [string] $Destination,
     [ValidateRange(1, 100)]
     [int] $Keep = 3,
-    [switch] $SkipRestoreDrill
+    [switch] $SkipRestoreDrill,
+    [string] $TrainingConfig = (Join-Path $env:ProgramData 'AI-LoRA-Training-Agent/config.json'),
+    [string] $TrainingBackupTool,
+    [ValidateSet('database')]
+    [string] $DatasetPolicy,
+    [switch] $SkipTrainingBackup,
+    [string] $UpdateConfig = (Join-Path $env:ProgramData 'AI-Update-Agent/config.json'),
+    [string] $ComfyStorageBackupTool,
+    [string] $ComfyStorageRestorePython,
+    [switch] $SkipComfyStorageBackup
 )
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'training-backup-common.ps1')
+. (Join-Path $PSScriptRoot 'comfy-storage-backup-common.ps1')
+if ([string]::IsNullOrWhiteSpace($ComfyStorageBackupTool)) {
+    $ComfyStorageBackupTool = Join-Path $projectRoot 'bin/comfy-storage-backup.exe'
+}
+$comfyPolicy = Get-ComfyStorageBackupPolicy -Config $UpdateConfig -Skip:$SkipComfyStorageBackup
+if ($comfyPolicy -eq 'required') {
+    if (-not (Test-Path -LiteralPath $ComfyStorageBackupTool -PathType Leaf)) {
+        throw 'Build cmd/comfy-storage-backup before backing up enabled ComfyUI storage journals.'
+    }
+    if (-not $SkipRestoreDrill -and ([string]::IsNullOrWhiteSpace($ComfyStorageRestorePython) -or
+        -not [IO.Path]::IsPathFullyQualified($ComfyStorageRestorePython) -or
+        -not (Test-Path -LiteralPath $ComfyStorageRestorePython -PathType Leaf))) {
+        throw 'Supply -ComfyStorageRestorePython with an absolute Python executable for the isolated SQLite drill.'
+    }
+}
+if ([string]::IsNullOrWhiteSpace($TrainingBackupTool)) {
+    $TrainingBackupTool = Join-Path $projectRoot 'bin/training-backup.exe'
+}
+if (-not $SkipTrainingBackup) {
+    if ($DatasetPolicy -ne 'database') {
+        throw 'Choose -DatasetPolicy database to include saved datasets in the PostgreSQL dump.'
+    }
+    if (-not (Test-Path -LiteralPath $TrainingConfig -PathType Leaf) -or
+        -not (Test-Path -LiteralPath $TrainingBackupTool -PathType Leaf)) {
+        throw 'Training config or backup tool is missing. Build cmd/training-backup, or explicitly choose -SkipTrainingBackup for an incomplete backup.'
+    }
+}
 if ([string]::IsNullOrWhiteSpace($Destination)) {
     $Destination = Join-Path $projectRoot 'backups'
 }
@@ -18,6 +55,8 @@ $databaseName = "ai-gateway-$stamp.dump"
 $openWebName = "openwebui-data-$stamp.tar.gz"
 $databasePath = Join-Path $Destination $databaseName
 $openWebPath = Join-Path $Destination $openWebName
+$trainingPath = Join-Path $Destination "training-$stamp.zip"
+$comfyPath = Join-Path $Destination "comfy-storage-$stamp.zip"
 $databaseTempPath = "/tmp/$databaseName"
 $openWebPaused = $false
 
@@ -41,6 +80,44 @@ try {
     docker cp "ai-gateway-postgres:${databaseTempPath}" $databasePath
     Assert-NativeSuccess 'Cannot copy the PostgreSQL backup to Windows.'
 
+    $backupPaths = @($databasePath, $openWebPath)
+    $comfySummary = [ordered]@{ Included = $false; Status = $comfyPolicy; Archive = $null; JournalVersion = 1 }
+    if ($comfyPolicy -eq 'required') {
+        $comfy = Invoke-ComfyStorageBackupTool -Tool $ComfyStorageBackupTool -ToolArguments @(
+            '-mode', 'export', '-config', $UpdateConfig, '-archive', $comfyPath
+        )
+        $backupPaths += $comfyPath
+        $comfySummary.Included = $true
+        $comfySummary.Status = 'included'
+        $comfySummary.Archive = [IO.Path]::GetFileName($comfyPath)
+        $comfySummary.ExecutorID = $comfy.executor_id
+        $comfySummary.GuardJournalID = $comfy.guard_journal_id
+    } elseif ($comfyPolicy -eq 'skipped_incomplete') {
+        Write-Warning 'ComfyUI storage journals are excluded. This is an incomplete backup.'
+    }
+    $trainingSummary = [ordered]@{ Included = $false; DatasetPolicy = 'database'; Archive = $null }
+    if (-not $SkipTrainingBackup) {
+        $training = Invoke-TrainingBackupTool -Tool $TrainingBackupTool -ToolArguments @(
+            '-mode', 'export', '-config', $TrainingConfig, '-archive', $trainingPath,
+            '-dataset-policy', $DatasetPolicy
+        )
+        Assert-TrainingBackupJournal -TrainingManifest $training
+        $backupPaths += $trainingPath
+        $trainingSummary.Included = $true
+        $trainingSummary.Archive = [IO.Path]::GetFileName($trainingPath)
+        $trainingSummary.CleanupJournalVersion = $training.cleanup_journal_version
+        if ($training.PSObject.Properties['warnings']) {
+            foreach ($warning in @($training.warnings)) { Write-Warning $warning }
+        }
+        foreach ($model in @($training.external_models)) {
+            if ($null -ne $model -and $model.PSObject.Properties['error']) {
+                Write-Warning "External model inventory: $($model.path): $($model.error)"
+            }
+        }
+    } else {
+        Write-Warning 'Trained LoRA files are excluded. This is not a complete training backup.'
+    }
+
     docker pause openwebui | Out-Null
     Assert-NativeSuccess 'Cannot pause OpenWebUI for a consistent volume backup.'
     $openWebPaused = $true
@@ -57,7 +134,7 @@ try {
         tar -tzf "/backup/$openWebName" | Out-Null
     Assert-NativeSuccess 'OpenWebUI archive validation failed.'
 
-    $files = @($databasePath, $openWebPath) | ForEach-Object {
+    $files = $backupPaths | ForEach-Object {
         $item = Get-Item -LiteralPath $_
         $hash = Get-FileHash -LiteralPath $_ -Algorithm SHA256
         [pscustomobject] [ordered]@{
@@ -67,14 +144,18 @@ try {
         }
     }
     $manifest = [ordered]@{
+        Version   = 3
         CreatedAt = (Get-Date).ToUniversalTime().ToString('o')
         Files     = $files
+        Training  = $trainingSummary
+        ComfyStorage = $comfySummary
     }
     $manifestPath = Join-Path $Destination "backup-$stamp.json"
     $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
 
     if (-not $SkipRestoreDrill) {
-        & (Join-Path $PSScriptRoot 'restore.ps1') -Manifest $manifestPath
+        & (Join-Path $PSScriptRoot 'restore.ps1') -Manifest $manifestPath -TrainingBackupTool $TrainingBackupTool `
+            -ComfyStorageBackupTool $ComfyStorageBackupTool -ComfyStorageRestorePython $ComfyStorageRestorePython
         $expiredManifests = @(Get-ChildItem -LiteralPath $Destination -Filter 'backup-*.json' -File |
             Sort-Object Name -Descending | Select-Object -Skip $Keep)
         foreach ($expiredManifest in $expiredManifests) {

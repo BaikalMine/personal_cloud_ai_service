@@ -1,9 +1,63 @@
 package database
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"path/filepath"
 	"strings"
 	"testing"
 )
+
+// validateMigrations cannot see a definition that never made it into the slice.
+func TestMigrationCatalogIncludesEveryDefinition(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	if err != nil || len(files) == 0 {
+		t.Fatal("cannot locate database sources", err)
+	}
+	declared := map[string]string{}
+	registered := map[string]int{}
+	for _, path := range files {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, obj := range file.Scope.Objects {
+			if obj.Kind != ast.Var {
+				continue
+			}
+			spec := obj.Decl.(*ast.ValueSpec)
+			if len(spec.Values) != 1 {
+				continue
+			}
+			lit, ok := spec.Values[0].(*ast.CompositeLit)
+			if !ok {
+				continue
+			}
+			if typ, ok := lit.Type.(*ast.Ident); ok && typ.Name == "migration" {
+				declared[name] = path
+			}
+			if name == "migrationCatalog" {
+				for _, item := range lit.Elts {
+					if id, ok := item.(*ast.Ident); ok {
+						registered[id.Name]++
+					}
+				}
+			}
+		}
+	}
+	if len(declared) == 0 || len(registered) == 0 {
+		t.Fatal("no standalone migration definitions or catalog entries found")
+	}
+	for name, path := range declared {
+		if registered[name] != 1 {
+			t.Errorf("%s: %s listed %d times in migrationCatalog, want exactly once", path, name, registered[name])
+		}
+	}
+}
 
 func TestMigrationCatalogIsValid(t *testing.T) {
 	if err := validateMigrations(migrationCatalog); err != nil {

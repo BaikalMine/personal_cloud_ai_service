@@ -1,0 +1,2 @@
+onnxruntime==1.27.0
+rtmlib==0.0.16

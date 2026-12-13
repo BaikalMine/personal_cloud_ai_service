@@ -36,6 +36,13 @@ func TestLoadConfigFileAndProfileReadiness(t *testing.T) {
 	if detail := config.Profiles[0].Readiness(config); detail != "" {
 		t.Fatalf("ready profile reported unavailable: %s", detail)
 	}
+	if got := config.Profiles[0].Public(config).CheckpointsProtocol; got != 1 {
+		t.Fatalf("checkpoint protocol = %d", got)
+	}
+	config.PythonExe = filepath.Join(directory, "missing")
+	if got := config.Profiles[0].Public(config).CheckpointsProtocol; got != 0 {
+		t.Fatalf("unready checkpoint protocol = %d", got)
+	}
 }
 
 func TestConfigRejectsVideoTrainingProfile(t *testing.T) {

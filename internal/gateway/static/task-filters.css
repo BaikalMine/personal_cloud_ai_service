@@ -1,0 +1,25 @@
+.task-filters .task-dates { display: none; }
+.task-page:has(.task-list > .ui-empty-state) .task-workspace { grid-template-columns: minmax(0, 1fr); }
+.task-page:has(.task-list > .ui-empty-state) :is(.task-selection-placeholder, .task-filter-reset) { display: none; }
+@media (max-width: 999px) {
+  .task-page .task-filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) 44px; gap: 4px 8px; }
+  .task-page .task-filter-fields > .ui-field { grid-column: auto; }
+  .task-page .task-dates { display: inline-flex; grid-column: 3; grid-row: 2; }
+  .task-dates[aria-expanded=true], .task-dates.is-active { color: var(--mint); border-color: currentColor; }
+  .task-dates[aria-expanded=false] ~ label { display: none; }
+  .task-filter-fields .task-filter-reset { grid-column: 3; grid-row: 5; }
+  .task-page:has(.task-dates[aria-expanded=false]) .task-filter-reset { grid-row: 2; grid-column: 4; }
+  .task-page:not(:has(.task-list > .ui-empty-state)) .has-filters .task-filter-fields:has(.task-dates[aria-expanded=false]) { grid-template-columns: repeat(2, minmax(0, 1fr)) 44px 44px; }
+}
+@media (max-width: 599px) {
+  .task-types { display: flex; flex-wrap: wrap; }
+  .task-types .ui-segment { flex: 1 1 auto; padding-inline: 4px; font-size: 12px; }
+  .task-page .task-filters { padding-bottom: 10px; margin-bottom: 6px; }
+  .task-page .task-page-heading { margin-bottom: 10px; }
+  .task-filter-fields :is(input, select) { padding-inline: 6px; font-size: 14px; }
+  .task-filter-fields .ui-field-label { font-size: 12px; }
+  .task-filter-fields label:has(input[type=date]) { grid-row: 4 / span 3; }
+}
+@media (max-width: 374px) {
+  .task-filter-fields input[type=date] { font-size: 13px; }
+}

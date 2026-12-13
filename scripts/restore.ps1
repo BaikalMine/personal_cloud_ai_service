@@ -4,13 +4,24 @@ param(
     [int] $PublicPort = 0,
     [ValidateRange(0, 65535)]
     [int] $AdminPort = 0,
-    [switch] $KeepEnvironment
+    [switch] $KeepEnvironment,
+    [string] $TrainingBackupTool,
+    [string] $ComfyStorageBackupTool,
+    [string] $ComfyStorageRestorePython
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'training-backup-common.ps1')
+. (Join-Path $PSScriptRoot 'comfy-storage-backup-common.ps1')
+if ([string]::IsNullOrWhiteSpace($ComfyStorageBackupTool)) {
+    $ComfyStorageBackupTool = Join-Path $projectRoot 'bin/comfy-storage-backup.exe'
+}
+if ([string]::IsNullOrWhiteSpace($TrainingBackupTool)) {
+    $TrainingBackupTool = Join-Path $projectRoot 'bin/training-backup.exe'
+}
 $composeFile = Join-Path $projectRoot 'docker-compose.restore.yml'
 $defaultBackupDirectory = Join-Path $projectRoot 'backups'
 $startedAt = (Get-Date).ToUniversalTime()
@@ -18,11 +29,28 @@ $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $projectName = "ai-gateway-restore-$PID-$stamp".ToLowerInvariant()
 $environmentCreated = $false
 $reportPath = $null
+$trainingRestorePath = $null
+$trainingCreated = $false
+$comfyRestorePath = $null
+$comfyCreated = $false
+$comfyReport = [ordered]@{ Status = 'legacy_not_included'; LiveRecoveryAuthorized = $false }
+$trainingReport = [ordered]@{ Status = 'not_included'; DatasetPolicy = 'database'; VerifiedJobs = @() }
 
 function Assert-NativeSuccess([string] $message) {
     if ($LASTEXITCODE -ne 0) {
         throw $message
     }
+}
+
+function Write-RestoreFailureReport([string] $message) {
+    [ordered]@{
+        Status = 'failed'
+        Manifest = [IO.Path]::GetFileName($manifestPath)
+        Error = $message
+        Training = $trainingReport
+        ComfyStorage = $comfyReport
+        ProjectName = $projectName
+    } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $reportPath -Encoding UTF8
 }
 
 function Get-FreeLoopbackPort {
@@ -36,19 +64,13 @@ function Get-FreeLoopbackPort {
 }
 
 function Invoke-RestoreCompose {
-    param(
-        [Parameter(ValueFromRemainingArguments = $true)]
-        [string[]] $Arguments
-    )
+    param([string[]] $Arguments)
     & docker compose --file $composeFile --project-directory $projectRoot --project-name $projectName @Arguments
     Assert-NativeSuccess "Restore compose command failed: $($Arguments -join ' ')"
 }
 
 function Get-RestoreComposeOutput {
-    param(
-        [Parameter(ValueFromRemainingArguments = $true)]
-        [string[]] $Arguments
-    )
+    param([string[]] $Arguments)
     $output = @(& docker compose --file $composeFile --project-directory $projectRoot --project-name $projectName @Arguments)
     Assert-NativeSuccess "Restore compose command failed: $($Arguments -join ' ')"
     return $output
@@ -109,7 +131,13 @@ if ($manifestFiles.Count -lt 2) {
 }
 
 Write-Host "Verifying backup files from $manifestPath" -ForegroundColor Cyan
-$verifiedFiles = @($manifestFiles | ForEach-Object { Resolve-BackupEntry $_ $backupDirectory })
+$reportPath = Join-Path $backupDirectory "restore-drill-$stamp.json"
+try {
+    $verifiedFiles = @($manifestFiles | ForEach-Object { Resolve-BackupEntry $_ $backupDirectory })
+} catch {
+    Write-RestoreFailureReport $_.Exception.Message
+    throw
+}
 $databaseFiles = @($verifiedFiles | Where-Object { $_.Name.EndsWith('.dump', [StringComparison]::OrdinalIgnoreCase) })
 $openWebFiles = @($verifiedFiles | Where-Object { $_.Name.EndsWith('.tar.gz', [StringComparison]::OrdinalIgnoreCase) })
 if ($databaseFiles.Count -ne 1 -or $openWebFiles.Count -ne 1) {
@@ -117,6 +145,37 @@ if ($databaseFiles.Count -ne 1 -or $openWebFiles.Count -ne 1) {
 }
 $databaseFile = $databaseFiles[0]
 $openWebFile = $openWebFiles[0]
+$comfyFile = Resolve-ComfyStorageBackupRole -Document $manifestDocument -Files $verifiedFiles
+if ($manifestDocument.Version -eq 3) {
+    $comfyReport.Status = $manifestDocument.ComfyStorage.Status
+}
+$trainingFiles = @($verifiedFiles | Where-Object {
+    $_.Name.EndsWith('.zip', [StringComparison]::OrdinalIgnoreCase) -and ($null -eq $comfyFile -or $_.Name -cne $comfyFile.Name)
+})
+if ($trainingFiles.Count -gt 1 -or $verifiedFiles.Count -ne (2 + $trainingFiles.Count + [int]($null -ne $comfyFile))) {
+    throw 'Unexpected backup files: expected database, OpenWebUI, training and ComfyUI storage roles.'
+}
+$hasTrainingMetadata = $null -ne $manifestDocument.PSObject.Properties['Training']
+if ($hasTrainingMetadata) {
+    if ($manifestDocument.Training.DatasetPolicy -ne 'database' -or
+        [bool] $manifestDocument.Training.Included -ne ($trainingFiles.Count -eq 1)) {
+        throw 'Training backup policy does not match the archive list.'
+    }
+    if ($trainingFiles.Count -eq 1 -and $manifestDocument.Training.Archive -cne $trainingFiles[0].Name) {
+        throw 'Training archive name does not match the backup policy.'
+    }
+} elseif ($trainingFiles.Count -ne 0) {
+    throw 'Training archive requires explicit dataset policy in the backup manifest.'
+}
+if ($trainingFiles.Count -eq 1 -and -not (Test-Path -LiteralPath $TrainingBackupTool -PathType Leaf)) {
+    throw "Training backup tool is missing: $TrainingBackupTool"
+}
+if ($null -ne $comfyFile -and (-not (Test-Path -LiteralPath $ComfyStorageBackupTool -PathType Leaf) -or
+    [string]::IsNullOrWhiteSpace($ComfyStorageRestorePython) -or
+    -not [IO.Path]::IsPathFullyQualified($ComfyStorageRestorePython) -or
+    -not (Test-Path -LiteralPath $ComfyStorageRestorePython -PathType Leaf))) {
+    throw 'ComfyUI journal restore requires its backup tool and an absolute Python executable.'
+}
 
 if ($PublicPort -eq 0) {
     $PublicPort = Get-FreeLoopbackPort
@@ -180,15 +239,34 @@ SELECT json_build_object(
 '@
 
 try {
-    Invoke-RestoreCompose config --quiet
+    if ($null -ne $comfyFile) {
+        $comfyRestorePath = Join-Path $backupDirectory ('.comfy-storage-drill-' + [guid]::NewGuid().ToString('N'))
+        $comfy = Invoke-ComfyStorageBackupTool -Tool $ComfyStorageBackupTool -ToolArguments @(
+            '-mode', 'restore', '-archive', $comfyFile.Path, '-destination', $comfyRestorePath,
+            '-python', $ComfyStorageRestorePython
+        )
+        $comfyCreated = $true
+        if ($comfy.executor_id -cne $manifestDocument.ComfyStorage.ExecutorID -or
+            $comfy.guard_journal_id -cne $manifestDocument.ComfyStorage.GuardJournalID) {
+            throw 'Restored ComfyUI journal identities differ from the parent manifest.'
+        }
+        $comfyReport = [ordered]@{
+            Status = 'isolated_journals_verified'; LiveRecoveryAuthorized = $false
+            RestoredDirectory = $comfyRestorePath; ExecutorID = $comfy.executor_id
+            GuardJournalID = $comfy.guard_journal_id; PendingID = $comfy.pending_id
+            HeldID = $comfy.held_id; HostReceipts = $comfy.host_receipts
+            GuardWindows = $comfy.guard_windows; GPUReceipts = $comfy.gpu_receipts
+        }
+    }
+    Invoke-RestoreCompose -Arguments @('config', '--quiet')
     $environmentCreated = $true
 
     Write-Host 'Restoring the OpenWebUI archive into an isolated volume.' -ForegroundColor Cyan
-    Invoke-RestoreCompose run --rm openwebui-restore
+    Invoke-RestoreCompose -Arguments @('run', '--rm', 'openwebui-restore')
 
     Write-Host 'Starting an isolated PostgreSQL instance.' -ForegroundColor Cyan
-    Invoke-RestoreCompose up -d --wait postgres
-    $postgresContainer = ((Get-RestoreComposeOutput ps -q postgres) -join '').Trim()
+    Invoke-RestoreCompose -Arguments @('up', '-d', '--wait', 'postgres')
+    $postgresContainer = ((Get-RestoreComposeOutput -Arguments @('ps', '-q', 'postgres')) -join '').Trim()
     if ([string]::IsNullOrWhiteSpace($postgresContainer)) {
         throw 'Cannot resolve the restore PostgreSQL container.'
     }
@@ -206,9 +284,56 @@ try {
         throw 'The restored database does not contain the expected user and administrator records.'
     }
 
+    if ([int64] $before.schema_version -ge 90) {
+        $comfySQL = "SELECT json_build_object('operations',count(*),'unconfirmed',count(*) FILTER (WHERE state IN ('dispatching','unconfirmed')))::text FROM comfy_storage_operations;"
+        $comfyRows = @(& docker exec $postgresContainer psql -U gateway_restore -d gateway_restore -Atc $comfySQL)
+        Assert-NativeSuccess 'Cannot inspect ComfyUI storage operations in the restored database.'
+        $comfyInventory = ($comfyRows -join "`n") | ConvertFrom-Json
+        $comfyReport.DatabaseOperations = [int64] $comfyInventory.operations
+        $comfyReport.DatabaseUnconfirmed = [int64] $comfyInventory.unconfirmed
+        if ($comfyReport.DatabaseOperations -gt 0 -and $null -eq $comfyFile) {
+            throw 'Restored database contains ComfyUI storage operations, but the paired journal archive is missing.'
+        }
+    }
+
+    # Query the restored dump before workers/retention start, not the live source DB.
+    $databaseTrainingJobs = @()
+    if ([int64] $before.schema_version -ge 51) {
+        $trainingSQL = @'
+SELECT COALESCE(json_agg(row_to_json(j)), '[]'::json)::text FROM (
+ SELECT public_id AS gateway_id, agent_job_id AS agent_id, user_id,
+        username_snapshot AS owner, profile_id, artifact_name, artifact_bytes
+ FROM lora_training_jobs WHERE state='completed' ORDER BY public_id
+) j;
+'@
+        $trainingRows = @(& docker exec $postgresContainer psql -U gateway_restore -d gateway_restore -Atc $trainingSQL)
+        Assert-NativeSuccess 'Cannot inspect training jobs from the restored database.'
+        $databaseTrainingJobs = @(($trainingRows -join "`n") | ConvertFrom-Json)
+    }
+    if ($trainingFiles.Count -eq 1) {
+        $trainingRestorePath = Join-Path $backupDirectory ('.training-drill-' + [guid]::NewGuid().ToString('N'))
+        $trainingManifest = Invoke-TrainingBackupTool -Tool $TrainingBackupTool -ToolArguments @(
+            '-mode', 'restore', '-archive', $trainingFiles[0].Path, '-destination', $trainingRestorePath
+        )
+        $trainingCreated = $true
+        $verifiedJobs = @(Assert-TrainingBackupInventory -TrainingManifest $trainingManifest -DatabaseJobs $databaseTrainingJobs)
+        $trainingReport = [ordered]@{
+            Status = 'files_and_database_verified'
+            DatasetPolicy = $trainingManifest.dataset_policy
+            CleanupJournalIncluded = ($trainingManifest.PSObject.Properties['cleanup_journal_version'] -and $trainingManifest.cleanup_journal_version -eq 1 -and $trainingManifest.version -eq 2)
+            RestoredDirectory = $trainingRestorePath
+            VerifiedJobs = $verifiedJobs
+            ArchivedJobs = @($trainingManifest.jobs | Where-Object { $null -ne $_ }).Count
+            Warnings = $(if ($trainingManifest.PSObject.Properties['warnings']) { @($trainingManifest.warnings) } else { @() })
+            GatewayDownloadVerified = $false
+        }
+    } elseif ($databaseTrainingJobs.Count -gt 0) {
+        throw 'Restored database contains completed LoRA jobs, but this backup has no training archive.'
+    }
+
     Write-Host 'Building and starting Gateway against the restored database.' -ForegroundColor Cyan
-    Invoke-RestoreCompose up -d --build --wait app
-    $appContainer = ((Get-RestoreComposeOutput ps -q app) -join '').Trim()
+    Invoke-RestoreCompose -Arguments @('up', '-d', '--build', '--wait', 'app')
+    $appContainer = ((Get-RestoreComposeOutput -Arguments @('ps', '-q', 'app')) -join '').Trim()
     if ([string]::IsNullOrWhiteSpace($appContainer)) {
         throw 'Cannot resolve the restore Gateway container.'
     }
@@ -225,6 +350,15 @@ try {
     if ([int64] $after.permanent_users -ne [int64] $before.permanent_users) {
         throw 'Permanent account count changed while starting the restored Gateway.'
     }
+
+    $datasetVerificationRaw = @(& docker exec $appContainer /app/gateway -verify-training-datasets)
+    $datasetVerificationExit = $LASTEXITCODE
+    $datasetVerification = ($datasetVerificationRaw -join "`n") | ConvertFrom-Json
+    if ($datasetVerificationExit -ne 0 -or -not $datasetVerification.success) {
+        throw "Saved dataset restore verification failed: $($datasetVerification.error)"
+    }
+    $trainingReport.DatasetIntegrity = $datasetVerification.inventory
+    $trainingReport.AutomaticJobRecovery = 'disabled_for_restore_drill'
 
     $healthResponse = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$PublicPort/healthz" -TimeoutSec 15
     $readyResponse = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$PublicPort/readyz" -TimeoutSec 15
@@ -279,6 +413,8 @@ try {
         OpenWebUIArchiveRestored = $true
         DatabaseBeforeMigration  = $before
         DatabaseAfterMigration   = $after
+        Training                 = $trainingReport
+        ComfyStorage             = $comfyReport
         Gateway                  = [ordered]@{
             HealthStatus   = $healthResponse.StatusCode
             ReadyStatus    = $readyResponse.StatusCode
@@ -291,6 +427,9 @@ try {
     $reportPath = Join-Path $backupDirectory "restore-drill-$stamp.json"
     $report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $reportPath -Encoding UTF8
     Write-Host "Restore drill passed in $($report.RestoreToReadySeconds) seconds: $reportPath" -ForegroundColor Green
+} catch {
+    Write-RestoreFailureReport $_.Exception.Message
+    throw
 } finally {
     if ($environmentCreated -and -not $KeepEnvironment) {
         & docker compose --file $composeFile --project-directory $projectRoot --project-name $projectName `
@@ -300,6 +439,22 @@ try {
         }
     } elseif ($environmentCreated) {
         Write-Host "Restore environment retained: docker compose -f `"$composeFile`" -p $projectName ps" -ForegroundColor Yellow
+    }
+    if ($trainingCreated -and -not $KeepEnvironment) {
+        $resolvedTrainingPath = [IO.Path]::GetFullPath($trainingRestorePath)
+        if ([IO.Path]::GetDirectoryName($resolvedTrainingPath) -ne $backupDirectory -or
+            -not [IO.Path]::GetFileName($resolvedTrainingPath).StartsWith('.training-drill-', [StringComparison]::Ordinal)) {
+            throw 'Refusing to remove training restore files outside the isolated drill directory.'
+        }
+        Remove-Item -LiteralPath $resolvedTrainingPath -Recurse -Force
+    }
+    if ($comfyCreated -and -not $KeepEnvironment) {
+        $resolvedComfyPath = [IO.Path]::GetFullPath($comfyRestorePath)
+        if ([IO.Path]::GetDirectoryName($resolvedComfyPath) -ne $backupDirectory -or
+            -not [IO.Path]::GetFileName($resolvedComfyPath).StartsWith('.comfy-storage-drill-', [StringComparison]::Ordinal)) {
+            throw 'Refusing to remove ComfyUI files outside the isolated drill directory.'
+        }
+        Remove-Item -LiteralPath $resolvedComfyPath -Recurse -Force
     }
     foreach ($key in $managedEnvironment.Keys) {
         [Environment]::SetEnvironmentVariable($key, $previousEnvironment[$key], 'Process')

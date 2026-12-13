@@ -1,0 +1,144 @@
+[
+  {
+    "repo": "CSWRY/VOSR",
+    "revision": "f24b3061b7f350b81e1907bdcfc27f71fb4ff3f3",
+    "source": "VOSR2/args.json",
+    "relative": "vosr2/VOSR2/args.json",
+    "size": 816,
+    "sha256": "63b2f423eafae1f684ca860eb8fd0e81aa5fac858397f783d8f337871241c281"
+  },
+  {
+    "repo": "CSWRY/VOSR",
+    "revision": "f24b3061b7f350b81e1907bdcfc27f71fb4ff3f3",
+    "source": "VOSR2/checkpoints/ema_model.safetensors",
+    "relative": "vosr2/VOSR2/checkpoints/ema_model.safetensors",
+    "size": 5576385424,
+    "sha256": "bdcaa81e4c675b6074de643e27daafe73eb8125d4d0264d1bf30a004e9644b71"
+  },
+  {
+    "repo": "CSWRY/VOSR",
+    "revision": "f24b3061b7f350b81e1907bdcfc27f71fb4ff3f3",
+    "source": "Qwen-Image-vae-2d/config.json",
+    "relative": "vosr2/VOSR2/Qwen-Image-vae-2d/config.json",
+    "size": 811,
+    "sha256": "1e294faf15188e06fcb72ce09652e8fb7368bd77b8dd794b5b39fe77d610681b"
+  },
+  {
+    "repo": "CSWRY/VOSR",
+    "revision": "f24b3061b7f350b81e1907bdcfc27f71fb4ff3f3",
+    "source": "Qwen-Image-vae-2d/diffusion_pytorch_model.safetensors",
+    "relative": "vosr2/VOSR2/Qwen-Image-vae-2d/diffusion_pytorch_model.safetensors",
+    "size": 178418892,
+    "sha256": "1dd2c67f3f29734d48709513ed181d4f351966d76ba95f77a5cff8e1daf547fa"
+  },
+  {
+    "repo": "Comfy-Org/sam3.1",
+    "revision": "7bb8374780a725b4353ed31f3a9395c9742b5621",
+    "source": "checkpoints/sam3.1_multiplex_fp16.safetensors",
+    "relative": "sam3/sam3.1_multiplex_fp16.safetensors",
+    "size": 1745546848,
+    "sha256": "9ba99c92703c2e8b4f47de2d34a539bb8e18923049e238b780d70dbe6368eb03"
+  },
+  {
+    "repo": "mattmdjaga/segformer_b2_clothes",
+    "revision": "584abc1e1d260e23c0fc627c5217a09b2b461046",
+    "source": "config.json",
+    "relative": "segformer_b2_clothes/config.json",
+    "size": 1727,
+    "sha256": "4b5127ca00fe61187b6cc6c232c9e19326ed228683f8f5c221790be9cc196a6e"
+  },
+  {
+    "repo": "mattmdjaga/segformer_b2_clothes",
+    "revision": "584abc1e1d260e23c0fc627c5217a09b2b461046",
+    "source": "preprocessor_config.json",
+    "relative": "segformer_b2_clothes/preprocessor_config.json",
+    "size": 271,
+    "sha256": "a608e3a47dcfba8dc052a766babb4b6c963285ab4f176bc6c1eb2b257fd3ad93"
+  },
+  {
+    "repo": "mattmdjaga/segformer_b2_clothes",
+    "revision": "584abc1e1d260e23c0fc627c5217a09b2b461046",
+    "source": "model.safetensors",
+    "relative": "segformer_b2_clothes/model.safetensors",
+    "size": 109493236,
+    "sha256": "8f86fd90c567afd4370b3cc3a7e81ed767a632b2832a738331af660acc0c4c68"
+  },
+  {
+    "repo": "hustvl/vitmatte-base-composition-1k",
+    "revision": "bf486d01a7d9e3dbcc8400f7942835caf0eaf76e",
+    "source": "config.json",
+    "relative": "vitmatte/config.json",
+    "size": 783,
+    "sha256": "67d70e8cbd850adfde5714af6e1b4078cd266b8867a362cdf6023f1f9e045634"
+  },
+  {
+    "repo": "hustvl/vitmatte-base-composition-1k",
+    "revision": "bf486d01a7d9e3dbcc8400f7942835caf0eaf76e",
+    "source": "preprocessor_config.json",
+    "relative": "vitmatte/preprocessor_config.json",
+    "size": 284,
+    "sha256": "0db558038b96a3f5c97e46d4ec8966fcc479e9aa58a391bca60b5094a5f7fee0"
+  },
+  {
+    "repo": "hustvl/vitmatte-base-composition-1k",
+    "revision": "bf486d01a7d9e3dbcc8400f7942835caf0eaf76e",
+    "source": "pytorch_model.bin",
+    "relative": "vitmatte/pytorch_model.bin",
+    "size": 386836309,
+    "sha256": "b2521bcc4b719fb24611c39605b6642162fd7502e69b3cc846506ca921757b41"
+  },
+  {
+    "repo": "ZhengPeng7/BiRefNet",
+    "revision": "e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4",
+    "source": "model.safetensors",
+    "relative": "background_removal/BiRefNet-general.safetensors",
+    "size": 444473596,
+    "sha256": "9ab37426bf4de0567af6b5d21b16151357149139362e6e8992021b8ce356a154"
+  },
+  {
+    "repo": "depth-anything/Depth-Anything-V2-Small",
+    "revision": "03876f8651c73a60fe4c2c48294e09fcb6838fcf",
+    "source": "depth_anything_v2_vits.pth",
+    "relative": "depthanything/depth_anything_v2_vits.pth",
+    "size": 99218434,
+    "sha256": "715fade13be8f229f8a70cc02066f656f2423a59effd0579197bbf57860e1378"
+  },
+  {
+    "repo": "depth-anything/Depth-Anything-V2-Large",
+    "revision": "cbbb86a30ce19b5684b7a05155dc7e6cbc7685b9",
+    "source": "depth_anything_v2_vitl.pth",
+    "relative": "depthanything/depth_anything_v2_vitl.pth",
+    "size": 1341395338,
+    "sha256": "a7ea19fa0ed99244e67b624c72b8580b7e9553043245905be58796a608eb9345"
+  },
+  {
+    "repo": "lllyasviel/Annotators",
+    "revision": "982e7edaec38759d914a963c48c4726685de7d96",
+    "source": "scannet.pt",
+    "relative": "normalbae/scannet.pt",
+    "size": 290767728,
+    "sha256": "03dbf1600c51ee3d45c29f77b77bf1a3b7a24c3452dba62a4ae658f37330c209"
+  },
+  {
+    "relative": "vosr2/VOSR2/dinov2_vitl14.safetensors",
+    "source": "safe tensor-only conversion",
+    "size": 1217506936,
+    "sha256": "e6229a9534958a9e38e75ee330f172f19aaa42e2426b3d6ced8d12e7da8c4f5e"
+  },
+  {
+    "repo": "yijunwang2/krea2-anypaint",
+    "revision": "1a9fb37a304c27523939c44fc2b770c11472451b",
+    "file": "krea2_anypaint_rank32.safetensors",
+    "size": 228587752,
+    "sha256": "3a7d09f6b27f8ead160d340f2f59c11f4ee635c4a1ee87ffd8b1b9f9ba412f7a",
+    "relative": "loras/Krea2/Utilities/krea2_anypaint_rank32.safetensors"
+  },
+  {
+    "repo": "Patil/Krea-2-depth-controlnet",
+    "revision": "21889413aa7282a6e78bd510247cceccad034b24",
+    "file": "depth-control-lora.safetensors",
+    "size": 861995928,
+    "sha256": "fb80547ed79b47c1e3fea7bb9d36297e3917b2115fab6700ca1501350f9f483c",
+    "relative": "loras/Krea2/Utilities/depth-control-lora.safetensors"
+  }
+]

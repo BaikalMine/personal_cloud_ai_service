@@ -19,6 +19,7 @@ import (
 	"ai-access-gateway/internal/promptassistant"
 	"ai-access-gateway/internal/security"
 	"ai-access-gateway/internal/store"
+	"ai-access-gateway/internal/thumbnail"
 	"ai-access-gateway/internal/updates"
 	"ai-access-gateway/internal/virustotal"
 )
@@ -53,10 +54,13 @@ type App struct {
 	store                  *store.Store
 	mining                 *mining.Client
 	systemMonitor          *mining.Client
+	windowsHostResources   atomic.Pointer[WindowsHostSample]
+	gpuOwnerCache          adminGPUOwnerCache
 	promptAssistant        *promptassistant.Client
 	contentModerator       *moderation.Client
 	updates                *updates.Client
 	loraTraining           *loratraining.Client
+	gpuCoordinator         *gpuCoordinator
 	virusTotal             *virustotal.Client
 	contentCipher          *contentcrypto.Cipher
 	mediaCaptureSlots      chan struct{}
@@ -70,14 +74,34 @@ type App struct {
 	comfyPromptSlots       chan struct{}
 	generationMu           sync.Mutex
 	miningPauseMu          sync.Mutex
+	harnessAgentMu         sync.Mutex
+	harnessAgentOnce       sync.Once
+	harnessAgentSlots      chan struct{}
 	comfyQueueMu           sync.Mutex
+	modelUpdateMu          sync.Mutex
 	comfyPromptAdmissionMu sync.Mutex
 	websocketMu            sync.Mutex
 	maintenanceOnce        sync.Once
+	liveOnce               sync.Once
+	live                   *liveHub
 	dependencyOnce         sync.Once
 	observabilityOnce      sync.Once
 	mediaObservabilityOnce sync.Once
+	taskThumbnailsOnce     sync.Once
+	taskThumbnails         *thumbnail.Cache
+	mediaProbeOnce         sync.Once
+	mediaProbeSlots        chan struct{}
+	postprocessDecodeOnce  sync.Once
+	postprocessDecodeSlots chan struct{}
+	postprocessQuoteMu     sync.Mutex
+	postprocessQuoteBusy   bool
+	postprocessQuoteNext   time.Time
+	postprocessOptionsNext time.Time
 	loraTrainingMu         sync.Mutex
+	loraAutoBatchWorkerMu  sync.Mutex
+	loraAutoBatchCursor    int64
+	loraAutoVisionWorkerMu sync.Mutex
+	loraAutoVisionCursor   autoVisionCursor
 	maintenanceWorkers     *maintenanceRegistry
 	maintenanceDone        chan struct{}
 	dependencyHealth       *dependencyMonitor
@@ -118,14 +142,6 @@ type ChartPoint = domain.ChartPoint
 
 type UserStats = domain.UserStats
 
-type ServiceStatus struct {
-	Name    string
-	Online  bool
-	Status  int
-	Latency time.Duration
-	Detail  string
-}
-
 type TopUser = domain.TopUser
 
 type AdminStats = domain.AdminStats
@@ -138,6 +154,9 @@ type SystemOverview struct {
 	DatabaseBytes     int64                        `json:"database_bytes"`
 	OnlineUsers       []OnlineUser                 `json:"online_users"`
 	Host              *HostMetric                  `json:"host,omitempty"`
+	WindowsResources  *WindowsHostSample           `json:"windows_resources,omitempty"`
+	WSLMemory         *WSLMemorySample             `json:"wsl_memory,omitempty"`
+	GPUOwner          *AdminGPUOwner               `json:"gpu_owner,omitempty"`
 	History           []HostMetric                 `json:"history"`
 	GenerationMarkers []domain.GenerationJobMarker `json:"generation_markers"`
 	AgentAvailable    bool                         `json:"agent_available"`
@@ -165,14 +184,18 @@ type MinerView struct {
 }
 
 type MiningOverview struct {
-	Available bool
-	Running   bool
-	Agent     DependencyStatus
-	Active    *MinerView
-	Default   *MinerView
-	Miners    []MinerView
-	Message   string
-	Script    mining.Script
+	LoadError      bool
+	Available      bool
+	Running        bool
+	Agent          DependencyStatus
+	Active         *MinerView
+	Default        *MinerView
+	Miners         []MinerView
+	Message        string
+	Script         mining.Script
+	InventoryKnown bool
+	Catalog        mining.FileCatalog
+	External       []mining.State
 }
 
 type UpdateOverview struct {
@@ -291,6 +314,9 @@ type writerOnly struct{ io.Writer }
 
 func (w *captureWriter) Flush() {
 	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		if w.status == 0 {
+			w.status = http.StatusOK
+		}
 		f.Flush()
 	}
 }

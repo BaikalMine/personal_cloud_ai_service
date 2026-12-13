@@ -164,7 +164,7 @@ func (a *App) handleLoraDatasetCaptions(w http.ResponseWriter, r *http.Request, 
 			continue
 		}
 		delete(wanted, item.ID)
-		if item.Excluded || (request.OnlyEmpty && strings.TrimSpace(item.Caption) != "") {
+		if !item.InTraining() || (request.OnlyEmpty && strings.TrimSpace(item.Caption) != "") {
 			continue
 		}
 		asset, err := a.store.LoraDatasetAsset(r.Context(), row.UserID, item.AssetID)

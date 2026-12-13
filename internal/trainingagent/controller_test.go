@@ -2,7 +2,9 @@ package trainingagent
 
 import (
 	"archive/zip"
+	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +14,76 @@ import (
 
 	"ai-access-gateway/internal/loratraining"
 )
+
+func TestRunCommandMirrorsTrainingLogs(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	job := &jobRecord{Status: loratraining.JobStatus{ID: "job"}}
+	controller := &Controller{
+		config:  Config{RootDir: root, PythonExe: exe, TunerDir: root},
+		jobs:    map[string]*jobRecord{"job": job},
+		console: make(chan string, 16),
+	}
+	if err := os.MkdirAll(controller.jobDir("job"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	logPath := filepath.Join(controller.jobDir("job"), "training.log")
+	t.Setenv("TEST_TRAINING_LOG_PROCESS", "1")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := controller.runCommand(ctx, "job", logPath, "preparing", "cache", 10, 20, "-test.run=^TestTrainingLogProcess$"); err != nil {
+		t.Fatal(err)
+	}
+	output, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	close(controller.console)
+	var console strings.Builder
+	relayTrainingConsole(ctx, &console, controller.console)
+	for _, line := range []string{"preparing 1/2", "warning from stderr", "final stdout without newline"} {
+		if !strings.Contains(string(output), line) || !strings.Contains(console.String(), "[LoRA job] "+line+"\n") || !slices.Contains(job.Status.LogTail, line) {
+			t.Fatalf("missing %q in training log, console, or status tail", line)
+		}
+	}
+	if !strings.HasSuffix(console.String(), "[LoRA job] cache: Этап завершён.\n") {
+		t.Fatalf("missing final phase in console: %s", console.String())
+	}
+}
+
+func TestTrainingLogProcess(t *testing.T) {
+	if os.Getenv("TEST_TRAINING_LOG_PROCESS") != "1" {
+		return
+	}
+	_, _ = fmt.Fprint(os.Stdout, "preparing 1/2\rfinal stdout without newline")
+	_, _ = fmt.Fprintln(os.Stderr, "warning from stderr")
+	os.Exit(0)
+}
+
+func TestFullConsoleDoesNotBlockTraining(t *testing.T) {
+	controller := &Controller{console: make(chan string, 1)}
+	controller.consoleLine("job", "first")
+	controller.consoleLine("job", "second")
+	if line := <-controller.console; line != "[LoRA job] first" {
+		t.Fatalf("console line = %q", line)
+	}
+}
+
+func TestTrainingProgressIgnoresUnrelatedRatios(t *testing.T) {
+	controller := &Controller{config: Config{RootDir: t.TempDir()}, jobs: map[string]*jobRecord{"job": {Spec: loratraining.JobSpec{MaxSteps: 1600}, Status: loratraining.JobStatus{Progress: 40}}}}
+	controller.commandLine("job", "running", "training", 40, 94, "Loaded 1/1")
+	controller.commandLine("job", "running", "training", 40, 94, "steps: 100%|###| 100/100 [00:01<00:00]")
+	if got := controller.jobs["job"].Status.Progress; got != 40 {
+		t.Fatalf("unrelated progress accepted: %d", got)
+	}
+	controller.commandLine("job", "running", "training", 40, 94, "steps: 50%|#####| 800/1600 [10:00<10:00]")
+	if got := controller.jobs["job"].Status.Progress; got != 67 {
+		t.Fatalf("training progress = %d", got)
+	}
+}
 
 func TestTrainingArgsUseFamilySpecificMusubiScripts(t *testing.T) {
 	t.Parallel()
@@ -24,6 +96,65 @@ func TestTrainingArgsUseFamilySpecificMusubiScripts(t *testing.T) {
 	}
 	if !containsSuffix(flux, "flux_2_train_network.py") || !containsPair(flux, "--network_module", "networks.lora_flux_2") || !containsPair(flux, "--model_version", "klein-base-9b") || !slices.Contains(flux, "--fp8_text_encoder") {
 		t.Fatalf("unexpected Flux.2 command: %v", flux)
+	}
+	for _, args := range [][]string{krea, flux} {
+		if !containsPair(args, "--num_processes", "1") || !containsPair(args, "--num_machines", "1") || !containsPair(args, "--dynamo_backend", "no") || !containsPair(args, "--gradient_accumulation_steps", "1") || !containsPair(args, "--max_train_steps", "800") {
+			t.Fatalf("unexpected training duration arguments: %v", args)
+		}
+	}
+}
+
+func TestTrainingPythonEnvUsesWindowsLocaleWithUTF8Logs(t *testing.T) {
+	for platform, want := range map[string]string{"windows": "PYTHONUTF8=0", "linux": "PYTHONUTF8=1"} {
+		env := trainingPythonEnv(nil, platform)
+		if !slices.Contains(env, want) || !slices.Contains(env, "PYTHONIOENCODING=utf-8") {
+			t.Fatalf("%s environment: %v", platform, env)
+		}
+	}
+}
+
+func TestFindTrainingOutputRequiresExactFinalFile(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name       string
+		finalFile  bool
+		finalDir   bool
+		checkpoint bool
+		wantOK     bool
+	}{
+		{name: "final file", finalFile: true, wantOK: true},
+		{name: "final file and checkpoint", finalFile: true, checkpoint: true, wantOK: true},
+		{name: "checkpoint only", checkpoint: true},
+		{name: "missing output"},
+		{name: "directory instead of final file", finalDir: true, checkpoint: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			final := filepath.Join(dir, "portrait.safetensors")
+			if tc.finalFile {
+				if err := os.WriteFile(final, []byte("final"), 0o640); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.finalDir {
+				if err := os.Mkdir(final, 0o750); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.checkpoint {
+				if err := os.WriteFile(filepath.Join(dir, "portrait-000400.safetensors"), []byte("checkpoint"), 0o640); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got, err := findTrainingOutput(dir, "portrait")
+			if tc.wantOK {
+				if err != nil || got != final {
+					t.Fatalf("findTrainingOutput = %q, %v; want %q", got, err, final)
+				}
+			} else if err == nil || got != "" {
+				t.Fatalf("findTrainingOutput = %q, %v; want empty path and error", got, err)
+			}
+		})
 	}
 }
 

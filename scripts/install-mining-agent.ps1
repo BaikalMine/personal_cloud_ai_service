@@ -7,6 +7,7 @@ param(
     [switch]$GenerateToken,
     [string]$GatewayEnvPath,
     [switch]$InteractiveConsole,
+    [switch]$RequireFencedCommands,
 
     [string]$InstallDirectory = (Join-Path $env:ProgramData 'AI-Mining-Agent'),
     [string]$MiningRoot = (Join-Path $env:USERPROFILE 'AI-Mining'),
@@ -22,6 +23,12 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'mining-fencing-config.ps1')
+$existingConfigPath = Join-Path $InstallDirectory 'config.json'
+$fencingConfig = if (Test-Path -LiteralPath $existingConfigPath -PathType Leaf) {
+    [IO.File]::ReadAllText($existingConfigPath, [Text.UTF8Encoding]::new($false)) | ConvertFrom-Json
+} else { $null }
+$fencingMode = Resolve-MiningFencingMode -Explicit $PSBoundParameters.ContainsKey('RequireFencedCommands') -Requested ([bool]$RequireFencedCommands) -Existing $fencingConfig -GatewayEnvPath $GatewayEnvPath
 $taskName = 'AI Access Gateway Mining Agent'
 $firewallName = 'AI Access Gateway Mining Agent - Docker only'
 $port = 8092
@@ -180,6 +187,7 @@ $config = [ordered]@{
     log_file = $logPath
     miner_log_file = $minerLogPath
 	allowed_archive_prefixes = @($AllowedArchivePrefixes)
+    require_fenced_commands = $fencingMode
 }
 $configJSON = $config | ConvertTo-Json
 [IO.File]::WriteAllText($configPath, $configJSON, [Text.UTF8Encoding]::new($false))
@@ -230,6 +238,7 @@ if (-not [string]::IsNullOrWhiteSpace($GatewayEnvPath)) {
     $updates = [ordered]@{
         MINING_AGENT_URL = "http://host.docker.internal:$port"
         MINING_AGENT_TOKEN = $Token
+        MINING_FENCED_COMMANDS = $fencingMode.ToString().ToLowerInvariant()
     }
     foreach ($key in $updates.Keys) {
         $found = $false

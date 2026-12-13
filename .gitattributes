@@ -1,0 +1,5 @@
+# Preserve byte-exact embedded resources across checkout platforms.
+internal/gateway/static/** -text whitespace=cr-at-eol
+internal/gateway/templates/** -text whitespace=cr-at-eol
+internal/gateway/workflows/** -text whitespace=cr-at-eol
+*.sh text eol=lf

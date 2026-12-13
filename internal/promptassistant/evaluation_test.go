@@ -110,13 +110,17 @@ func TestRunFixedEvaluationUsesProductionAssistantContract(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 			t.Fatal(err)
 		}
-		const marker = "The references array must contain exactly these identifiers in this order: "
+		marker := "The references array must contain exactly these identifiers in this order: "
+		_, keyedResponse := request.Format.(map[string]any)
+		if keyedResponse {
+			marker = "The references object requires exactly these keys: "
+		}
 		start := strings.Index(request.Messages[0].Content, marker)
 		if start < 0 {
 			t.Fatal("structured reference contract is missing")
 		}
 		value := request.Messages[0].Content[start+len(marker):]
-		value = strings.SplitN(value, ". Do not add", 2)[0]
+		value = strings.SplitN(value, ". ", 2)[0]
 		references := make([]map[string]string, 0, 4)
 		if value != "none" {
 			for _, identifier := range strings.Split(value, ", ") {
@@ -125,7 +129,15 @@ func TestRunFixedEvaluationUsesProductionAssistantContract(t *testing.T) {
 				})
 			}
 		}
-		content, err := json.Marshal(map[string]any{"prompt": request.Messages[1].Content, "references": references})
+		var modelOutputReferences any = references
+		if keyedResponse {
+			keyed := map[string]map[string]string{}
+			for _, ref := range references {
+				keyed[ref["id"]] = map[string]string{"summary": ref["summary"], "use": ref["use"]}
+			}
+			modelOutputReferences = keyed
+		}
+		content, err := json.Marshal(map[string]any{"prompt": request.Messages[1].Content, "references": modelOutputReferences})
 		if err != nil {
 			t.Fatal(err)
 		}
